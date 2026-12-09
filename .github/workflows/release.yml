@@ -74,10 +74,12 @@ jobs:
         id: meta
         with:
           images: ${{ env.IMAGE }}
+          # `latest` is not a tag type; latest=auto is what adds it, and it only
+          # does so for a stable semver tag, which is exactly what a v* push is.
+          flavor: latest=auto
           tags: |
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
-            type=latest
 
       - uses: docker/build-push-action@v6
         with:
