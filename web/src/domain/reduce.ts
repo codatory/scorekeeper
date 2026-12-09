@@ -222,34 +222,51 @@ function applyRoundFieldSet(state: RoomState, event: ScoreEvent): void {
   if (!game) return
   const p = payload<RoundFieldSetPayload>(event)
   const round = p.round ?? game.current_round
+  const cleared = p.value === undefined || p.value === null
+
+  // Validate before claiming the LWW slot: a rejected event must not consume
+  // the field, or a later event for that cell would be silently ignored.
+  let number: number | undefined
+  let note: string | undefined
+  switch (p.field) {
+    case 'bid':
+    case 'tricks':
+      if (!cleared) {
+        if (typeof p.value !== 'number') {
+          throw new Error(`domain: ROUND_FIELD_SET ${p.field} wants a number`)
+        }
+        number = Math.trunc(p.value)
+      }
+      break
+    case 'note':
+      if (!cleared) {
+        if (typeof p.value !== 'string') {
+          throw new Error('domain: ROUND_FIELD_SET note wants a string')
+        }
+        note = p.value
+      }
+      break
+    default:
+      throw new Error(`domain: ROUND_FIELD_SET unknown field ${JSON.stringify(p.field)}`)
+  }
+
   const path = `rf:${game.game_id}:${round}:${p.player_id}:${p.field}`
   if (!claimLWW(state, path, event.event_id)) return
 
   const rd = ensureRound(game, round)
-  if (p.field === 'bid' || p.field === 'tricks') {
-    const dst = p.field === 'bid' ? rd.bids : rd.tricks
-    if (p.value === undefined || p.value === null) {
-      delete dst[p.player_id]
+  switch (p.field) {
+    case 'bid':
+      if (cleared) delete rd.bids[p.player_id]
+      else rd.bids[p.player_id] = number as number
       return
-    }
-    if (typeof p.value !== 'number') {
-      throw new Error(`domain: ROUND_FIELD_SET ${p.field} wants a number`)
-    }
-    dst[p.player_id] = Math.trunc(p.value)
-    return
-  }
-  if (p.field === 'note') {
-    if (p.value === undefined || p.value === null) {
-      delete rd.notes[p.player_id]
+    case 'tricks':
+      if (cleared) delete rd.tricks[p.player_id]
+      else rd.tricks[p.player_id] = number as number
       return
-    }
-    if (typeof p.value !== 'string') {
-      throw new Error('domain: ROUND_FIELD_SET note wants a string')
-    }
-    rd.notes[p.player_id] = p.value
-    return
+    default:
+      if (cleared) delete rd.notes[p.player_id]
+      else rd.notes[p.player_id] = note as string
   }
-  throw new Error(`domain: ROUND_FIELD_SET unknown field ${JSON.stringify(p.field)}`)
 }
 
 function applyRoundStateSet(state: RoomState, event: ScoreEvent): void {

@@ -194,37 +194,55 @@ func applyRoundFieldSet(s *RoomState, ev ScoreEvent) error {
 	if p.Round != nil {
 		round = *p.Round
 	}
+
+	// Validate before claiming the LWW slot: a rejected event must not consume
+	// the field, or a later event for that cell would be silently ignored.
+	var number int
+	var note string
+	switch p.Field {
+	case "bid", "tricks":
+		if !isJSONNull(p.Value) {
+			n, ok := jsonAsInt(p.Value)
+			if !ok {
+				return fmt.Errorf("domain: ROUND_FIELD_SET %s wants a number", p.Field)
+			}
+			number = n
+		}
+	case "note":
+		if !isJSONNull(p.Value) {
+			str, ok := jsonAsString(p.Value)
+			if !ok {
+				return errors.New("domain: ROUND_FIELD_SET note wants a string")
+			}
+			note = str
+		}
+	default:
+		return fmt.Errorf("domain: ROUND_FIELD_SET unknown field %q", p.Field)
+	}
+
 	if !claimLWW(s, fmt.Sprintf("rf:%s:%d:%s:%s", g.GameID, round, p.PlayerID, p.Field), ev.EventID) {
 		return nil
 	}
 	rd := ensureRound(g, round)
 	switch p.Field {
-	case "bid", "tricks":
-		dst := rd.Bids
-		if p.Field == "tricks" {
-			dst = rd.Tricks
-		}
+	case "bid":
 		if isJSONNull(p.Value) {
-			delete(dst, p.PlayerID)
-			return nil
+			delete(rd.Bids, p.PlayerID)
+		} else {
+			rd.Bids[p.PlayerID] = number
 		}
-		n, ok := jsonAsInt(p.Value)
-		if !ok {
-			return fmt.Errorf("domain: ROUND_FIELD_SET %s wants a number", p.Field)
+	case "tricks":
+		if isJSONNull(p.Value) {
+			delete(rd.Tricks, p.PlayerID)
+		} else {
+			rd.Tricks[p.PlayerID] = number
 		}
-		dst[p.PlayerID] = n
-	case "note":
+	default:
 		if isJSONNull(p.Value) {
 			delete(rd.Notes, p.PlayerID)
-			return nil
+		} else {
+			rd.Notes[p.PlayerID] = note
 		}
-		str, ok := jsonAsString(p.Value)
-		if !ok {
-			return errors.New("domain: ROUND_FIELD_SET note wants a string")
-		}
-		rd.Notes[p.PlayerID] = str
-	default:
-		return fmt.Errorf("domain: ROUND_FIELD_SET unknown field %q", p.Field)
 	}
 	return nil
 }
