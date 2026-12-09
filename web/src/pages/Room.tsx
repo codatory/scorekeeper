@@ -18,8 +18,8 @@ type Sheet = 'none' | 'roster' | 'setup' | 'share' | 'finish'
 
 /**
  * The table itself. Everything below the header is driven by canonical state:
- * no roster means ask for players, no active game means ask for a game, and
- * otherwise the engine's board takes the screen.
+ * before a game the roster and the game picker share the screen, and once one is
+ * running the engine's board takes it.
  */
 export function RoomPage({ code, local }: { code: string; local: boolean }) {
   const room = useRoom(code, { local })
@@ -115,23 +115,28 @@ export function RoomPage({ code, local }: { code: string; local: boolean }) {
 
         {!room.ready ? (
           <Card className="p-6 text-center text-muted">Setting the table&hellip;</Card>
-        ) : seated.length === 0 ? (
-          <Card className="flex flex-col gap-2 p-4">
-            <h2 className="display text-xl">Who is playing?</h2>
-            <p className="text-sm text-muted">
-              Add everyone at the table. Names and colours carry across every game you play tonight.
-            </p>
-            <RosterPanel state={state} dispatch={room.dispatch} autoFocus />
-          </Card>
         ) : !game ? (
-          <GameSetup
-            state={state}
-            dispatch={room.dispatch}
-            onStarted={() => {
-              setSheet('none')
-              window.scrollTo(0, 0)
-            }}
-          />
+          <>
+            <Card className="flex flex-col gap-2 p-4">
+              <h2 className="display text-xl">{seated.length === 0 ? 'Who is playing?' : 'The roster'}</h2>
+              <p className="text-sm text-muted">
+                {seated.length === 0
+                  ? 'Add everyone at the table. Names and colours carry across every game you play tonight.'
+                  : 'Add anyone who arrives late. Names and colours carry across every game you play tonight.'}
+              </p>
+              <RosterPanel state={state} dispatch={room.dispatch} autoFocus={seated.length === 0} />
+            </Card>
+            {seated.length > 0 ? (
+              <GameSetup
+                state={state}
+                dispatch={room.dispatch}
+                onStarted={() => {
+                  setSheet('none')
+                  window.scrollTo(0, 0)
+                }}
+              />
+            ) : null}
+          </>
         ) : (
           <>
             <EngineView state={state} game={game} dispatch={room.dispatch} />
