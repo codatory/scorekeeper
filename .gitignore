@@ -1,0 +1,15 @@
+# Go build output
+/bin/
+scorekeeper.db
+scorekeeper.db-*
+
+# Frontend
+node_modules/
+web/dist/*
+!web/dist/.gitkeep
+web/dev-dist/
+*.timestamp-*.mjs
+
+# Local scratch
+*.log
+.tmp/
