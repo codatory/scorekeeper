@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: gofmt
+        run: |
+          test -z "$(gofmt -l .)" || { gofmt -l .; echo "run: gofmt -w ."; exit 1; }
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: install
+        working-directory: web
+        run: bun install --frozen-lockfile
+      - name: typecheck
+        working-directory: web
+        run: bun x tsc --noEmit
+      - name: tests
+        working-directory: web
+        run: bun run test
+
+  # The milestone e2e drives the compiled binary with two phones and a
+  # television, scores a round of Oh Hell, kills the server mid-tap and checks
+  # every peer converges afterwards. It is the only test that exercises the Go
+  # and TypeScript reducers against each other through the real wire.
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2
+      - name: build frontend
+        working-directory: web
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+      - name: build binary
+        run: CGO_ENABLED=0 go build -trimpath -o bin/scorekeeper ./cmd/scorekeeper
+      - name: end to end
+        working-directory: web
+        run: bun run scripts/e2e-m4.ts
+
+  # Nothing here can push, but a broken Dockerfile should fail a pull request
+  # rather than a release. Single platform, because a multi-platform build cannot
+  # be loaded into the local daemon.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          # Built and thrown away: this job exists to fail a pull request whose
+          # Dockerfile is broken, not to publish anything.
+          outputs: type=cacheonly
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

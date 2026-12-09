@@ -1,0 +1,117 @@
+name: Release
+
+# Publishing is tag-driven: `git tag v0.1.0 && git push --tags` builds the
+# binaries, cuts the GitHub Release and pushes the image. Pushes and pull
+# requests are tested by ci.yml instead.
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+  packages: write
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: version
+        id: version
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          if [ "$version" = "$GITHUB_REF_NAME" ]; then
+            echo "tag $GITHUB_REF_NAME is not a version tag" >&2
+            exit 1
+          fi
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          echo "building $version"
+
+      # The binary embeds web/dist, so the frontend has to be built first or the
+      # release ships the placeholder directory.
+      - name: build frontend
+        working-directory: web
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+
+      - name: build binaries
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          for target in linux/amd64 linux/arm64; do
+            goos="${target%/*}"
+            goarch="${target#*/}"
+            name="scorekeeper-${{ steps.version.outputs.version }}-${goos}-${goarch}"
+            echo "building ${name}"
+            CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" \
+              go build -trimpath -ldflags "-s -w" -o "dist/${name}" ./cmd/scorekeeper
+          done
+          (cd dist && sha256sum scorekeeper-* > checksums.txt && cat checksums.txt)
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=latest
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: release notes
+        run: |
+          set -euo pipefail
+          version="${{ steps.version.outputs.version }}"
+          {
+            echo "## Scorekeeper ${version}"
+            echo
+            echo '```'
+            cat dist/checksums.txt
+            echo '```'
+            echo
+            echo "Container image: \`${IMAGE}:${version}\` and \`${IMAGE}:latest\`"
+            echo
+            echo "Run it against a directory for the bbolt file:"
+            echo
+            echo '```sh'
+            echo "docker run -d --name scorekeeper -p 8080:8080 -v \$PWD/data:/data ${IMAGE}:${version}"
+            echo '```'
+          } > dist/notes.md
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          body_path: dist/notes.md
+          make_latest: 'true'
+          prerelease: ${{ contains(github.ref_name, '-') }}

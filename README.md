@@ -1,0 +1,171 @@
+# Scorekeeper
+
+An offline-first, real-time scoreboard for a night of tabletop games. One Go
+binary serves the API, the WebSocket hub, the frontend and its own database file.
+No accounts, no external database, no build step on the host.
+
+Everyone at the table opens the same URL on their own phone, scores from there,
+and a television can display the same room read-only. Taps apply instantly and
+sync over WebSocket; a dead network never blocks scoring, and everything
+converges when the network comes back.
+
+[![CI](https://github.com/codatory/scorekeeper/actions/workflows/ci.yml/badge.svg)](https://github.com/codatory/scorekeeper/actions/workflows/ci.yml)
+
+## Quick start
+
+**Binary.** Grab the archive for your platform from the
+[latest release](https://github.com/codatory/scorekeeper/releases), then:
+
+```sh
+./scorekeeper --listen :8080 --lan-qr
+```
+
+`--lan-qr` prints a scannable QR for the LAN address, which is the whole setup
+for a game night on a travel router. Open the address, press **Create a room**,
+and read the four-character code out loud.
+
+**Container.**
+
+```sh
+mkdir -p data && sudo chown 65532 data
+docker run -d --name scorekeeper -p 8080:8080 -v "$PWD/data:/data" \
+  ghcr.io/codatory/scorekeeper:latest
+```
+
+The container runs as uid 65532, so the mounted directory has to be writable by
+it. `/api/health` answers without authentication and is a fine container health
+check.
+
+**From source** — needs [mise](https://mise.jdx.dev) for the pinned Go toolchain,
+plus bun:
+
+```sh
+make build && ./bin/scorekeeper --listen :8080
+```
+
+## What you get
+
+Eight templates over four scoring engines, so the setup form is rendered from
+data rather than a per-game screen:
+
+| Template | Engine | |
+| --- | --- | --- |
+| Oh Hell! | bid & trick | Two-phase rounds, rotating dealer, the Hook rule, four scoring presets |
+| Round Ledger | round ledger | Players × rounds grid with running totals — Rummy, Scrabble, Golf |
+| Hearts | round ledger | Lowest total wins; shoot the moon with a negative round |
+| Yahtzee | round ledger | Thirteen upper and lower sections |
+| Commander | live counter | Life taps plus commander and poison counters |
+| Wingspan | category tally | End-of-game sheet: food, eggs, birds, round bonuses |
+| 7 Wonders | category tally | Science, guilds, military, wonders, gold |
+| Freeform | freeform | A blank grid; name the rounds, tap in the numbers |
+
+Across every game:
+
+- **An evening ledger** that survives switching games — wins, losses, draws and
+  games played carry over from Oh Hell into Commander.
+- **Undo** as a compensating event rather than a deleted one, 25 deep, so the log
+  stays append-only and the correction wins.
+- **Offline play.** Scores are applied optimistically, queued in an IndexedDB
+  outbox and flushed when the socket returns, with coalescing so a burst of taps
+  becomes one frame. A table can also be played with no server at all and
+  promoted to a live room later.
+- **A 10-foot view** at `/tv/CODE` with a standings ticker and a corner QR, plus a
+  shareable **Night Recap** at `/CODE/recap`.
+- **An installable PWA** that precaches the app shell, so the second and
+  four-hundredth game night loads without a network.
+
+Routes: `/` (create or join), `/:CODE` (the table), `/tv/:CODE` (read-only),
+`/:CODE/recap`.
+
+## Configuration
+
+| Flag | Default | |
+| --- | --- | --- |
+| `--listen` | `:8080` | address to serve |
+| `--db-path` | `./scorekeeper.db` | the single bbolt file |
+| `--room-ttl` | `18h` | evict rooms idle longer than this |
+| `--max-rooms` | `500` | evict least-recently-used rooms beyond this |
+| `--max-peers` | `32` | live sockets per room |
+| `--allow-origin` | loopback | extra WebSocket origin patterns, comma separated |
+| `--lan-qr` | off | print a scannable LAN QR on startup |
+| `--verbose` | off | debug logging |
+
+HTTP surface: `POST /api/rooms` creates a room, `GET /ws?room=CODE` is the
+WebSocket, `GET /api/health` reports liveness, and everything else falls through
+to the SPA.
+
+**There is no authentication.** Rooms are unlisted four-character codes and the
+guardrails above bound memory and disk, but anyone who can reach the port can
+join a room if they have the code. Put it behind Caddy or a reverse proxy for
+public use, and keep it on the LAN if that is all you need.
+
+## How it works
+
+```
+cmd/scorekeeper      flags, lifecycle, graceful shutdown
+internal/domain      canonical state + the reducer (Go)
+internal/protocol    the JSON frames and their validation
+internal/room        one room: state, sequence, tail, hub, guardrails
+internal/store       bbolt: snapshot + uncompacted tail + meta
+internal/server      HTTP, WebSocket, embedded SPA
+web/src/domain       the same reducer (TypeScript)
+web/src/sync         offline client: IndexedDB, outbox, coalescing, backoff
+web/src/{pages,components,templates}
+```
+
+State is an append-only log of events folded into a `RoomState`. The server
+assigns canonical sequence numbers; clients stamp ULID event ids, which are also
+the last-write-wins tie-breaker, so a tap flushed late from an offline outbox
+cannot resurrect a value a newer tap already replaced.
+
+A joining client sends its watermark and is answered with a snapshot plus the
+event tail above it, then receives broadcasts as they happen. Rooms compact on a
+lifecycle boundary, after 15 idle seconds, or every 50 events, so a fast joiner
+gets one small snapshot instead of a replay of the night.
+
+**The reducer exists twice** — `internal/domain/reduce.go` and
+`web/src/domain/reduce.ts` — because the browser must fold the same events
+optimistically while offline. Both are held to byte-identical output by the
+shared fixture corpus in `testdata/fixtures`, which both test suites read. Any
+behavioural change has to land in both files in the same commit.
+
+Game-specific rules (running totals, Oh Hell round points, the Hook, standings)
+are derived in TypeScript only and never stored, which is what keeps the Go
+reducer small enough to trust.
+
+## Development
+
+```sh
+make test        # go test ./... and vitest
+make test-go     # Go only
+make test-web    # vitest only
+make typecheck   # tsc --noEmit over the frontend
+make vet         # gofmt check + go vet
+make e2e         # build, then drive the binary with two phones, a TV and a restart
+make run         # build and serve on :8080
+```
+
+`make e2e` is the interesting one: it starts the compiled binary, scores Oh Hell
+across two phones and a television, enters taps with the server stopped,
+restarts the process, and checks every peer converges with nothing lost.
+
+## Releases and CI
+
+`ci.yml` runs the Go suite, the frontend suite, the typecheck and the e2e on
+every push and pull request, and builds the image without pushing it.
+
+Publishing is tag-driven:
+
+```sh
+git tag v0.1.0 && git push origin v0.1.0
+```
+
+That builds `linux/amd64` and `linux/arm64` binaries, attaches them with a
+`checksums.txt` to a GitHub Release, and pushes a multi-architecture image to
+`ghcr.io/codatory/scorekeeper` tagged with the version and `latest`.
+
+## Explicit non-goals
+
+No user accounts or login, no external database or CGO dependency, no WebRTC
+peer-to-peer mesh, no protobuf codegen, no native apps, no long-term history
+across separate nights.

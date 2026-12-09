@@ -1,0 +1,19 @@
+# The image build compiles both halves from source, so nothing generated locally
+# may leak into the context: a stale web/dist would silently ship instead of the
+# one the web stage just built.
+.git
+.github
+.tmp
+bin
+doc
+testdata
+*.db
+*.db-*
+*.log
+node_modules
+web/node_modules
+web/dist
+web/dev-dist
+Dockerfile
+Makefile
+README.md
