@@ -1,0 +1,102 @@
+{
+  "name": "category_tally_wingspan",
+  "description": "The category_tally engine writes a named category matrix per player, with deltas for incremental scoring and a SCORE_SET override for a hand-recounted category.",
+  "initial_state": null,
+  "events": [
+    {
+      "event_id": "01J0QDH6RSWS898A334NE3D9ZK",
+      "room_code": "K7M9",
+      "seq": 1,
+      "actor_id": "cli_a",
+      "type": "GAME_STARTED",
+      "payload": {
+        "game_id": "g_wingspan_01",
+        "template_id": "wingspan",
+        "engine": "category_tally",
+        "title": "Wingspan",
+        "config": { "categories": ["food", "eggs", "birds", "end_round"] },
+        "participants": ["p_ana", "p_bram", "p_cy"],
+        "started_at": "2026-12-08T22:30:00Z"
+      }
+    },
+    {
+      "event_id": "01J1BWNTX55BKZ3SD9C01T4AT2",
+      "room_code": "K7M9",
+      "seq": 2,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "player_id": "p_ana", "track": "food", "delta": 6 }
+    },
+    {
+      "event_id": "01J1T819XZFN8TJW81C3T0GFMH",
+      "room_code": "K7M9",
+      "seq": 3,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "player_id": "p_ana", "track": "eggs", "delta": 8 }
+    },
+    {
+      "event_id": "01J21XD9K2MTYBMGQ9KNJ508W4",
+      "room_code": "K7M9",
+      "seq": 4,
+      "actor_id": "cli_b",
+      "type": "SCORE_DELTA",
+      "payload": { "player_id": "p_bram", "track": "food", "delta": 4 }
+    },
+    {
+      "event_id": "01J38RQ5M03WASQQ9REQH3CQ3Z",
+      "room_code": "K7M9",
+      "seq": 5,
+      "actor_id": "cli_b",
+      "type": "SCORE_DELTA",
+      "payload": { "player_id": "p_bram", "track": "food", "delta": 2 }
+    },
+    {
+      "event_id": "01J5TB1Q3P7ZQENV3RD6NQ6QNC",
+      "room_code": "K7M9",
+      "seq": 6,
+      "actor_id": "cli_c",
+      "type": "SCORE_SET",
+      "payload": { "player_id": "p_cy", "track": "birds", "value": 11 }
+    },
+    {
+      "event_id": "01J61R8A1ECEA9W7DA442XERT3",
+      "room_code": "K7M9",
+      "seq": 7,
+      "actor_id": "cli_c",
+      "type": "SCORE_DELTA",
+      "payload": { "player_id": "p_cy", "track": "birds", "delta": -2 }
+    }
+  ],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {},
+    "player_order": [],
+    "evening_ledger": {},
+    "completed_games": [],
+    "active_game": {
+      "game_id": "g_wingspan_01",
+      "template_id": "wingspan",
+      "engine": "category_tally",
+      "title": "Wingspan",
+      "config": { "categories": ["food", "eggs", "birds", "end_round"] },
+      "participants": ["p_ana", "p_bram", "p_cy"],
+      "dealer_index": 0,
+      "current_round": 1,
+      "round_phase": "bidding",
+      "rounds": [],
+      "counters": {},
+      "categories": {
+        "p_ana": { "food": 6, "eggs": 8 },
+        "p_bram": { "food": 6 },
+        "p_cy": { "birds": 9 }
+      },
+      "started_at": "2026-12-08T22:30:00Z"
+    },
+    "lww": {
+      "game:g_wingspan_01:start": "01J0QDH6RSWS898A334NE3D9ZK",
+      "num:g_wingspan_01:k:p_cy:birds": "01J5TB1Q3P7ZQENV3RD6NQ6QNC"
+    }
+  }
+}

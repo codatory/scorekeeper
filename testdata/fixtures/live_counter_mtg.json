@@ -1,0 +1,101 @@
+{
+  "name": "live_counter_mtg",
+  "description": "The live_counter engine keeps named tracks per player outside the round ledger, mixing optimistic deltas with an explicit SCORE_SET correction that later deltas continue from. Note that config.initial.life is a template default the derived layer applies to an untouched track: the reducer only stores what players actually tapped, so Ana's life reads -10 here rather than 30.",
+  "initial_state": null,
+  "events": [
+    {
+      "event_id": "01JYDTWBMJ66SV8XW8XEA97EN2",
+      "room_code": "K7M9",
+      "seq": 1,
+      "actor_id": "cli_a",
+      "type": "GAME_STARTED",
+      "payload": {
+        "game_id": "g_mtg_01",
+        "template_id": "mtg_commander",
+        "engine": "live_counter",
+        "title": "Commander",
+        "config": { "tracks": ["life", "commander", "poison"], "initial": { "life": 40 } },
+        "participants": ["p_ana", "p_bram"],
+        "started_at": "2026-12-08T22:00:00Z"
+      }
+    },
+    {
+      "event_id": "01JYF99TE4BFQT7R5XPZ90NRME",
+      "room_code": "K7M9",
+      "seq": 2,
+      "actor_id": "cli_b",
+      "type": "SCORE_DELTA",
+      "payload": { "player_id": "p_ana", "track": "life", "delta": -7 }
+    },
+    {
+      "event_id": "01JYJ0JGAB9CH0503GAR8KW42C",
+      "room_code": "K7M9",
+      "seq": 3,
+      "actor_id": "cli_b",
+      "type": "SCORE_DELTA",
+      "payload": { "player_id": "p_ana", "track": "life", "delta": -3 }
+    },
+    {
+      "event_id": "01JYQD6HWZPD3RX8FKPQ1Q7QS8",
+      "room_code": "K7M9",
+      "seq": 4,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "player_id": "p_bram", "track": "poison", "delta": 10 }
+    },
+    {
+      "event_id": "01J0BFCP54QGG1Y6G6115HP2SJ",
+      "room_code": "K7M9",
+      "seq": 5,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "player_id": "p_ana", "track": "commander", "delta": 2 }
+    },
+    {
+      "event_id": "01J0HDTM57Z2FHNDC6H34A6GZF",
+      "room_code": "K7M9",
+      "seq": 6,
+      "actor_id": "cli_b",
+      "type": "SCORE_SET",
+      "payload": { "player_id": "p_bram", "track": "life", "value": 23 }
+    },
+    {
+      "event_id": "01J0M9VBVD5VP1TWHTF4QP2QD4",
+      "room_code": "K7M9",
+      "seq": 7,
+      "actor_id": "cli_b",
+      "type": "SCORE_DELTA",
+      "payload": { "player_id": "p_bram", "track": "life", "delta": -1 }
+    }
+  ],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {},
+    "player_order": [],
+    "evening_ledger": {},
+    "completed_games": [],
+    "active_game": {
+      "game_id": "g_mtg_01",
+      "template_id": "mtg_commander",
+      "engine": "live_counter",
+      "title": "Commander",
+      "config": { "tracks": ["life", "commander", "poison"], "initial": { "life": 40 } },
+      "participants": ["p_ana", "p_bram"],
+      "dealer_index": 0,
+      "current_round": 1,
+      "round_phase": "bidding",
+      "rounds": [],
+      "counters": {
+        "p_ana": { "life": -10, "commander": 2 },
+        "p_bram": { "poison": 10, "life": 22 }
+      },
+      "categories": {},
+      "started_at": "2026-12-08T22:00:00Z"
+    },
+    "lww": {
+      "game:g_mtg_01:start": "01JYDTWBMJ66SV8XW8XEA97EN2",
+      "num:g_mtg_01:c:p_bram:life": "01J0HDTM57Z2FHNDC6H34A6GZF"
+    }
+  }
+}

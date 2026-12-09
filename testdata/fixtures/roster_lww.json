@@ -1,0 +1,75 @@
+{
+  "name": "roster_lww",
+  "description": "PLAYER_UPSERT creates roster order and applies last-write-wins per field, so a rename never clobbers a later colour change.",
+  "initial_state": null,
+  "events": [
+    {
+      "event_id": "01J0BFCP54QGG1Y6G6115HP2SJ",
+      "room_code": "K7M9",
+      "seq": 1,
+      "actor_id": "cli_01J0BFCP54QGG1Y6G6115HP2SJ",
+      "type": "PLAYER_UPSERT",
+      "payload": { "player": { "id": "p_ana", "name": "Ana", "color": "burgundy", "active": true } }
+    },
+    {
+      "event_id": "01J0HDTM57Z2FHNDC6H34A6GZF",
+      "room_code": "K7M9",
+      "seq": 2,
+      "actor_id": "cli_01J0HDTM57Z2FHNDC6H34A6GZF",
+      "type": "PLAYER_UPSERT",
+      "payload": { "player": { "id": "p_bram", "name": "Bram", "color": "navy", "active": true } }
+    },
+    {
+      "event_id": "01J0M9VBVD5VP1TWHTF4QP2QD4",
+      "room_code": "K7M9",
+      "seq": 3,
+      "actor_id": "cli_01J0BFCP54QGG1Y6G6115HP2SJ",
+      "type": "PLAYER_UPSERT",
+      "payload": { "player": { "id": "p_ana", "name": "Anouk" } }
+    },
+    {
+      "event_id": "01J0QDH6RSWS898A334NE3D9ZK",
+      "room_code": "K7M9",
+      "seq": 4,
+      "actor_id": "cli_01J0HDTM57Z2FHNDC6H34A6GZF",
+      "type": "PLAYER_UPSERT",
+      "payload": { "player": { "id": "p_ana", "color": "forest" } }
+    },
+    {
+      "event_id": "01J1BWNTX55BKZ3SD9C01T4AT2",
+      "room_code": "K7M9",
+      "seq": 5,
+      "actor_id": "cli_01J0BFCP54QGG1Y6G6115HP2SJ",
+      "type": "PLAYER_UPSERT",
+      "payload": { "player": { "id": "p_cy", "name": "Cy", "color": "ochre", "active": false } }
+    }
+  ],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {
+      "p_ana": { "id": "p_ana", "name": "Anouk", "color": "forest", "active": true },
+      "p_bram": { "id": "p_bram", "name": "Bram", "color": "navy", "active": true },
+      "p_cy": { "id": "p_cy", "name": "Cy", "color": "ochre", "active": false }
+    },
+    "player_order": ["p_ana", "p_bram", "p_cy"],
+    "evening_ledger": {
+      "p_ana": { "wins": 0, "losses": 0, "draws": 0, "games_played": 0 },
+      "p_bram": { "wins": 0, "losses": 0, "draws": 0, "games_played": 0 },
+      "p_cy": { "wins": 0, "losses": 0, "draws": 0, "games_played": 0 }
+    },
+    "completed_games": [],
+    "active_game": null,
+    "lww": {
+      "player:p_ana:name": "01J0M9VBVD5VP1TWHTF4QP2QD4",
+      "player:p_ana:color": "01J0QDH6RSWS898A334NE3D9ZK",
+      "player:p_ana:active": "01J0BFCP54QGG1Y6G6115HP2SJ",
+      "player:p_bram:name": "01J0HDTM57Z2FHNDC6H34A6GZF",
+      "player:p_bram:color": "01J0HDTM57Z2FHNDC6H34A6GZF",
+      "player:p_bram:active": "01J0HDTM57Z2FHNDC6H34A6GZF",
+      "player:p_cy:name": "01J1BWNTX55BKZ3SD9C01T4AT2",
+      "player:p_cy:color": "01J1BWNTX55BKZ3SD9C01T4AT2",
+      "player:p_cy:active": "01J1BWNTX55BKZ3SD9C01T4AT2"
+    }
+  }
+}

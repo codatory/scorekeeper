@@ -1,0 +1,262 @@
+// Engine-agnostic derived selectors: running totals, category sums, live counter
+// display values, the evening ledger and the Night Recap card.
+//
+// Derived state only -- never stored, never computed in Go.
+
+import type { ActiveGame, RoomState } from './types'
+import { pickLeader, type Leader } from './ohhell'
+
+export type WinCondition = 'highest' | 'lowest' | 'target_score'
+
+export interface LedgerCell {
+  round: number
+  value: number | null
+}
+
+export interface LedgerRow {
+  player_id: string
+  cells: LedgerCell[]
+  total: number
+}
+
+export interface LedgerView {
+  rounds: number[]
+  rows: LedgerRow[]
+  leader: Leader | null
+  win_condition: WinCondition
+  target: number | null
+}
+
+function winConditionOf(config: Record<string, unknown>): WinCondition {
+  const raw = config.win_condition
+  return raw === 'lowest' || raw === 'target_score' ? raw : 'highest'
+}
+
+/** Players × rounds grid with running totals. Also backs the freeform engine. */
+export function roundLedgerView(game: ActiveGame): LedgerView {
+  const condition = winConditionOf(game.config)
+  const target = Number.isFinite(Number(game.config.target_score)) ? Number(game.config.target_score) : null
+
+  const rounds = new Set<number>(game.rounds.map((r) => r.round))
+  rounds.add(game.current_round)
+  const ordered = [...rounds].sort((a, b) => a - b)
+
+  const rows = game.participants.map((playerID) => {
+    const cells = ordered.map((round) => {
+      const entry = game.rounds.find((r) => r.round === round)
+      const value = entry && playerID in entry.scores ? entry.scores[playerID] : null
+      return { round, value }
+    })
+    const total = cells.reduce((sum, cell) => sum + (cell.value ?? 0), 0)
+    return { player_id: playerID, cells, total }
+  })
+
+  let leader: Leader | null
+  if (condition === 'target_score' && target != null) {
+    leader = closestToTarget(rows, target)
+  } else {
+    leader = pickLeader(
+      rows.map((row) => ({ player_id: row.player_id, value: row.total })),
+      condition === 'lowest' ? 'lowest' : 'highest',
+    )
+  }
+
+  return { rounds: ordered, rows, leader, win_condition: condition, target }
+}
+
+function closestToTarget(rows: { player_id: string; total: number }[], target: number): Leader | null {
+  if (rows.length === 0) return null
+  const best = Math.min(...rows.map((row) => Math.abs(row.total - target)))
+  const winners = rows.filter((row) => Math.abs(row.total - target) === best).map((row) => row.player_id)
+  return { player_ids: winners, tied: winners.length > 1, value: best }
+}
+
+export interface CounterCell {
+  name: string
+  value: number
+  /** True when nothing was tapped and the template default is being shown. */
+  from_template: boolean
+}
+
+export interface CounterRow {
+  player_id: string
+  tracks: CounterCell[]
+}
+
+export interface CounterView {
+  tracks: string[]
+  rows: CounterRow[]
+}
+
+/**
+ * Template defaults (a Commander player's 40 life) are applied here rather than
+ * written into canonical state, so a fresh game stores nothing until a player
+ * actually taps a counter.
+ */
+function templateDefaults(config: Record<string, unknown>): Record<string, number> {
+  const out: Record<string, number> = {}
+  const initial = config.initial
+  if (initial && typeof initial === 'object') {
+    for (const [key, value] of Object.entries(initial as Record<string, unknown>)) {
+      const n = Number(value)
+      if (Number.isFinite(n)) out[key] = n
+    }
+  }
+  const startingLife = Number(config.starting_life)
+  if (Number.isFinite(startingLife) && out.life == null) out.life = Math.trunc(startingLife)
+  return out
+}
+
+export function liveCounterView(game: ActiveGame): CounterView {
+  const configured = Array.isArray(game.config.tracks)
+    ? (game.config.tracks as unknown[]).map(String)
+    : []
+  const defaults = templateDefaults(game.config)
+
+  const tracks = new Set<string>([...configured, ...Object.keys(defaults)])
+  for (const perPlayer of Object.values(game.counters)) {
+    for (const track of Object.keys(perPlayer)) tracks.add(track)
+  }
+  if (game.config.commander_damage === true) tracks.add('commander')
+  if (game.config.poison === true) tracks.add('poison')
+  const ordered = [...tracks]
+
+  const rows = game.participants.map((playerID) => {
+    const tapped = game.counters[playerID] ?? {}
+    const tracksOut: CounterCell[] = ordered.map((name) => {
+      const tappedValue = tapped[name]
+      if (tappedValue != null) return { name, value: tappedValue, from_template: false }
+      const fallback = defaults[name] ?? 0
+      return { name, value: fallback, from_template: true }
+    })
+    return { player_id: playerID, tracks: tracksOut }
+  })
+
+  return { tracks: ordered, rows }
+}
+
+export interface CategoryRow {
+  player_id: string
+  values: Record<string, number>
+  total: number
+}
+
+export interface CategoryView {
+  categories: string[]
+  rows: CategoryRow[]
+  leader: Leader | null
+}
+
+/**
+ * Category names come from the template, which may declare them as an array or as
+ * a comma-separated setup field.
+ */
+function configuredCategories(config: Record<string, unknown>): string[] {
+  const raw = config.categories
+  if (Array.isArray(raw)) return raw.map(String)
+  if (typeof raw === 'string') {
+    return raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter((s) => s.length > 0)
+  }
+  return []
+}
+
+export function categoryTallyView(game: ActiveGame): CategoryView {
+  const categories = new Set<string>(configuredCategories(game.config))
+  for (const perPlayer of Object.values(game.categories)) {
+    for (const category of Object.keys(perPlayer)) categories.add(category)
+  }
+  const ordered = [...categories]
+
+  const rows = game.participants.map<CategoryRow>((playerID) => {
+    const tapped = game.categories[playerID] ?? {}
+    const values: Record<string, number> = {}
+    let total = 0
+    for (const category of ordered) {
+      const value = tapped[category] ?? 0
+      values[category] = value
+      total += value
+    }
+    return { player_id: playerID, values, total }
+  })
+
+  return {
+    categories: ordered,
+    rows,
+    leader: pickLeader(rows.map((row) => ({ player_id: row.player_id, value: row.total }))),
+  }
+}
+
+export interface EveningStanding {
+  player_id: string
+  name: string
+  wins: number
+  losses: number
+  draws: number
+  games_played: number
+  /** 0..1; a player who has not finished a game has no rate to report. */
+  win_rate: number
+}
+
+/** The evening ledger in seating order, which is what the TV ticker scrolls. */
+export function eveningStandings(state: RoomState): EveningStanding[] {
+  return state.player_order.map((playerID) => {
+    const stats = state.evening_ledger[playerID]
+    const wins = stats?.wins ?? 0
+    const losses = stats?.losses ?? 0
+    const draws = stats?.draws ?? 0
+    const games = stats?.games_played ?? 0
+    return {
+      player_id: playerID,
+      name: state.roster[playerID]?.name || playerID,
+      wins,
+      losses,
+      draws,
+      games_played: games,
+      win_rate: games > 0 ? wins / games : 0,
+    }
+  })
+}
+
+export interface RecapGame {
+  game_id: string
+  title: string
+  template_id: string
+  winners: string[]
+  top_score: number | null
+  finished_at: string
+}
+
+export interface NightRecap {
+  room_code: string
+  name: string
+  /** Latest finish time in the log; null until a game ends. */
+  finished_at: string | null
+  standings: EveningStanding[]
+  games: RecapGame[]
+}
+
+/** The end-of-night screenshot card. */
+export function nightRecap(state: RoomState): NightRecap {
+  const games = state.completed_games.map<RecapGame>((game) => {
+    const scores = Object.values(game.final_scores)
+    return {
+      game_id: game.game_id,
+      title: game.title || game.template_id,
+      template_id: game.template_id,
+      winners: game.winners.map((id) => state.roster[id]?.name || id),
+      top_score: scores.length > 0 ? Math.max(...scores) : null,
+      finished_at: game.finished_at,
+    }
+  })
+  const finishes = games.map((g) => g.finished_at).filter((t) => t.length > 0).sort()
+  return {
+    room_code: state.room_code,
+    name: state.name,
+    finished_at: finishes.length > 0 ? finishes[finishes.length - 1] : null,
+    standings: eveningStandings(state),
+    games,
+  }
+}

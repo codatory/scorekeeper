@@ -1,0 +1,164 @@
+// Canonical RoomState, ScoreEvent and event catalog.
+//
+// This is the mirror of internal/domain in Go. Both reducers must fold the same
+// event list to equivalent canonical state (see testdata/fixtures). Keep the
+// two files structurally in step: raw updates only, no scoring formulas here --
+// those live in the derived selectors.
+
+export type EngineKind =
+  | 'round_ledger'
+  | 'bid_and_trick'
+  | 'live_counter'
+  | 'category_tally'
+  | 'freeform'
+
+export type RoundPhase = 'bidding' | 'scoring'
+
+export const Engines = {
+  RoundLedger: 'round_ledger',
+  BidAndTrick: 'bid_and_trick',
+  LiveCounter: 'live_counter',
+  CategoryTally: 'category_tally',
+  Freeform: 'freeform',
+} as const satisfies Record<string, EngineKind>
+
+export const Phases = {
+  Bidding: 'bidding',
+  Scoring: 'scoring',
+} as const satisfies Record<string, RoundPhase>
+
+export const EventTypes = {
+  PlayerUpsert: 'PLAYER_UPSERT',
+  GameStarted: 'GAME_STARTED',
+  ScoreDelta: 'SCORE_DELTA',
+  ScoreSet: 'SCORE_SET',
+  RoundFieldSet: 'ROUND_FIELD_SET',
+  RoundStateSet: 'ROUND_STATE_SET',
+  GameFinished: 'GAME_FINISHED',
+} as const
+
+export type EventType = (typeof EventTypes)[keyof typeof EventTypes]
+
+export interface ScoreEvent {
+  event_id: string
+  room_code: string
+  /** Canonical server sequence; 0 while the event is still in a local outbox. */
+  seq: number
+  actor_id: string
+  type: EventType
+  payload: Record<string, unknown>
+}
+
+export interface Player {
+  id: string
+  name: string
+  color: string
+  active: boolean
+}
+
+export interface EveningStats {
+  wins: number
+  losses: number
+  draws: number
+  games_played: number
+}
+
+export interface CompletedGame {
+  game_id: string
+  template_id: string
+  title: string
+  winners: string[]
+  final_scores: Record<string, number>
+  finished_at: string
+}
+
+/**
+ * Raw per-round entry. An absent map key means "not entered yet", which is why
+ * bids and tricks are plain maps rather than nullable cells.
+ */
+export interface RoundData {
+  round: number
+  cards: number | null
+  scores: Record<string, number>
+  bids: Record<string, number>
+  tricks: Record<string, number>
+  notes: Record<string, string>
+}
+
+export interface ActiveGame {
+  game_id: string
+  template_id: string
+  engine: EngineKind
+  title: string
+  config: Record<string, unknown>
+  participants: string[]
+  dealer_index: number
+  current_round: number
+  round_phase: RoundPhase
+  rounds: RoundData[]
+  counters: Record<string, Record<string, number>>
+  categories: Record<string, Record<string, number>>
+  started_at: string
+}
+
+/**
+ * Canonical state. Every map and array is always non-null so the serialised form
+ * never drifts between {} and null across the two implementations.
+ */
+export interface RoomState {
+  room_code: string
+  name: string
+  roster: Record<string, Player>
+  player_order: string[]
+  evening_ledger: Record<string, EveningStats>
+  completed_games: CompletedGame[]
+  active_game: ActiveGame | null
+  /** field path -> winning event_id, for last-write-wins conflict resolution. */
+  lww: Record<string, string>
+}
+
+export function newRoomState(roomCode: string): RoomState {
+  return {
+    room_code: roomCode,
+    name: '',
+    roster: {},
+    player_order: [],
+    evening_ledger: {},
+    completed_games: [],
+    active_game: null,
+    lww: {},
+  }
+}
+
+export function newRoundData(round: number): RoundData {
+  return {
+    round,
+    cards: null,
+    scores: {},
+    bids: {},
+    tricks: {},
+    notes: {},
+  }
+}
+
+export function newEveningStats(): EveningStats {
+  return { wins: 0, losses: 0, draws: 0, games_played: 0 }
+}
+
+const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+
+/**
+ * Crockford Base32 alphabet: no I, L, O or U, so a code survives being read
+ * aloud across a table or copied off a TV.
+ */
+export function generateRoomCode(): string {
+  const bytes = new Uint8Array(4)
+  crypto.getRandomValues(bytes)
+  let out = ''
+  for (const b of bytes) out += CROCKFORD[b % CROCKFORD.length]
+  return out
+}
+
+export function validRoomCode(code: string): boolean {
+  return code.length === 4 && [...code].every((c) => CROCKFORD.includes(c))
+}

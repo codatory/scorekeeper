@@ -1,0 +1,123 @@
+{
+  "name": "stale_and_noop",
+  "description": "Every no-op path in one place: score and round-state writes that arrive before any match, a GAME_FINISHED with no active match, a GAME_FINISHED aimed at a match that has already been replaced, and two re-delivered frames replaying GAME_STARTED and ROUND_FIELD_SET with the same event_id. LWW rejects the replays, so nothing is applied twice.",
+  "initial_state": null,
+  "events": [
+    {
+      "event_id": "01J8TW18SGBM01FMMKKVSWP0BG",
+      "room_code": "K7M9",
+      "seq": 1,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 1, "player_id": "p_ana", "delta": 9 }
+    },
+    {
+      "event_id": "01J8VNQAH7N3EKAY8GM7EM2JVT",
+      "room_code": "K7M9",
+      "seq": 2,
+      "actor_id": "cli_a",
+      "type": "ROUND_STATE_SET",
+      "payload": { "current_round": 5 }
+    },
+    {
+      "event_id": "01J99YV23VTT8BQSZXB4GEMTP5",
+      "room_code": "K7M9",
+      "seq": 3,
+      "actor_id": "cli_a",
+      "type": "GAME_FINISHED",
+      "payload": { "winners": ["p_ana"], "final_scores": {} }
+    },
+    {
+      "event_id": "01JA1JF5MQJ7THGTDNDYC4VZHX",
+      "room_code": "K7M9",
+      "seq": 4,
+      "actor_id": "cli_a",
+      "type": "GAME_STARTED",
+      "payload": {
+        "game_id": "g_ohhell_02",
+        "template_id": "oh_hell",
+        "engine": "bid_and_trick",
+        "title": "Oh Hell!",
+        "config": { "round_progression": "pyramid_up_down", "scoring_preset": "classic_10_plus_bid", "hook": true },
+        "participants": ["p_ana", "p_bram"],
+        "started_at": "2026-12-08T20:30:00Z"
+      }
+    },
+    {
+      "event_id": "01JAMQF4X0PTY66F9S70BZ4CE6",
+      "room_code": "K7M9",
+      "seq": 5,
+      "actor_id": "cli_a",
+      "type": "GAME_FINISHED",
+      "payload": { "game_id": "g_already_replaced", "winners": ["p_bram"], "final_scores": {} }
+    },
+    {
+      "event_id": "01JA1JF5MQJ7THGTDNDYC4VZHX",
+      "room_code": "K7M9",
+      "seq": 6,
+      "actor_id": "cli_a",
+      "type": "GAME_STARTED",
+      "payload": {
+        "game_id": "g_ohhell_02",
+        "template_id": "oh_hell",
+        "engine": "bid_and_trick",
+        "title": "Oh Hell!",
+        "config": { "round_progression": "pyramid_up_down", "scoring_preset": "classic_10_plus_bid", "hook": true },
+        "participants": ["p_ana", "p_bram"],
+        "started_at": "2026-12-08T20:30:00Z"
+      }
+    },
+    {
+      "event_id": "01JG19K0XBY3MR4YDA43XARYJX",
+      "room_code": "K7M9",
+      "seq": 7,
+      "actor_id": "cli_b",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 1, "player_id": "p_ana", "field": "bid", "value": 2 }
+    },
+    {
+      "event_id": "01JG19K0XBY3MR4YDA43XARYJX",
+      "room_code": "K7M9",
+      "seq": 8,
+      "actor_id": "cli_b",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 1, "player_id": "p_ana", "field": "bid", "value": 2 }
+    }
+  ],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {},
+    "player_order": [],
+    "evening_ledger": {},
+    "completed_games": [],
+    "active_game": {
+      "game_id": "g_ohhell_02",
+      "template_id": "oh_hell",
+      "engine": "bid_and_trick",
+      "title": "Oh Hell!",
+      "config": { "round_progression": "pyramid_up_down", "scoring_preset": "classic_10_plus_bid", "hook": true },
+      "participants": ["p_ana", "p_bram"],
+      "dealer_index": 0,
+      "current_round": 1,
+      "round_phase": "bidding",
+      "rounds": [
+        {
+          "round": 1,
+          "cards": null,
+          "scores": {},
+          "bids": { "p_ana": 2 },
+          "tricks": {},
+          "notes": {}
+        }
+      ],
+      "counters": {},
+      "categories": {},
+      "started_at": "2026-12-08T20:30:00Z"
+    },
+    "lww": {
+      "game:g_ohhell_02:start": "01JA1JF5MQJ7THGTDNDYC4VZHX",
+      "rf:g_ohhell_02:1:p_ana:bid": "01JG19K0XBY3MR4YDA43XARYJX"
+    }
+  }
+}

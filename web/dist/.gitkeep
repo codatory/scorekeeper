@@ -1,0 +1,4 @@
+# The Go binary embeds web/dist, and go:embed fails to compile when the pattern
+# matches nothing. This file keeps the directory present in a fresh clone so
+# `go build` and `go test` work before the frontend has been built; the server
+# then serves a "frontend not built" page instead of a broken SPA.

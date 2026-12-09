@@ -1,0 +1,152 @@
+{
+  "name": "snapshot_plus_trailing",
+  "description": "The fast-join shape: a compacted snapshot (snap_seq 50) plus only the trailing events after it. Folding the two must equal folding the whole evening from scratch, which is what lets the server delete compacted events from bbolt and RAM.",
+  "initial_state": {
+    "room_code": "K7M9",
+    "name": "Cabin 4210",
+    "roster": {
+      "p_ana": { "id": "p_ana", "name": "Ana", "color": "burgundy", "active": true },
+      "p_bram": { "id": "p_bram", "name": "Bram", "color": "navy", "active": true }
+    },
+    "player_order": ["p_ana", "p_bram"],
+    "evening_ledger": {
+      "p_ana": { "wins": 1, "losses": 0, "draws": 0, "games_played": 1 },
+      "p_bram": { "wins": 0, "losses": 1, "draws": 0, "games_played": 1 }
+    },
+    "completed_games": [
+      {
+        "game_id": "g_ohhell_00",
+        "template_id": "oh_hell",
+        "title": "Oh Hell!",
+        "winners": ["p_ana"],
+        "final_scores": { "p_ana": 31, "p_bram": 22 },
+        "finished_at": "2026-12-08T19:20:00Z"
+      }
+    ],
+    "active_game": {
+      "game_id": "g_yahtzee_01",
+      "template_id": "yahtzee",
+      "engine": "round_ledger",
+      "title": "Yahtzee",
+      "config": { "win_condition": "highest" },
+      "participants": ["p_ana", "p_bram"],
+      "dealer_index": 0,
+      "current_round": 2,
+      "round_phase": "scoring",
+      "rounds": [
+        {
+          "round": 1,
+          "cards": null,
+          "scores": { "p_ana": 52, "p_bram": 41 },
+          "bids": {},
+          "tricks": {},
+          "notes": {}
+        },
+        {
+          "round": 2,
+          "cards": null,
+          "scores": { "p_ana": 33 },
+          "bids": {},
+          "tricks": {},
+          "notes": {}
+        }
+      ],
+      "counters": {},
+      "categories": {},
+      "started_at": "2026-12-08T19:35:00Z"
+    },
+    "lww": {
+      "game:g_ohhell_00:start": "01J0BFCP54QGG1Y6G6115HP2SJ",
+      "finish:g_ohhell_00": "01J0HDTM57Z2FHNDC6H34A6GZF",
+      "game:g_yahtzee_01:start": "01J0M9VBVD5VP1TWHTF4QP2QD4",
+      "num:g_yahtzee_01:r:1:p_ana": "01J0QDH6RSWS898A334NE3D9ZK",
+      "num:g_yahtzee_01:r:1:p_bram": "01J1BWNTX55BKZ3SD9C01T4AT2",
+      "num:g_yahtzee_01:r:2:p_ana": "01J1T819XZFN8TJW81C3T0GFMH",
+      "rs:g_yahtzee_01:current_round": "01J21XD9K2MTYBMGQ9KNJ508W4",
+      "rs:g_yahtzee_01:round_phase": "01J21XD9K2MTYBMGQ9KNJ508W4"
+    }
+  },
+  "events": [
+    {
+      "event_id": "01JGWWP7RDFXE94S1CG4MH3JHY",
+      "room_code": "K7M9",
+      "seq": 51,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 2, "player_id": "p_ana", "delta": 12 }
+    },
+    {
+      "event_id": "01JH5V3R096WEVAC27RAR1G9RS",
+      "room_code": "K7M9",
+      "seq": 52,
+      "actor_id": "cli_b",
+      "type": "SCORE_SET",
+      "payload": { "round": 2, "player_id": "p_bram", "value": 61 }
+    },
+    {
+      "event_id": "01JH7WHPA4YQ47291XGEZP1BGQ",
+      "room_code": "K7M9",
+      "seq": 53,
+      "actor_id": "cli_a",
+      "type": "ROUND_STATE_SET",
+      "payload": { "current_round": 3, "round_phase": "scoring" }
+    },
+    {
+      "event_id": "01JHBS5CKY44TN2Z4YD4SK0AJQ",
+      "room_code": "K7M9",
+      "seq": 54,
+      "actor_id": "cli_a",
+      "type": "GAME_FINISHED",
+      "payload": {
+        "game_id": "g_yahtzee_01",
+        "winners": ["p_bram"],
+        "final_scores": { "p_ana": 97, "p_bram": 102 },
+        "finished_at": "2026-12-08T20:25:00Z"
+      }
+    }
+  ],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "Cabin 4210",
+    "roster": {
+      "p_ana": { "id": "p_ana", "name": "Ana", "color": "burgundy", "active": true },
+      "p_bram": { "id": "p_bram", "name": "Bram", "color": "navy", "active": true }
+    },
+    "player_order": ["p_ana", "p_bram"],
+    "evening_ledger": {
+      "p_ana": { "wins": 1, "losses": 1, "draws": 0, "games_played": 2 },
+      "p_bram": { "wins": 1, "losses": 1, "draws": 0, "games_played": 2 }
+    },
+    "completed_games": [
+      {
+        "game_id": "g_ohhell_00",
+        "template_id": "oh_hell",
+        "title": "Oh Hell!",
+        "winners": ["p_ana"],
+        "final_scores": { "p_ana": 31, "p_bram": 22 },
+        "finished_at": "2026-12-08T19:20:00Z"
+      },
+      {
+        "game_id": "g_yahtzee_01",
+        "template_id": "yahtzee",
+        "title": "Yahtzee",
+        "winners": ["p_bram"],
+        "final_scores": { "p_ana": 97, "p_bram": 102 },
+        "finished_at": "2026-12-08T20:25:00Z"
+      }
+    ],
+    "active_game": null,
+    "lww": {
+      "game:g_ohhell_00:start": "01J0BFCP54QGG1Y6G6115HP2SJ",
+      "finish:g_ohhell_00": "01J0HDTM57Z2FHNDC6H34A6GZF",
+      "game:g_yahtzee_01:start": "01J0M9VBVD5VP1TWHTF4QP2QD4",
+      "num:g_yahtzee_01:r:1:p_ana": "01J0QDH6RSWS898A334NE3D9ZK",
+      "num:g_yahtzee_01:r:1:p_bram": "01J1BWNTX55BKZ3SD9C01T4AT2",
+      "num:g_yahtzee_01:r:2:p_ana": "01J1T819XZFN8TJW81C3T0GFMH",
+      "num:g_yahtzee_01:r:2:p_bram": "01JH5V3R096WEVAC27RAR1G9RS",
+      "rs:g_yahtzee_01:current_round": "01JH7WHPA4YQ47291XGEZP1BGQ",
+      "rs:g_yahtzee_01:round_phase": "01JH7WHPA4YQ47291XGEZP1BGQ",
+      "finish:g_yahtzee_01": "01JHBS5CKY44TN2Z4YD4SK0AJQ"
+    }
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "name": "late_flush_loses_to_newer_tap",
+  "description": "LWW is decided by ULID event_id, not server seq. The match and two taps were all made offline (seq 0), then a third tap that was made earlier but flushed late reached the server last and was assigned a higher seq. It must not overwrite the newer tap.",
+  "initial_state": null,
+  "events": [
+    {
+      "event_id": "01J7Z53ENTEACBBQFTA7TGTBCD",
+      "room_code": "K7M9",
+      "seq": 0,
+      "actor_id": "cli_a",
+      "type": "GAME_STARTED",
+      "payload": {
+        "game_id": "g_golf_01",
+        "template_id": "generic_round_ledger",
+        "engine": "round_ledger",
+        "title": "Golf",
+        "config": { "win_condition": "lowest" },
+        "participants": ["p_ana", "p_bram"],
+        "started_at": "2026-12-08T20:15:00Z"
+      }
+    },
+    {
+      "event_id": "01J8QCRSVMNJ878BRJ0BKRTVV1",
+      "room_code": "K7M9",
+      "seq": 0,
+      "actor_id": "cli_a",
+      "type": "SCORE_SET",
+      "payload": { "round": 1, "player_id": "p_ana", "value": 20 }
+    },
+    {
+      "event_id": "01J8858TKP6T4D111FJAJJP90D",
+      "room_code": "K7M9",
+      "seq": 0,
+      "actor_id": "cli_a",
+      "type": "SCORE_SET",
+      "payload": { "round": 1, "player_id": "p_ana", "value": 10 }
+    },
+    {
+      "event_id": "01J8CDWZ0XPNM8W0XNCVJJ3TRJ",
+      "room_code": "K7M9",
+      "seq": 2,
+      "actor_id": "cli_a",
+      "type": "SCORE_SET",
+      "payload": { "round": 1, "player_id": "p_ana", "value": 30 }
+    },
+    {
+      "event_id": "01J8TW18SGBM01FMMKKVSWP0BG",
+      "room_code": "K7M9",
+      "seq": 3,
+      "actor_id": "cli_b",
+      "type": "SCORE_SET",
+      "payload": { "round": 1, "player_id": "p_bram", "value": 7 }
+    }
+  ],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {},
+    "player_order": [],
+    "evening_ledger": {},
+    "completed_games": [],
+    "active_game": {
+      "game_id": "g_golf_01",
+      "template_id": "generic_round_ledger",
+      "engine": "round_ledger",
+      "title": "Golf",
+      "config": { "win_condition": "lowest" },
+      "participants": ["p_ana", "p_bram"],
+      "dealer_index": 0,
+      "current_round": 1,
+      "round_phase": "bidding",
+      "rounds": [
+        {
+          "round": 1,
+          "cards": null,
+          "scores": { "p_ana": 20, "p_bram": 7 },
+          "bids": {},
+          "tricks": {},
+          "notes": {}
+        }
+      ],
+      "counters": {},
+      "categories": {},
+      "started_at": "2026-12-08T20:15:00Z"
+    },
+    "lww": {
+      "game:g_golf_01:start": "01J7Z53ENTEACBBQFTA7TGTBCD",
+      "num:g_golf_01:r:1:p_ana": "01J8QCRSVMNJ878BRJ0BKRTVV1",
+      "num:g_golf_01:r:1:p_bram": "01J8TW18SGBM01FMMKKVSWP0BG"
+    }
+  }
+}

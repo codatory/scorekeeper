@@ -1,0 +1,130 @@
+{
+  "name": "delta_commutativity",
+  "description": "SCORE_DELTA is a commutative sum. Events are listed out of canonical order on purpose: fold must sort by (seq, event_id) and converge, and a +5/-5 pair leaves the cell present at 0 rather than deleting it.",
+  "initial_state": null,
+  "events": [
+    {
+      "event_id": "01J1T819XZFN8TJW81C3T0GFMH",
+      "room_code": "K7M9",
+      "seq": 1,
+      "actor_id": "cli_a",
+      "type": "GAME_STARTED",
+      "payload": {
+        "game_id": "g_rummy_01",
+        "template_id": "generic_round_ledger",
+        "engine": "round_ledger",
+        "title": "Rummy",
+        "config": { "win_condition": "highest" },
+        "participants": ["p_ana", "p_bram"],
+        "started_at": "2026-12-08T20:00:00Z"
+      }
+    },
+    {
+      "event_id": "01J5TB1Q3P7ZQENV3RD6NQ6QNC",
+      "room_code": "K7M9",
+      "seq": 5,
+      "actor_id": "cli_b",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 1, "player_id": "p_ana", "delta": -5 }
+    },
+    {
+      "event_id": "01J21XD9K2MTYBMGQ9KNJ508W4",
+      "room_code": "K7M9",
+      "seq": 2,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 1, "player_id": "p_ana", "delta": 10 }
+    },
+    {
+      "event_id": "01J734KG4XYZ65MTGYFMAK4GJF",
+      "room_code": "K7M9",
+      "seq": 7,
+      "actor_id": "cli_b",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 2, "player_id": "p_bram", "delta": 7 }
+    },
+    {
+      "event_id": "01J38RQ5M03WASQQ9REQH3CQ3Z",
+      "room_code": "K7M9",
+      "seq": 3,
+      "actor_id": "cli_b",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 1, "player_id": "p_bram", "delta": 4 }
+    },
+    {
+      "event_id": "01J80HEARKME3TFXA4V053VV6D",
+      "room_code": "K7M9",
+      "seq": 9,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 2, "player_id": "p_ana", "delta": 0.5 }
+    },
+    {
+      "event_id": "01J61R8A1ECEA9W7DA442XERT3",
+      "room_code": "K7M9",
+      "seq": 4,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 1, "player_id": "p_ana", "delta": 5 }
+    },
+    {
+      "event_id": "01J6K3QGEWB3GFWA56D1EDJXJZ",
+      "room_code": "K7M9",
+      "seq": 8,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 2, "player_id": "p_bram", "delta": -1 }
+    },
+    {
+      "event_id": "01J643WM7EZGHAZ2ZG5BS4SVB1",
+      "room_code": "K7M9",
+      "seq": 6,
+      "actor_id": "cli_b",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 2, "player_id": "p_ana", "delta": 2 }
+    }
+  ],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {},
+    "player_order": [],
+    "evening_ledger": {},
+    "completed_games": [],
+    "active_game": {
+      "game_id": "g_rummy_01",
+      "template_id": "generic_round_ledger",
+      "engine": "round_ledger",
+      "title": "Rummy",
+      "config": { "win_condition": "highest" },
+      "participants": ["p_ana", "p_bram"],
+      "dealer_index": 0,
+      "current_round": 1,
+      "round_phase": "bidding",
+      "rounds": [
+        {
+          "round": 1,
+          "cards": null,
+          "scores": { "p_ana": 10, "p_bram": 4 },
+          "bids": {},
+          "tricks": {},
+          "notes": {}
+        },
+        {
+          "round": 2,
+          "cards": null,
+          "scores": { "p_ana": 2.5, "p_bram": 6 },
+          "bids": {},
+          "tricks": {},
+          "notes": {}
+        }
+      ],
+      "counters": {},
+      "categories": {},
+      "started_at": "2026-12-08T20:00:00Z"
+    },
+    "lww": {
+      "game:g_rummy_01:start": "01J1T819XZFN8TJW81C3T0GFMH"
+    }
+  }
+}

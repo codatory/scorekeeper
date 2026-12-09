@@ -1,0 +1,278 @@
+{
+  "name": "oh_hell_three_rounds",
+  "description": "A full *Oh Hell* match on the bid_and_trick engine: custom card counts, dealer rotation, two-phase bidding then tricks, a note, and GAME_FINISHED archiving into the evening ledger. Round points are deliberately absent from canonical state -- they are derived in TypeScript only. Totals under penalty_for_miss are Ana 9, Bram 32, Cy 8.",
+  "initial_state": null,
+  "events": [
+    {
+      "event_id": "01J8VNQAH7N3EKAY8GM7EM2JVT",
+      "room_code": "K7M9",
+      "seq": 1,
+      "actor_id": "cli_a",
+      "type": "GAME_STARTED",
+      "payload": {
+        "game_id": "g_ohhell_01",
+        "template_id": "oh_hell",
+        "engine": "bid_and_trick",
+        "title": "Oh Hell!",
+        "config": {
+          "round_progression": "custom",
+          "card_counts": [1, 2, 3],
+          "scoring_preset": "penalty_for_miss",
+          "hook": true,
+          "zero_bid_bonus": null
+        },
+        "participants": ["p_ana", "p_bram", "p_cy"],
+        "dealer_index": 0,
+        "started_at": "2026-12-08T20:30:00Z"
+      }
+    },
+    {
+      "event_id": "01J99YV23VTT8BQSZXB4GEMTP5",
+      "room_code": "K7M9",
+      "seq": 2,
+      "actor_id": "cli_a",
+      "type": "ROUND_STATE_SET",
+      "payload": { "round": 1, "cards": 1 }
+    },
+    {
+      "event_id": "01JA1JF5MQJ7THGTDNDYC4VZHX",
+      "room_code": "K7M9",
+      "seq": 3,
+      "actor_id": "cli_a",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 1, "player_id": "p_ana", "field": "bid", "value": 1 }
+    },
+    {
+      "event_id": "01JAMQF4X0PTY66F9S70BZ4CE6",
+      "room_code": "K7M9",
+      "seq": 4,
+      "actor_id": "cli_b",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 1, "player_id": "p_bram", "field": "bid", "value": 0 }
+    },
+    {
+      "event_id": "01JG19K0XBY3MR4YDA43XARYJX",
+      "room_code": "K7M9",
+      "seq": 5,
+      "actor_id": "cli_c",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 1, "player_id": "p_cy", "field": "bid", "value": 0 }
+    },
+    {
+      "event_id": "01JGWWP7RDFXE94S1CG4MH3JHY",
+      "room_code": "K7M9",
+      "seq": 6,
+      "actor_id": "cli_a",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 1, "player_id": "p_ana", "field": "tricks", "value": 1 }
+    },
+    {
+      "event_id": "01JH5V3R096WEVAC27RAR1G9RS",
+      "room_code": "K7M9",
+      "seq": 7,
+      "actor_id": "cli_b",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 1, "player_id": "p_bram", "field": "tricks", "value": 0 }
+    },
+    {
+      "event_id": "01JH7WHPA4YQ47291XGEZP1BGQ",
+      "room_code": "K7M9",
+      "seq": 8,
+      "actor_id": "cli_c",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 1, "player_id": "p_cy", "field": "tricks", "value": 0 }
+    },
+    {
+      "event_id": "01JHBS5CKY44TN2Z4YD4SK0AJQ",
+      "room_code": "K7M9",
+      "seq": 9,
+      "actor_id": "cli_a",
+      "type": "ROUND_STATE_SET",
+      "payload": { "current_round": 2, "round_phase": "bidding", "dealer_index": 1 }
+    },
+    {
+      "event_id": "01JHWBYM7PTTNJZGVEAFJ084GS",
+      "room_code": "K7M9",
+      "seq": 10,
+      "actor_id": "cli_a",
+      "type": "ROUND_STATE_SET",
+      "payload": { "round": 2, "cards": 2 }
+    },
+    {
+      "event_id": "01JJBGY42YQ9JFPR6RMQA4X61Q",
+      "room_code": "K7M9",
+      "seq": 11,
+      "actor_id": "cli_a",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 2, "player_id": "p_ana", "field": "bid", "value": 1 }
+    },
+    {
+      "event_id": "01JJR4KCNX3Q5SYWXXJK4DQS41",
+      "room_code": "K7M9",
+      "seq": 12,
+      "actor_id": "cli_b",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 2, "player_id": "p_bram", "field": "bid", "value": 1 }
+    },
+    {
+      "event_id": "01JJVFE3MYM6V8WMSF259KMGTA",
+      "room_code": "K7M9",
+      "seq": 13,
+      "actor_id": "cli_c",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 2, "player_id": "p_cy", "field": "bid", "value": 0 }
+    },
+    {
+      "event_id": "01JK51EVEZM7T8J1M87FGCDAFF",
+      "room_code": "K7M9",
+      "seq": 14,
+      "actor_id": "cli_a",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 2, "player_id": "p_ana", "field": "tricks", "value": 0 }
+    },
+    {
+      "event_id": "01JKM9BPYAZ4FAD0D5W4NHWVW9",
+      "room_code": "K7M9",
+      "seq": 15,
+      "actor_id": "cli_b",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 2, "player_id": "p_bram", "field": "tricks", "value": 1 }
+    },
+    {
+      "event_id": "01JNAZZWDA5KCA4MDX2H7ADSFE",
+      "room_code": "K7M9",
+      "seq": 16,
+      "actor_id": "cli_c",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 2, "player_id": "p_cy", "field": "tricks", "value": 1 }
+    },
+    {
+      "event_id": "01JNG37E2N2YR8QA0QQ1SS3ZNB",
+      "room_code": "K7M9",
+      "seq": 17,
+      "actor_id": "cli_c",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 2, "player_id": "p_cy", "field": "note", "value": "broke on the last trick" }
+    },
+    {
+      "event_id": "01JQSN3HD0NRVJYJ0455J57SAW",
+      "room_code": "K7M9",
+      "seq": 18,
+      "actor_id": "cli_a",
+      "type": "ROUND_STATE_SET",
+      "payload": { "current_round": 3, "round_phase": "bidding", "dealer_index": 2, "round": 3, "cards": 3 }
+    },
+    {
+      "event_id": "01JQYFK9WAENZY7DEYEEEP1HNR",
+      "room_code": "K7M9",
+      "seq": 19,
+      "actor_id": "cli_a",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 3, "player_id": "p_ana", "field": "bid", "value": 1 }
+    },
+    {
+      "event_id": "01JRG6TAK88343GCX7421W36NP",
+      "room_code": "K7M9",
+      "seq": 20,
+      "actor_id": "cli_b",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 3, "player_id": "p_bram", "field": "bid", "value": 1 }
+    },
+    {
+      "event_id": "01JT3Q4FN6QXN1CT7YANS453WW",
+      "room_code": "K7M9",
+      "seq": 21,
+      "actor_id": "cli_c",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 3, "player_id": "p_cy", "field": "bid", "value": 1 }
+    },
+    {
+      "event_id": "01JTW2GAGGVJG4HDXPNVFV0N44",
+      "room_code": "K7M9",
+      "seq": 22,
+      "actor_id": "cli_a",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 3, "player_id": "p_ana", "field": "tricks", "value": 2 }
+    },
+    {
+      "event_id": "01JWA1YRF5BT6YME5B0H1143Y9",
+      "room_code": "K7M9",
+      "seq": 23,
+      "actor_id": "cli_b",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 3, "player_id": "p_bram", "field": "tricks", "value": 1 }
+    },
+    {
+      "event_id": "01JWCKZ4SD3MC1TX0C692SFPVG",
+      "room_code": "K7M9",
+      "seq": 24,
+      "actor_id": "cli_c",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 3, "player_id": "p_cy", "field": "tricks", "value": 0 }
+    },
+    {
+      "event_id": "01JXD6ET6MR7HB8XAYYMB2KQGB",
+      "room_code": "K7M9",
+      "seq": 25,
+      "actor_id": "cli_a",
+      "type": "GAME_FINISHED",
+      "payload": {
+        "game_id": "g_ohhell_01",
+        "winners": ["p_bram"],
+        "final_scores": { "p_ana": 9, "p_bram": 32, "p_cy": 8 },
+        "finished_at": "2026-12-08T21:40:00Z"
+      }
+    }
+  ],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {},
+    "player_order": [],
+    "evening_ledger": {
+      "p_ana": { "wins": 0, "losses": 1, "draws": 0, "games_played": 1 },
+      "p_bram": { "wins": 1, "losses": 0, "draws": 0, "games_played": 1 },
+      "p_cy": { "wins": 0, "losses": 1, "draws": 0, "games_played": 1 }
+    },
+    "completed_games": [
+      {
+        "game_id": "g_ohhell_01",
+        "template_id": "oh_hell",
+        "title": "Oh Hell!",
+        "winners": ["p_bram"],
+        "final_scores": { "p_ana": 9, "p_bram": 32, "p_cy": 8 },
+        "finished_at": "2026-12-08T21:40:00Z"
+      }
+    ],
+    "active_game": null,
+    "lww": {
+      "game:g_ohhell_01:start": "01J8VNQAH7N3EKAY8GM7EM2JVT",
+      "finish:g_ohhell_01": "01JXD6ET6MR7HB8XAYYMB2KQGB",
+      "rs:g_ohhell_01:round:1:cards": "01J99YV23VTT8BQSZXB4GEMTP5",
+      "rs:g_ohhell_01:round:2:cards": "01JHWBYM7PTTNJZGVEAFJ084GS",
+      "rs:g_ohhell_01:round:3:cards": "01JQSN3HD0NRVJYJ0455J57SAW",
+      "rs:g_ohhell_01:current_round": "01JQSN3HD0NRVJYJ0455J57SAW",
+      "rs:g_ohhell_01:round_phase": "01JQSN3HD0NRVJYJ0455J57SAW",
+      "rs:g_ohhell_01:dealer_index": "01JQSN3HD0NRVJYJ0455J57SAW",
+      "rf:g_ohhell_01:1:p_ana:bid": "01JA1JF5MQJ7THGTDNDYC4VZHX",
+      "rf:g_ohhell_01:1:p_bram:bid": "01JAMQF4X0PTY66F9S70BZ4CE6",
+      "rf:g_ohhell_01:1:p_cy:bid": "01JG19K0XBY3MR4YDA43XARYJX",
+      "rf:g_ohhell_01:1:p_ana:tricks": "01JGWWP7RDFXE94S1CG4MH3JHY",
+      "rf:g_ohhell_01:1:p_bram:tricks": "01JH5V3R096WEVAC27RAR1G9RS",
+      "rf:g_ohhell_01:1:p_cy:tricks": "01JH7WHPA4YQ47291XGEZP1BGQ",
+      "rf:g_ohhell_01:2:p_ana:bid": "01JJBGY42YQ9JFPR6RMQA4X61Q",
+      "rf:g_ohhell_01:2:p_bram:bid": "01JJR4KCNX3Q5SYWXXJK4DQS41",
+      "rf:g_ohhell_01:2:p_cy:bid": "01JJVFE3MYM6V8WMSF259KMGTA",
+      "rf:g_ohhell_01:2:p_ana:tricks": "01JK51EVEZM7T8J1M87FGCDAFF",
+      "rf:g_ohhell_01:2:p_bram:tricks": "01JKM9BPYAZ4FAD0D5W4NHWVW9",
+      "rf:g_ohhell_01:2:p_cy:tricks": "01JNAZZWDA5KCA4MDX2H7ADSFE",
+      "rf:g_ohhell_01:2:p_cy:note": "01JNG37E2N2YR8QA0QQ1SS3ZNB",
+      "rf:g_ohhell_01:3:p_ana:bid": "01JQYFK9WAENZY7DEYEEEP1HNR",
+      "rf:g_ohhell_01:3:p_bram:bid": "01JRG6TAK88343GCX7421W36NP",
+      "rf:g_ohhell_01:3:p_cy:bid": "01JT3Q4FN6QXN1CT7YANS453WW",
+      "rf:g_ohhell_01:3:p_ana:tricks": "01JTW2GAGGVJG4HDXPNVFV0N44",
+      "rf:g_ohhell_01:3:p_bram:tricks": "01JWA1YRF5BT6YME5B0H1143Y9",
+      "rf:g_ohhell_01:3:p_cy:tricks": "01JWCKZ4SD3MC1TX0C692SFPVG"
+    }
+  }
+}
