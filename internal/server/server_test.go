@@ -1,0 +1,679 @@
+package server
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"github.com/codatory/scorekeeper/internal/domain"
+	"github.com/codatory/scorekeeper/internal/protocol"
+	"github.com/codatory/scorekeeper/internal/room"
+	"github.com/codatory/scorekeeper/internal/store"
+)
+
+// --- harness --------------------------------------------------------------
+
+type testEnv struct {
+	srv *httptest.Server
+	mgr *room.Manager
+}
+
+func (e *testEnv) wsURL(code string) string {
+	return "ws" + strings.TrimPrefix(e.srv.URL, "http") + "/ws?room=" + code
+}
+
+func (e *testEnv) url(path string) string {
+	return e.srv.URL + path
+}
+
+func (e *testEnv) close() {
+	e.srv.Close()
+	if err := e.mgr.Close(); err != nil {
+		panic(err)
+	}
+}
+
+// quiet keeps the server's INFO chatter out of `go test` output.
+var quiet = slog.New(slog.NewTextHandler(io.Discard, nil))
+
+func newEnv(t *testing.T, static fs.FS, roomsPerHour int) *testEnv {
+	return newEnvWithPeers(t, static, roomsPerHour, 0)
+}
+
+func newEnvWithPeers(t *testing.T, static fs.FS, roomsPerHour, maxPeers int) *testEnv {
+	t.Helper()
+	st, err := store.Open(filepath.Join(t.TempDir(), "scorekeeper.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := room.DefaultConfig()
+	cfg.IdleCompaction = 0
+	if maxPeers > 0 {
+		cfg.MaxPeers = maxPeers
+	}
+	mgr, err := room.NewManager(st, cfg, quiet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := New(mgr, Options{Logger: quiet, Static: static, RoomsPerHourPerIP: roomsPerHour})
+	hs := httptest.NewServer(srv.Handler())
+	t.Cleanup(func() {
+		hs.Close()
+		mgr.Close()
+	})
+	return &testEnv{srv: hs, mgr: mgr}
+}
+
+func ev(id, typ string, payload any) domain.ScoreEvent {
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		panic(err)
+	}
+	return domain.ScoreEvent{
+		EventID: id,
+		Type:    typ,
+		ActorID: "cli_test",
+		Payload: raw,
+	}
+}
+
+func playerEv(id, pid, name string) domain.ScoreEvent {
+	return ev(id, domain.EvtPlayerUpsert, map[string]any{"player": map[string]any{"id": pid, "name": name}})
+}
+
+func startEv(id, gameID string) domain.ScoreEvent {
+	return ev(id, domain.EvtGameStarted, map[string]any{
+		"game_id":      gameID,
+		"template_id":  "oh_hell",
+		"engine":       "round_ledger",
+		"title":        "Oh Hell",
+		"participants": []string{"p_ana", "p_bram"},
+	})
+}
+
+func deltaEv(id, pid string, delta float64) domain.ScoreEvent {
+	return ev(id, domain.EvtScoreDelta, map[string]any{"player_id": pid, "delta": delta})
+}
+
+// --- websocket helpers ----------------------------------------------------
+
+func dial(t *testing.T, url string) *websocket.Conn {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	conn, _, err := websocket.Dial(ctx, url, nil)
+	if err != nil {
+		t.Fatalf("dial %s: %v", url, err)
+	}
+	t.Cleanup(func() { conn.CloseNow() })
+	return conn
+}
+
+func hello(t *testing.T, conn *websocket.Conn, code, clientID, mode string, lastSeq uint64) {
+	t.Helper()
+	send(t, conn, protocol.ClientFrame{
+		Op:       protocol.OpHello,
+		RoomCode: code,
+		ClientID: clientID,
+		Mode:     mode,
+		LastSeq:  lastSeq,
+	})
+}
+
+func send(t *testing.T, conn *websocket.Conn, frame protocol.ClientFrame) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	raw, err := json.Marshal(frame)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.Write(ctx, websocket.MessageText, raw); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+}
+
+func trySend(conn *websocket.Conn, frame protocol.ClientFrame) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	raw, err := json.Marshal(frame)
+	if err != nil {
+		return err
+	}
+	return conn.Write(ctx, websocket.MessageText, raw)
+}
+
+// recv reads the next frame, failing the test on any transport error.
+func recv(t *testing.T, conn *websocket.Conn) protocol.ServerFrame {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_, data, err := conn.Read(ctx)
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	var frame protocol.ServerFrame
+	if err := json.Unmarshal(data, &frame); err != nil {
+		t.Fatalf("decode %q: %v", data, err)
+	}
+	return frame
+}
+
+// expectOp asserts the next frame carries the given op and returns it.
+func expectOp(t *testing.T, conn *websocket.Conn, op string) protocol.ServerFrame {
+	t.Helper()
+	frame := recv(t, conn)
+	if frame.Op != op {
+		t.Fatalf("expected %s, got %+v", op, frame)
+	}
+	return frame
+}
+
+// expectSilence asserts nothing arrives for a moment: the catch-up contract is
+// as much about what a server must not resend as what it must.
+func expectSilence(t *testing.T, conn *websocket.Conn) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	if _, data, err := conn.Read(ctx); err == nil {
+		t.Fatalf("expected no frame, got %s", data)
+	}
+}
+
+// join performs the HELLO handshake and returns the connection plus its WELCOME.
+func join(t *testing.T, env *testEnv, code, clientID, mode string, lastSeq uint64) (*websocket.Conn, protocol.ServerFrame) {
+	t.Helper()
+	conn := dial(t, env.wsURL(code))
+	hello(t, conn, code, clientID, mode, lastSeq)
+	return conn, expectOp(t, conn, protocol.OpWelcome)
+}
+
+// --- HTTP surface ---------------------------------------------------------
+
+func TestHealthEndpoint(t *testing.T) {
+	env := newEnv(t, nil, 10)
+	resp, err := http.Get(env.url("/api/health"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", resp.StatusCode)
+	}
+	var body map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body["status"] != "ok" {
+		t.Errorf("body = %v", body)
+	}
+}
+
+func TestCreateRoom(t *testing.T) {
+	env := newEnv(t, nil, 10)
+	resp, err := http.Post(env.url("/api/rooms"), "application/json", strings.NewReader(`{"name":"Cabin"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("status = %d, want 201", resp.StatusCode)
+	}
+	var body struct {
+		RoomCode string `json:"room_code"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if !domain.ValidRoomCode(body.RoomCode) {
+		t.Errorf("room_code %q is not a 4-character Crockford code", body.RoomCode)
+	}
+	if _, ok := env.mgr.Get(body.RoomCode); !ok {
+		t.Errorf("room %s was not registered with the manager", body.RoomCode)
+	}
+}
+
+func TestCreateRoomRejectsBadJSON(t *testing.T) {
+	env := newEnv(t, nil, 10)
+	resp, err := http.Post(env.url("/api/rooms"), "application/json", strings.NewReader(`[1,2]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusBadRequest {
+		t.Errorf("status = %d, want 400", resp.StatusCode)
+	}
+}
+
+func TestCreateRoomRateLimitIsPerIP(t *testing.T) {
+	env := newEnv(t, nil, 2)
+	post := func(ip string) int {
+		req, err := http.NewRequest(http.MethodPost, env.url("/api/rooms"), strings.NewReader(`{}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("X-Forwarded-For", ip)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		return resp.StatusCode
+	}
+
+	for i := 0; i < 2; i++ {
+		if got := post("203.0.113.7"); got != http.StatusCreated {
+			t.Fatalf("call %d = %d, want 201", i+1, got)
+		}
+	}
+	if got := post("203.0.113.7"); got != http.StatusTooManyRequests {
+		t.Errorf("third call = %d, want 429", got)
+	}
+	if got := post("198.51.100.4"); got != http.StatusCreated {
+		t.Errorf("a different IP got %d, want 201 (the limit is per address)", got)
+	}
+}
+
+func TestStaticServesSPAWithFallback(t *testing.T) {
+	static := fstest.MapFS{
+		"index.html":         &fstest.MapFile{Data: []byte("<!doctype html>app")},
+		"assets/app-abc1.js": &fstest.MapFile{Data: []byte("console.log(1)")},
+	}
+	env := newEnv(t, static, 10)
+
+	body, resp := get(t, env.url("/"))
+	if !strings.Contains(body, "app") {
+		t.Errorf("root did not serve index.html: %q", body)
+	}
+	if got := resp.Header.Get("Cache-Control"); got != "no-cache" {
+		t.Errorf("index Cache-Control = %q", got)
+	}
+
+	// A client-side route must fall back to the shell, not 404 on refresh.
+	body, _ = get(t, env.url("/tv/K7M9"))
+	if !strings.Contains(body, "app") {
+		t.Errorf("SPA fallback failed for /tv/K7M9: %q", body)
+	}
+
+	_, resp = get(t, env.url("/assets/app-abc1.js"))
+	if got := resp.Header.Get("Cache-Control"); !strings.Contains(got, "immutable") {
+		t.Errorf("hashed asset Cache-Control = %q, want immutable", got)
+	}
+
+	resp, err := http.Get(env.url("/assets/missing.js"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("missing asset = %d, want 404 (a hashed file must not fall back)", resp.StatusCode)
+	}
+}
+
+func TestStaticReportsNotBuilt(t *testing.T) {
+	// Both shapes of "the frontend was never built": no embed at all, and an
+	// embed that only carries the .gitkeep seed.
+	for name, static := range map[string]fs.FS{"nil": nil, "empty": fstest.MapFS{}} {
+		t.Run(name, func(t *testing.T) {
+			env := newEnv(t, static, 10)
+			for _, path := range []string{"/", "/tv/K7M9"} {
+				body, resp := get(t, env.url(path))
+				if resp.StatusCode != http.StatusServiceUnavailable {
+					t.Errorf("%s = %d, want 503", path, resp.StatusCode)
+				}
+				if !strings.Contains(body, "no frontend has been built") {
+					t.Errorf("%s body = %q", path, body)
+				}
+			}
+			// The API stays usable without a frontend.
+			body, resp := get(t, env.url("/api/health"))
+			if resp.StatusCode != http.StatusOK {
+				t.Errorf("health = %d, want 200: %s", resp.StatusCode, body)
+			}
+		})
+	}
+}
+
+func get(t *testing.T, url string) (string, *http.Response) {
+	t.Helper()
+	resp, err := http.Get(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { resp.Body.Close() })
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(raw), resp
+}
+
+// --- websocket handshake and catch-up -------------------------------------
+
+func TestWSFastJoinSendsSnapshotThenTail(t *testing.T) {
+	env := newEnv(t, nil, 10)
+	rm, err := env.mgr.Create("Cabin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := rm.Code()
+
+	// An existing player starts a match and taps twice. The lifecycle boundary
+	// compacts GAME_STARTED, so a new joiner must get a snapshot plus a tail.
+	author, _ := join(t, env, code, "cli_author", protocol.ModePlayer, 0)
+	expectOp(t, author, protocol.OpSnapshot)
+
+	send(t, author, protocol.ClientFrame{Op: protocol.OpEvents, Events: []domain.ScoreEvent{
+		startEv("01JAAAAAAAAAAAAAAAAAAAAAAA", "g_1"),
+	}})
+	expectOp(t, author, protocol.OpEvents)
+	send(t, author, protocol.ClientFrame{Op: protocol.OpEvents, Events: []domain.ScoreEvent{
+		deltaEv("01JAAAAAAAAAAAAAAAAAAAB1", "p_ana", 5),
+		deltaEv("01JAAAAAAAAAAAAAAAAAAAB2", "p_bram", 3),
+	}})
+	expectOp(t, author, protocol.OpEvents)
+
+	// A phone that has never seen this room: WELCOME, SNAPSHOT, then the tail.
+	fresh, welcome := join(t, env, code, "cli_fresh", protocol.ModePlayer, 0)
+	if welcome.CurrentSeq != 3 {
+		t.Errorf("WELCOME current_seq = %d, want 3", welcome.CurrentSeq)
+	}
+	snap := expectOp(t, fresh, protocol.OpSnapshot)
+	if snap.SnapSeq != 1 {
+		t.Errorf("SNAPSHOT snap_seq = %d, want 1", snap.SnapSeq)
+	}
+	if snap.State == nil || snap.State.ActiveGame == nil || snap.State.ActiveGame.GameID != "g_1" {
+		t.Errorf("SNAPSHOT state is missing the active game: %+v", snap.State)
+	}
+	tail := expectOp(t, fresh, protocol.OpEvents)
+	if len(tail.Events) != 2 || tail.Events[0].Seq != 2 || tail.Events[1].Seq != 3 {
+		t.Errorf("tail after snapshot = %+v, want seqs 2 and 3", tail.Events)
+	}
+	expectSilence(t, fresh)
+
+	// A device still inside the tail gets only what it missed, no snapshot.
+	behind, _ := join(t, env, code, "cli_behind", protocol.ModePlayer, 1)
+	got := expectOp(t, behind, protocol.OpEvents)
+	if len(got.Events) != 2 {
+		t.Errorf("catch-up from last_seq 1 = %+v, want 2 events", got.Events)
+	}
+	expectSilence(t, behind)
+
+	// A device that is already current gets nothing but the WELCOME.
+	current, welcome := join(t, env, code, "cli_current", protocol.ModePlayer, 3)
+	if welcome.CurrentSeq != 3 {
+		t.Errorf("WELCOME current_seq = %d, want 3", welcome.CurrentSeq)
+	}
+	expectSilence(t, current)
+}
+
+func TestWSLiveUpdatesReachEveryPeer(t *testing.T) {
+	env := newEnv(t, nil, 10)
+	rm, err := env.mgr.Create("Cabin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := rm.Code()
+
+	a, _ := join(t, env, code, "cli_a", protocol.ModePlayer, 0)
+	expectOp(t, a, protocol.OpSnapshot)
+	b, _ := join(t, env, code, "cli_b", protocol.ModePlayer, 0)
+	expectOp(t, b, protocol.OpSnapshot)
+
+	send(t, a, protocol.ClientFrame{Op: protocol.OpEvents, Events: []domain.ScoreEvent{
+		startEv("01JBBBBBBBBBBBBBBBBBBBBBBB", "g_1"),
+		deltaEv("01JBBBBBBBBBBBBBBBBBBBBBBC", "p_ana", 7),
+	}})
+
+	for _, conn := range []*websocket.Conn{a, b} {
+		frame := expectOp(t, conn, protocol.OpEvents)
+		if len(frame.Events) != 2 {
+			t.Fatalf("peer received %+v, want 2 events", frame.Events)
+		}
+		if frame.Events[0].Seq != 1 || frame.Events[1].Seq != 2 {
+			t.Errorf("broadcast events carry no canonical seq: %+v", frame.Events)
+		}
+	}
+
+	// The sender's own echo is how it clears its outbox, so the state must show
+	// the tap exactly once even though two peers each saw it.
+	state := rm.State()
+	if state.ActiveGame == nil || len(state.ActiveGame.Rounds) == 0 {
+		t.Fatal("the game did not reach the room state")
+	}
+	if got := state.ActiveGame.Rounds[0].Scores["p_ana"]; got != 7 {
+		t.Errorf("p_ana = %v, want 7", got)
+	}
+}
+
+func TestWSResendAfterLostAckIsNotDoubleCounted(t *testing.T) {
+	env := newEnv(t, nil, 10)
+	rm, err := env.mgr.Create("Cabin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := rm.Code()
+
+	a, _ := join(t, env, code, "cli_a", protocol.ModePlayer, 0)
+	expectOp(t, a, protocol.OpSnapshot)
+	batch := []domain.ScoreEvent{
+		startEv("01JCCCCCCCCCCCCCCCCCCCCCCC", "g_1"),
+		deltaEv("01JCCCCCCCCCCCCCCCCCCCCCCD", "p_ana", 4),
+	}
+	send(t, a, protocol.ClientFrame{Op: protocol.OpEvents, Events: batch})
+	expectOp(t, a, protocol.OpEvents)
+
+	// The ACK never made it back, so the client flushes the same outbox again.
+	send(t, a, protocol.ClientFrame{Op: protocol.OpEvents, Events: batch})
+	expectSilence(t, a)
+
+	state := rm.State()
+	if got := state.ActiveGame.Rounds[0].Scores["p_ana"]; got != 4 {
+		t.Errorf("p_ana = %v after a resend, want 4", got)
+	}
+}
+
+func TestWSTVIsReadOnlyButStillUpdates(t *testing.T) {
+	env := newEnv(t, nil, 10)
+	rm, err := env.mgr.Create("Cabin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := rm.Code()
+
+	tv, _ := join(t, env, code, "cli_tv", protocol.ModeTV, 0)
+	expectOp(t, tv, protocol.OpSnapshot)
+
+	send(t, tv, protocol.ClientFrame{Op: protocol.OpEvents, Events: []domain.ScoreEvent{
+		deltaEv("01JDDDDDDDDDDDDDDDDDDDDDDD", "p_ana", 10),
+	}})
+	frame := expectOp(t, tv, protocol.OpError)
+	if frame.Code != protocol.ErrReadOnly {
+		t.Errorf("ERROR code = %q, want %q", frame.Code, protocol.ErrReadOnly)
+	}
+
+	player, _ := join(t, env, code, "cli_player", protocol.ModePlayer, 0)
+	expectOp(t, player, protocol.OpSnapshot)
+	send(t, player, protocol.ClientFrame{Op: protocol.OpEvents, Events: []domain.ScoreEvent{
+		startEv("01JEEEEEEEEEEEEEEEEEEEEEEE", "g_1"),
+	}})
+	expectOp(t, tv, protocol.OpEvents)
+	if rm.State().ActiveGame == nil {
+		t.Error("the player's event did not reach the room")
+	}
+}
+
+func TestWSRejectsBadHandshake(t *testing.T) {
+	env := newEnv(t, nil, 10)
+	rm, err := env.mgr.Create("Cabin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := rm.Code()
+
+	t.Run("first frame is not HELLO", func(t *testing.T) {
+		conn := dial(t, env.wsURL(code))
+		send(t, conn, protocol.ClientFrame{Op: protocol.OpEvents})
+		frame := expectOp(t, conn, protocol.OpError)
+		if frame.Code != protocol.ErrBadRequest {
+			t.Errorf("code = %q, want BAD_REQUEST", frame.Code)
+		}
+	})
+
+	t.Run("room code mismatch", func(t *testing.T) {
+		conn := dial(t, env.wsURL(code))
+		send(t, conn, protocol.ClientFrame{Op: protocol.OpHello, RoomCode: "ZZZZ", ClientID: "cli_x"})
+		frame := expectOp(t, conn, protocol.OpError)
+		if frame.Code != protocol.ErrBadRequest {
+			t.Errorf("code = %q, want BAD_REQUEST", frame.Code)
+		}
+	})
+
+	t.Run("missing client_id", func(t *testing.T) {
+		conn := dial(t, env.wsURL(code))
+		send(t, conn, protocol.ClientFrame{Op: protocol.OpHello, RoomCode: code})
+		frame := expectOp(t, conn, protocol.OpError)
+		if frame.Code != protocol.ErrBadRequest {
+			t.Errorf("code = %q, want BAD_REQUEST", frame.Code)
+		}
+	})
+
+	t.Run("unknown room", func(t *testing.T) {
+		conn := dial(t, env.wsURL("ZZZZ"))
+		send(t, conn, protocol.ClientFrame{Op: protocol.OpHello, RoomCode: "ZZZZ", ClientID: "cli_x"})
+		frame := expectOp(t, conn, protocol.OpError)
+		if frame.Code != protocol.ErrRoomNotFound {
+			t.Errorf("code = %q, want ROOM_NOT_FOUND", frame.Code)
+		}
+	})
+
+	t.Run("malformed room code in query", func(t *testing.T) {
+		resp, err := http.Get(env.url("/ws?room=nope"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("status = %d, want 400 before the upgrade", resp.StatusCode)
+		}
+	})
+}
+
+func TestWSRejectsBadEventsButNamesThem(t *testing.T) {
+	env := newEnv(t, nil, 10)
+	rm, err := env.mgr.Create("Cabin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := rm.Code()
+
+	a, _ := join(t, env, code, "cli_a", protocol.ModePlayer, 0)
+	expectOp(t, a, protocol.OpSnapshot)
+
+	// One good event and one that can never fold: the good one must still land
+	// and the bad one must be named so the sender can drop it from its outbox.
+	send(t, a, protocol.ClientFrame{Op: protocol.OpEvents, Events: []domain.ScoreEvent{
+		startEv("01JFFFFFFFFFFFFFFFFFFFFFFF", "g_1"),
+		{EventID: "01JGGOODGARBAGEGARBAGE00", Type: "NOT_A_REAL_EVENT"},
+	}})
+	frame := expectOp(t, a, protocol.OpError)
+	if frame.Code != protocol.ErrBadRequest {
+		t.Errorf("code = %q, want BAD_REQUEST", frame.Code)
+	}
+	if !strings.Contains(frame.Message, "01JGGOODGARBAGEGARBAGE00") {
+		t.Errorf("ERROR should name the rejected event_id, got %q", frame.Message)
+	}
+	expectOp(t, a, protocol.OpEvents)
+	if rm.State().ActiveGame == nil {
+		t.Error("the valid event in the batch was dropped along with the bad one")
+	}
+}
+
+func TestWSRejectsOversizedBatch(t *testing.T) {
+	env := newEnv(t, nil, 10)
+	rm, err := env.mgr.Create("Cabin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := rm.Code()
+
+	a, _ := join(t, env, code, "cli_a", protocol.ModePlayer, 0)
+	expectOp(t, a, protocol.OpSnapshot)
+
+	events := make([]domain.ScoreEvent, protocol.MaxEventsPerFrame+1)
+	for i := range events {
+		events[i] = deltaEv("01JH"+strings.Repeat("Z", 22), "p_ana", 1)
+	}
+	send(t, a, protocol.ClientFrame{Op: protocol.OpEvents, Events: events})
+	frame := expectOp(t, a, protocol.OpError)
+	if frame.Code != protocol.ErrBadRequest {
+		t.Errorf("code = %q, want BAD_REQUEST", frame.Code)
+	}
+	if got := rm.Meta().NextSeq; got != 0 {
+		t.Errorf("an oversized batch was partially applied: next_seq = %d", got)
+	}
+}
+
+func TestWSDropsOversizedFrame(t *testing.T) {
+	env := newEnv(t, nil, 10)
+	rm, err := env.mgr.Create("Cabin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := rm.Code()
+
+	a, _ := join(t, env, code, "cli_a", protocol.ModePlayer, 0)
+	expectOp(t, a, protocol.OpSnapshot)
+
+	// The spec's 64 KiB frame guard: a frame past the read limit must tear the
+	// connection down rather than let one client balloon the process. Whether the
+	// client notices at write time or read time is a race, so the contract is
+	// simply "the frame never reaches the reducer".
+	blob := strings.Repeat("x", 128<<10)
+	sendErr := trySend(a, protocol.ClientFrame{Op: protocol.OpEvents, Events: []domain.ScoreEvent{
+		deltaEv("01JIIIIIIIIIIIIIIIIIIIIIII", "p_ana", 1),
+		{EventID: "01JIIIIIIIIIIIIIIIIIIIIIIJ", Type: domain.EvtScoreDelta, Payload: json.RawMessage(`{"blob":"` + blob + `"}`)},
+	}})
+	if sendErr == nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		if _, _, err := a.Read(ctx); err == nil {
+			t.Fatal("an oversized frame was accepted")
+		}
+	}
+	if got := rm.Meta().NextSeq; got != 0 {
+		t.Errorf("an oversized frame was applied: next_seq = %d", got)
+	}
+}
+
+func TestWSPeerLimitIsEnforced(t *testing.T) {
+	env := newEnvWithPeers(t, nil, 10, 2)
+	rm, err := env.mgr.Create("Cabin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := rm.Code()
+
+	for _, clientID := range []string{"cli_a", "cli_b"} {
+		conn, _ := join(t, env, code, clientID, protocol.ModePlayer, 0)
+		expectOp(t, conn, protocol.OpSnapshot)
+	}
+
+	third := dial(t, env.wsURL(code))
+	hello(t, third, code, "cli_c", protocol.ModePlayer, 0)
+	frame := expectOp(t, third, protocol.OpError)
+	if frame.Code != protocol.ErrRoomFull {
+		t.Errorf("code = %q, want ROOM_FULL", frame.Code)
+	}
+}
