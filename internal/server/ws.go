@@ -31,14 +31,18 @@ const (
 
 // wsClient is one connected phone or TV. It satisfies room.Subscriber.
 type wsClient struct {
-	id   string
-	mode string
-	conn *websocket.Conn
-	send chan protocol.ServerFrame
-	log  *slog.Logger
+	id string
+	// connID keys the hub. It cannot be the client_id: two tabs in one browser
+	// share a device identity, and keying on it let the second HELLO silence the
+	// first, then unregister whichever tab outlived the other.
+	connID string
+	mode   string
+	conn   *websocket.Conn
+	send   chan protocol.ServerFrame
+	log    *slog.Logger
 }
 
-func (c *wsClient) ID() string { return c.id }
+func (c *wsClient) ID() string { return c.connID }
 
 // ReadOnly marks a tv connection: it receives every frame and may never append.
 func (c *wsClient) ReadOnly() bool { return c.mode == protocol.ModeTV }
@@ -160,11 +164,12 @@ func (s *Server) handshake(ctx context.Context, conn *websocket.Conn, code strin
 		mode = protocol.ModePlayer
 	}
 	return &wsClient{
-		id:   hello.ClientID,
-		mode: mode,
-		conn: conn,
-		send: make(chan protocol.ServerFrame, sendBuffer),
-		log:  s.log,
+		id:     hello.ClientID,
+		connID: fmt.Sprintf("%s#%d", hello.ClientID, s.connSeq.Add(1)),
+		mode:   mode,
+		conn:   conn,
+		send:   make(chan protocol.ServerFrame, sendBuffer),
+		log:    s.log,
 	}, hello, nil
 }
 

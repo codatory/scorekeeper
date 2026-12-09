@@ -131,19 +131,26 @@ export class SyncClient {
    * loaded as in-flight rather than unsent: after a reload there is no way to
    * prove an event never reached the server, and coalescing one that did would
    * lose the difference.
+   *
+   * The restored state is reported through onState on the way out. A joiner
+   * whose watermark already matches the room is told so with a bare WELCOME --
+   * no snapshot, no tail -- so nothing else would ever emit, and the caller
+   * would render a table it has already loaded.
    */
   static async hydrate(options: SyncClientOptions): Promise<SyncClient> {
     const client = new SyncClient(options)
-    if (!client.persistence) return client
-    const record = await client.persistence.loadRoom(client.roomCode)
-    if (record?.state) {
-      client.base = normalizeState(cloneState(record.state))
-      client.lastSeq = record.last_seq
-      client.snapSeq = record.snap_seq
+    if (client.persistence) {
+      const record = await client.persistence.loadRoom(client.roomCode)
+      if (record?.state) {
+        client.base = normalizeState(cloneState(record.state))
+        client.lastSeq = record.last_seq
+        client.snapSeq = record.snap_seq
+      }
+      const outbox = await client.persistence.loadOutbox(client.roomCode)
+      client.inFlight = outbox
+      for (const event of outbox) client.markApplied(event.event_id)
     }
-    const outbox = await client.persistence.loadOutbox(client.roomCode)
-    client.inFlight = outbox
-    for (const event of outbox) client.markApplied(event.event_id)
+    client.emit()
     return client
   }
 

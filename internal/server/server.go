@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync/atomic"
 
 	"github.com/codatory/scorekeeper/internal/protocol"
 	"github.com/codatory/scorekeeper/internal/room"
@@ -40,6 +41,9 @@ type Server struct {
 	limiter  *ipLimiter
 	maxFrame int64
 	origins  []string
+	// connSeq numbers WebSocket connections so each one is a distinct hub
+	// subscriber even when several come from the same device.
+	connSeq atomic.Uint64
 }
 
 func New(mgr *room.Manager, opts Options) *Server {
