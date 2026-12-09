@@ -289,6 +289,9 @@ func TestStaticServesSPAWithFallback(t *testing.T) {
 	static := fstest.MapFS{
 		"index.html":         &fstest.MapFile{Data: []byte("<!doctype html>app")},
 		"assets/app-abc1.js": &fstest.MapFile{Data: []byte("console.log(1)")},
+		"manifest.webmanifest": &fstest.MapFile{
+			Data: []byte(`{"name":"Scorekeeper","start_url":"/"}`),
+		},
 	}
 	env := newEnv(t, static, 10)
 
@@ -309,6 +312,13 @@ func TestStaticServesSPAWithFallback(t *testing.T) {
 	_, resp = get(t, env.url("/assets/app-abc1.js"))
 	if got := resp.Header.Get("Cache-Control"); !strings.Contains(got, "immutable") {
 		t.Errorf("hashed asset Cache-Control = %q, want immutable", got)
+	}
+
+	// A manifest served as text/plain is refused by the browser, which silently
+	// costs the install prompt and every offline path behind the service worker.
+	_, resp = get(t, env.url("/manifest.webmanifest"))
+	if got := resp.Header.Get("Content-Type"); !strings.Contains(got, "application/manifest+json") {
+		t.Errorf("manifest Content-Type = %q, want application/manifest+json", got)
 	}
 
 	resp, err := http.Get(env.url("/assets/missing.js"))

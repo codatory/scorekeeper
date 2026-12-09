@@ -407,6 +407,25 @@ describe('snapshot', () => {
     expect(h.client.pendingCount).toBe(0)
   })
 
+  it('rewrites the persisted outbox when a snapshot supersedes it', async () => {
+    const h = await acknowledged(await online())
+    h.client.append(tap(10, -2))
+    await h.client.flush() // in flight, echo lost
+    h.sock().die()
+
+    await tick(500)
+    h.sock().open()
+    h.sock().welcome(4)
+    h.sock().snapshot(4, serverState([{ ...gameStart(1), seq: 1 }, { ...tap(10, -2), seq: 2 }]))
+    await h.client.settled()
+
+    // The snapshot already covers the tap. Leaving its id in IndexedDB would hand
+    // a reload an overlay on top of a base that contains it, and no echo would
+    // ever arrive to correct the double count.
+    expect(await h.persistence.loadOutbox('K7M9')).toEqual([])
+    expect(h.client.pendingCount).toBe(0)
+  })
+
   it('ignores a snapshot older than the watermark', async () => {
     const h = await acknowledged(await online())
     h.sock().echo([remote(600, 'p_bram', -3, 9)])

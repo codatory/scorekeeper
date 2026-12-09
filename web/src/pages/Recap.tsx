@@ -1,0 +1,122 @@
+import { useState } from 'react'
+import { useRoom } from '../state/useRoom'
+import { nightRecap } from '../domain/derive'
+import { formatDate, formatClock } from '../lib/format'
+import { copyText } from '../lib/clipboard'
+import { navigate, roomPath } from '../lib/router'
+import { Button, Card, PlayerToken } from '../components/ui'
+import { cx } from '../lib/cx'
+
+/**
+ * The end-of-night card, drawn to be screenshotted: one column, one card, no
+ * scrolling required, and a text version for whoever wants the numbers.
+ */
+export function RecapPage({ code }: { code: string }) {
+  const room = useRoom(code, { mode: 'player' })
+  const [copied, setCopied] = useState(false)
+  const recap = nightRecap(room.state)
+  const ranked = [...recap.standings].sort((a, b) => b.wins - a.wins || b.games_played - a.games_played)
+  const played = ranked.filter((row) => row.games_played > 0)
+  const date = recap.finished_at || new Date().toISOString()
+
+  const summary = [
+    `${recap.name || 'Game night'} (${recap.room_code}) \u2014 ${formatDate(date)}`,
+    ...played.map((row) => `${row.name}: ${row.wins}W\u2013${row.losses}L${row.draws ? `, ${row.draws}D` : ''} in ${row.games_played} games`),
+    ...recap.games.map((game) => `${game.title}: ${game.winners.join(', ') || 'draw'}`),
+  ].join('\n')
+
+  return (
+    <main className="mx-auto flex w-full max-w-md flex-col gap-3 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="flex items-center justify-between gap-2">
+        <Button size="sm" variant="quiet" onClick={() => navigate(roomPath(code))}>
+          &#8249; Back to the table
+        </Button>
+        <Button
+          size="sm"
+          onClick={async () => {
+            if (await copyText(summary)) {
+              setCopied(true)
+              setTimeout(() => setCopied(false), 2000)
+            }
+          }}
+        >
+          {copied ? 'Copied' : 'Copy summary'}
+        </Button>
+      </div>
+
+      <article className="card overflow-hidden">
+        <header className="border-b border-rule px-5 py-4 text-center">
+          <div className="text-xs uppercase tracking-[0.3em] text-muted">Game night</div>
+          <h1 className="display mt-1 text-3xl">{recap.name || 'The usual table'}</h1>
+          <p className="mt-1 text-sm text-muted">
+            {formatDate(date)}
+            {recap.finished_at ? ` \u00b7 last game ${formatClock(recap.finished_at)}` : ''}
+          </p>
+          <p className="num mt-2 tracking-[0.3em] text-brass">{recap.room_code}</p>
+        </header>
+
+        <section className="px-5 py-4">
+          <h2 className="display mb-2 text-lg">Evening standings</h2>
+          {played.length === 0 ? (
+            <p className="text-sm text-muted">No games finished yet. The night is young.</p>
+          ) : (
+            <ol>
+              {ranked.map((row, index) => (
+                <li key={row.player_id} className="ruled flex items-center gap-3 py-2 last:border-b-0">
+                  <span className={cx('num w-6 text-lg text-muted', index === 0 && played.length > 0 && 'text-brass')}>
+                    {index + 1}
+                  </span>
+                  <PlayerToken name={row.name} color={room.state.roster[row.player_id]?.color} ring={index === 0 && row.wins > 0} />
+                  <span className="min-w-0 flex-1 truncate">
+                    {row.name}
+                    {index === 0 && row.wins > 0 ? (
+                      <span className="ml-2 text-xs uppercase tracking-wide text-brass">night&rsquo;s champion</span>
+                    ) : null}
+                  </span>
+                  <span className="num text-right">
+                    <span className="text-xl font-semibold">
+                      {row.wins}&ndash;{row.losses}
+                      {row.draws > 0 ? `+${row.draws}` : ''}
+                    </span>
+                    <span className="block text-xs text-muted">
+                      {row.games_played} played &middot; {Math.round(row.win_rate * 100)}%
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+
+        {recap.games.length > 0 ? (
+          <section className="border-t border-rule px-5 py-4">
+            <h2 className="display mb-2 text-lg">The games</h2>
+            <ol className="flex flex-col gap-2">
+              {recap.games.map((game, index) => (
+                <li key={game.game_id} className="flex items-baseline gap-3 text-sm">
+                  <span className="num w-5 text-muted">{index + 1}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="display text-base">{game.title}</span>
+                    <span className="block text-muted">
+                      {game.winners.length > 0 ? game.winners.join(' &amp; ') : 'drawn'}
+                      {game.top_score != null ? ` \u00b7 top score ${game.top_score}` : ''}
+                    </span>
+                  </span>
+                  <span className="num text-xs text-muted">{formatClock(game.finished_at)}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ) : null}
+
+        <footer className="border-t border-rule px-5 py-3 text-center text-xs text-muted">
+          <span aria-hidden="true">&#9824; &#9829; &#9830; &#9827;</span> Scorekeeper
+        </footer>
+      </article>
+
+      <Card className="p-3 text-center text-xs text-muted">
+        Screenshot this card for the group chat. It fits a phone screen in one shot.
+      </Card>
+    </main>
+  )
+}

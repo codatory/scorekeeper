@@ -1,0 +1,40 @@
+// Display formatting. Canonical state always holds exact numbers; this file only
+// decides how they are printed.
+
+/** Whole scores print bare; a half point is the only fraction any engine uses. */
+export function formatScore(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1)
+}
+
+/** A delta always carries its sign, with a real minus so columns stay even. */
+export function formatDelta(value: number): string {
+  if (value > 0) return `+${formatScore(value)}`
+  if (value < 0) return `\u2212${formatScore(Math.abs(value))}`
+  return '0'
+}
+
+export function formatClock(iso: string): string {
+  if (!iso) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+}
+
+export function formatDate(iso: string): string {
+  if (!iso) return ''
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+}
+
+/** Two letters for a player token; falls back to the id when the name is blank. */
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter((w) => w.length > 0)
+  if (words.length === 0) return '?'
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase()
+  return (words[0][0] + words[words.length - 1][0]).toUpperCase()
+}
+
+export function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`
+}

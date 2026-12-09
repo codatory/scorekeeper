@@ -2,6 +2,8 @@ import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
 const backend = process.env.SCOREKEEPER_BACKEND ?? 'http://localhost:8080'
 
@@ -17,7 +19,43 @@ const keepEmbedSeed = {
 }
 
 export default defineConfig({
-  plugins: [react(), keepEmbedSeed],
+  plugins: [
+    react(),
+    tailwindcss(),
+    VitePWA({
+      // A game night runs on a phone that may not be reopened for a month; the
+      // new shell should simply be there next time, not behind a prompt.
+      registerType: 'autoUpdate',
+      includeAssets: ['favicon.svg', 'icons/*.png', 'manifest.webmanifest'],
+      manifest: {
+        name: 'Scorekeeper — Game Night Scoreboard',
+        short_name: 'Scorekeeper',
+        description:
+          'Offline-first, real-time scoreboard for game nights: Oh Hell, round ledgers, live counters and category tallies, synced across every phone at the table.',
+        id: '/',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        background_color: '#FBF8F1',
+        theme_color: '#FBF8F1',
+        icons: [
+          { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+      workbox: {
+        // The whole shell plus every icon has to be in the cache: on a cruise-ship
+        // connection the first load after install is the only chance to fetch.
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
+        navigateFallback: '/index.html',
+        // The API and the socket must never be answered from the cache.
+        navigateFallbackDenylist: [/^\/api\//, /^\/ws/],
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
+      },
+    }),
+    keepEmbedSeed,
+  ],
   server: {
     proxy: {
       '/api': backend,
@@ -26,6 +64,6 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.{ts,tsx}'],
   },
 })

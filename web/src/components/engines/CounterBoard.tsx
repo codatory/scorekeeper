@@ -1,0 +1,127 @@
+import { useState } from 'react'
+import { liveCounterView } from '../../domain/derive'
+import { bumpTrack, setTrack } from '../../state/actions'
+import { formatScore } from '../../lib/format'
+import { Button, PlayerToken } from '../ui'
+import { NumberSheet } from '../NumberSheet'
+import type { BoardProps } from './types'
+
+const TRACK_LABEL: Record<string, string> = {
+  life: 'Life',
+  commander: 'Commander damage',
+  poison: 'Poison',
+  score: 'Score',
+}
+
+const DAMAGE = [-10, -5, -3, -1, 1, 5]
+
+function trackLabel(track: string): string {
+  return TRACK_LABEL[track] ?? track.charAt(0).toUpperCase() + track.slice(1)
+}
+
+/**
+ * Live counters: a big life total you can hit one-handed, the damage jumps a
+ * Commander table actually reaches for, and exact entry for everything else.
+ */
+export function CounterBoard({ state, game, dispatch, readOnly }: BoardProps) {
+  const view = liveCounterView(game)
+  const [editing, setEditing] = useState<{ player: string; track: string } | null>(null)
+  const name = (id: string) => state.roster[id]?.name || id
+  const valueOf = (player: string, track: string) =>
+    view.rows.find((row) => row.player_id === player)?.tracks.find((cell) => cell.name === track)?.value ?? 0
+
+  /**
+   * A fresh Commander game stores nothing: the 40 life is a template default the
+   * derived view supplies. A delta must therefore become an absolute write until
+   * the track has a value of its own, or the first tap would take a player from
+   * 40 to -3 instead of 37.
+   */
+  const bump = (player: string, track: string, delta: number) => {
+    if (game.counters[player]?.[track] === undefined) {
+      dispatch(setTrack(state, game, player, track, valueOf(player, track) + delta))
+      return
+    }
+    dispatch(bumpTrack(state, player, track, delta))
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {view.rows.map((row) => {
+        const life = row.tracks.find((cell) => cell.name === 'life')
+        const others = row.tracks.filter((cell) => cell.name !== 'life')
+        const out = life != null && life.value <= 0
+        return (
+          <div key={row.player_id} className="card p-3">
+            <div className="flex items-center gap-3">
+              <PlayerToken name={name(row.player_id)} color={state.roster[row.player_id]?.color} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-medium">{name(row.player_id)}</div>
+                {out ? <div className="text-xs text-crimson">out</div> : null}
+              </div>
+              {life ? (
+                <button
+                  type="button"
+                  disabled={readOnly}
+                  onClick={() => setEditing({ player: row.player_id, track: 'life' })}
+                  className="num px-2 text-4xl font-semibold"
+                  aria-label={`${name(row.player_id)} life`}
+                >
+                  {formatScore(life.value)}
+                </button>
+              ) : null}
+            </div>
+
+            {life ? (
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {DAMAGE.map((delta) => (
+                  <Button
+                    key={delta}
+                    size="sm"
+                    className="num min-w-12"
+                    disabled={readOnly}
+                    onClick={() => bump(row.player_id, 'life', delta)}
+                  >
+                    {delta > 0 ? `+${delta}` : `\u2212${Math.abs(delta)}`}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
+
+            {others.length > 0 ? (
+              <div className="mt-3 flex flex-col gap-1">
+                {others.map((cell) => (
+                  <div key={cell.name} className="flex items-center gap-2">
+                    <span className="min-w-0 flex-1 truncate text-sm text-muted">{trackLabel(cell.name)}</span>
+                    <Button size="sm" className="tap" disabled={readOnly} onClick={() => bump(row.player_id, cell.name, -1)} aria-label={`Decrease ${trackLabel(cell.name)}`}>
+                      &#8722;
+                    </Button>
+                    <button
+                      type="button"
+                      disabled={readOnly}
+                      onClick={() => setEditing({ player: row.player_id, track: cell.name })}
+                      className="num w-12 text-center text-xl font-semibold"
+                    >
+                      {formatScore(cell.value)}
+                    </button>
+                    <Button size="sm" className="tap" disabled={readOnly} onClick={() => bump(row.player_id, cell.name, 1)} aria-label={`Increase ${trackLabel(cell.name)}`}>
+                      +
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        )
+      })}
+
+      {editing ? (
+        <NumberSheet
+          title={`${name(editing.player)} \u2014 ${trackLabel(editing.track)}`}
+          value={valueOf(editing.player, editing.track)}
+          onDismiss={() => setEditing(null)}
+          onSave={(value) => dispatch(setTrack(state, game, editing.player, editing.track, value))}
+        />
+      ) : null}
+    </div>
+  )
+}

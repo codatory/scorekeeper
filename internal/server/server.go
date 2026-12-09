@@ -115,6 +115,13 @@ func (s *Server) handleCreateRoom(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, map[string]string{"room_code": created.Code()})
 }
 
+// Go's built-in mime table predates the PWA manifest, and a browser that is
+// handed a manifest as text/plain refuses to parse it: no install prompt, no
+// offline shell.
+var extraMimeTypes = map[string]string{
+	".webmanifest": "application/manifest+json",
+}
+
 // handleStatic serves the embedded PWA with SPA fallback: any path without a
 // file extension resolves to index.html so client-side routes like /tv/K7M9
 // survive a hard refresh.
@@ -140,6 +147,9 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
 		} else {
 			w.Header().Set("Cache-Control", "no-cache")
+		}
+		if mime := extraMimeTypes[pathExt(upath)]; mime != "" {
+			w.Header().Set("Content-Type", mime)
 		}
 		http.ServeFileFS(w, r, s.static, upath)
 		return

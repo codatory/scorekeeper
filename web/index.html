@@ -1,10 +1,39 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Scorekeeper — Game Night Scoreboard</title>
+    <meta
+      name="description"
+      content="Offline-first, real-time scoreboard for game nights. Oh Hell, round ledgers, live counters and category tallies, synced across every phone at the table."
+    />
     <meta name="theme-color" content="#FBF8F1" />
-    <title>Scorekeeper</title>
+    <meta name="color-scheme" content="light dark" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="Scorekeeper" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/icons/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <script>
+      // Picks the theme before first paint: a TV that boots straight into Card
+      // Table Felt must not flash a cream page at a dim living room.
+      (function () {
+        var stored = null
+        try {
+          stored = localStorage.getItem('scorekeeper:theme')
+        } catch (e) {
+          /* private mode: fall through to the path default */
+        }
+        var theme = stored || (location.pathname.indexOf('/tv/') === 0 ? 'felt' : 'light')
+        document.documentElement.dataset.theme = theme
+        var meta = document.querySelector('meta[name=theme-color]')
+        if (meta && theme === 'felt') meta.setAttribute('content', '#132A1E')
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

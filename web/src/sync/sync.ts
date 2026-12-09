@@ -353,6 +353,10 @@ export class SyncClient {
     this.inFlight = []
     this.emit()
     this.persistState()
+    // The outbox has to be rewritten alongside the state. Left alone, ids the
+    // snapshot already covers would sit in IndexedDB, come back as an overlay on
+    // the next reload, and be counted twice with no echo left to correct it.
+    void this.syncOutbox()
   }
 
   private applyRemote(events: ScoreEvent[]): void {

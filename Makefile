@@ -7,7 +7,7 @@ GO     := mise exec -- go
 BUN    := bun
 BIN    := bin/scorekeeper
 
-.PHONY: all build web test test-go test-web typecheck vet run lan clean tidy help
+.PHONY: all build web test test-go test-web typecheck vet run lan e2e clean tidy help
 
 help:
 	@grep -E '^## ' Makefile | sed 's/^## /  /'
@@ -47,6 +47,10 @@ run: build
 ## lan: build and serve with a scannable LAN QR for travel-router nights
 lan: build
 	./$(BIN) --listen :8080 --lan-qr
+
+## e2e: build the binary, then drive it with three simulated phones and a restart
+e2e: build
+	cd web && $(BUN) run scripts/e2e-m4.ts
 
 ## clean: remove build output, keeping the embed seed directory
 clean:

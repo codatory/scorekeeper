@@ -1,0 +1,55 @@
+// Device identity and the small amount of localStorage the app keeps.
+//
+// Nothing game-related lives here: canonical state is IndexedDB's job. This is
+// only the per-device client id (which the reducer stamps as actor_id) and the
+// handful of preferences a phone should remember between nights.
+
+import { ulid } from '../sync/ulid'
+
+const CLIENT_KEY = 'scorekeeper:client'
+const LOCAL_KEY = 'scorekeeper:local-room'
+const LAST_KEY = 'scorekeeper:last-room'
+
+function read(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    // Private browsing and some in-app browsers throw on any access.
+    return null
+  }
+}
+
+function write(key: string, value: string | null): void {
+  try {
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, value)
+  } catch {
+    /* preferences are disposable; a throw here must not break a game night */
+  }
+}
+
+/** Stable per device, so every event this phone emits shares one actor_id. */
+export function deviceId(): string {
+  const existing = read(CLIENT_KEY)
+  if (existing) return existing
+  const id = `cli_${ulid()}`
+  write(CLIENT_KEY, id)
+  return id
+}
+
+/** The room this phone is playing offline, if any. One local table at a time. */
+export function localRoom(): string | null {
+  return read(LOCAL_KEY)
+}
+
+export function setLocalRoom(code: string | null): void {
+  write(LOCAL_KEY, code)
+}
+
+export function lastRoom(): string | null {
+  return read(LAST_KEY)
+}
+
+export function rememberRoom(code: string): void {
+  write(LAST_KEY, code)
+}

@@ -1,0 +1,320 @@
+/* Scorekeeper design system: a warm, tactile scorepad.
+ *
+ * Two themes, switched by data-theme on <html>:
+ *   light -> Scorepad Light (cream paper, ivory cards, espresso ink)
+ *   felt  -> Card Table Felt (baize, matte card surfaces, warm ivory)
+ *
+ * Every colour a component asks for is a semantic token, so a view never hard
+ * codes a hex and can never drift between themes. Deliberately absent: neon,
+ * magenta, glassmorphism, coloured glow, pure black.
+ */
+@import 'tailwindcss';
+
+/* `inline` makes each utility emit var(--paper) itself rather than a copy taken
+ * from :root, so the token keeps resolving at the element -- which is what lets
+ * a subtree (the TV, the recap card) override the theme locally. */
+@theme inline {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-serif: ui-serif, 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
+
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-inset: var(--inset);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-green: var(--green);
+  --color-crimson: var(--crimson);
+  --color-brass: var(--brass);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+}
+
+:root,
+[data-theme='light'] {
+  --paper: #fbf8f1;
+  --surface: #ffffff;
+  --inset: #f2ece0;
+  --ink: #1e1b18;
+  --muted: #6f665c;
+  --rule: #ddd5c7;
+  --green: #1f5e3b;
+  --crimson: #b83227;
+  --brass: #b87d1e;
+  --accent: #1f5e3b;
+  --accent-ink: #fbf8f1;
+  --token-ink: #f7f3e9;
+  --shadow: 0 1px 1px rgba(30, 27, 24, 0.05), 0 2px 6px rgba(30, 27, 24, 0.07);
+  --weave: none;
+  color-scheme: light;
+
+  /* Print-friendly tabletop tokens, tuned for espresso ink on cream. */
+  --p-burgundy: #7b2233;
+  --p-navy: #1f3a5f;
+  --p-forest: #1f5e3b;
+  --p-ochre: #a06f16;
+  --p-terracotta: #b8562c;
+  --p-slate: #46525c;
+  --p-plum: #6b3a6b;
+  --p-teal: #1f6b6b;
+}
+
+[data-theme='felt'] {
+  --paper: #132a1e;
+  --surface: #1c3b2b;
+  --inset: #10241a;
+  --ink: #f7f3e9;
+  --muted: #a9bfae;
+  --rule: #2d523e;
+  --green: #6fbe90;
+  --crimson: #e2685c;
+  --brass: #e0a83b;
+  --accent: #e0a83b;
+  --accent-ink: #1d1a17;
+  --token-ink: #1d1a17;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 3px 10px rgba(0, 0, 0, 0.25);
+  /* Baize weave: two hairline crosshatch passes at a whisper of opacity. */
+  --weave: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.014) 0 2px, transparent 2px 4px),
+    repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.05) 0 2px, transparent 2px 4px);
+  color-scheme: dark;
+
+  /* The same eight tokens, lifted so they hold contrast on dark green. */
+  --p-burgundy: #d98b96;
+  --p-navy: #8fb4e0;
+  --p-forest: #74c79a;
+  --p-ochre: #e0a83b;
+  --p-terracotta: #e5936a;
+  --p-slate: #a8b8c4;
+  --p-plum: #c99bc9;
+  --p-teal: #63b8b2;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: var(--paper);
+    background-image: var(--weave);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    /* A scorepad is tapped, not text-selected; leaving tap highlights on makes
+     * every oversized button smear grey on a fast game night. */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--brass);
+    outline-offset: 2px;
+  }
+
+  button {
+    font: inherit;
+    color: inherit;
+  }
+
+  input,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+
+  h1,
+  h2,
+  h3 {
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+@layer components {
+  /* An ivory card resting on the table: 1px rule, soft neutral elevation. */
+  .card {
+    background-color: var(--surface);
+    border: 1px solid var(--rule);
+    border-radius: 0.75rem;
+    box-shadow: var(--shadow);
+  }
+
+  /* A pressed-in well, for a cell that is currently being edited. */
+  .inset {
+    background-color: var(--inset);
+    border: 1px solid var(--rule);
+    border-radius: 0.5rem;
+  }
+
+  /* Scores, bids and ledgers must line up in columns like a paper pad. */
+  .num {
+    font-variant-numeric: tabular-nums lining-nums;
+    font-feature-settings: 'tnum' 1, 'lnum' 1;
+  }
+
+  .display {
+    font-family: var(--font-serif);
+    letter-spacing: -0.01em;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    border-radius: 0.625rem;
+    border: 1px solid var(--rule);
+    background-color: var(--surface);
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      transform 60ms ease,
+      background-color 120ms ease;
+  }
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background-color: var(--accent);
+    color: var(--accent-ink);
+    border-color: transparent;
+  }
+  .btn-danger {
+    color: var(--crimson);
+    border-color: color-mix(in srgb, var(--crimson) 45%, var(--rule));
+  }
+  .btn-quiet {
+    background-color: transparent;
+    border-color: transparent;
+    color: var(--muted);
+  }
+  .btn-sm {
+    min-height: 2.25rem;
+    padding: 0.25rem 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  /* Oversized touch targets: 44x44 minimum, per the spec's ergonomics rule. */
+  .tap {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .field {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: 0.625rem;
+    border: 1px solid var(--rule);
+    background-color: var(--surface);
+  }
+  .field::placeholder {
+    color: var(--muted);
+  }
+
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem 0.625rem;
+    border-radius: 999px;
+    border: 1px solid var(--rule);
+    font-size: 0.75rem;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.125rem 0.5rem;
+    border-radius: 999px;
+    border: 1px solid var(--rule);
+    font-size: 0.75rem;
+  }
+
+  /* A ruled scorepad line, as used under every ledger row. */
+  .ruled {
+    border-bottom: 1px solid var(--rule);
+  }
+
+  /* A player's colour token: a printed go-style disc, never a neon dot. */
+  .token {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 999px;
+    color: var(--token-ink);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+  .token-lg {
+    width: 3.25rem;
+    height: 3.25rem;
+    font-size: 1.125rem;
+  }
+
+  /* The circular brass dealer chip the spec asks *Hell for. */
+  .dealer-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 999px;
+    background-color: var(--brass);
+    color: #1d1a17;
+    font-size: 0.75rem;
+    font-weight: 700;
+    box-shadow:
+      inset 0 0 0 2px color-mix(in srgb, #ffffff 40%, transparent),
+      inset 0 0 0 3px color-mix(in srgb, #1d1a17 20%, transparent);
+  }
+
+  .leader-ring {
+    box-shadow: 0 0 0 2px var(--brass);
+  }
+
+  /* Modal scrim: espresso, not black. */
+  .scrim {
+    background-color: color-mix(in srgb, #1e1b18 55%, transparent);
+  }
+
+  /* The TV's only animation: a made value briefly catches the brass light. */
+  .flash {
+    animation: flash 900ms ease-out;
+    border-radius: 0.375rem;
+  }
+  @keyframes flash {
+    from {
+      background-color: color-mix(in srgb, var(--brass) 40%, transparent);
+    }
+    to {
+      background-color: transparent;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .flash {
+      animation: none;
+    }
+    .btn {
+      transition: none;
+    }
+  }
+}

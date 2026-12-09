@@ -1,0 +1,104 @@
+import { useState } from 'react'
+import { categoryTallyView } from '../../domain/derive'
+import { bumpTrack } from '../../state/actions'
+import { formatScore } from '../../lib/format'
+import { PlayerToken } from '../ui'
+import { cx } from '../../lib/cx'
+import { NumberSheet } from '../NumberSheet'
+import type { BoardProps } from './types'
+
+/**
+ * End-of-game sheet for the engine-building games: categories down the side,
+ * players across the top, and a total row that decides it.
+ */
+export function CategoryBoard({ state, game, dispatch, readOnly }: BoardProps) {
+  const view = categoryTallyView(game)
+  const [editing, setEditing] = useState<{ player: string; category: string } | null>(null)
+  const name = (id: string) => state.roster[id]?.name || id
+  const label = (category: string) => category.replace(/_/g, ' ')
+  const valueOf = (player: string, category: string) =>
+    view.rows.find((row) => row.player_id === player)?.values[category] ?? 0
+
+  if (view.categories.length === 0) {
+    return <p className="text-sm text-muted">This template has no categories. Start it again with a category list.</p>
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="card overflow-x-auto p-3">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr>
+              <th className="ruled sticky left-0 bg-[var(--surface)] pr-2 text-left font-medium">Category</th>
+              {game.participants.map((id) => (
+                <th key={id} className="ruled px-2 text-right font-medium">
+                  {name(id)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {view.categories.map((category) => (
+              <tr key={category}>
+                <td className="ruled sticky left-0 bg-[var(--surface)] py-1.5 pr-2 capitalize whitespace-nowrap">
+                  {label(category)}
+                </td>
+                {game.participants.map((id) => (
+                  <td key={id} className="ruled p-0.5 text-right">
+                    <button
+                      type="button"
+                      disabled={readOnly}
+                      onClick={() => setEditing({ player: id, category })}
+                      className={cx(
+                        'num h-11 w-full min-w-12 rounded-md',
+                        !readOnly && 'bg-inset',
+                        valueOf(id, category) === 0 ? 'text-muted' : 'font-semibold',
+                      )}
+                    >
+                      {formatScore(valueOf(id, category))}
+                    </button>
+                  </td>
+                ))}
+              </tr>
+            ))}
+            <tr>
+              <td className="sticky left-0 bg-[var(--surface)] py-2 pr-2 font-medium">Total</td>
+              {view.rows.map((row) => (
+                <td
+                  key={row.player_id}
+                  className={cx(
+                    'num px-2 text-right text-xl font-semibold',
+                    view.leader?.player_ids.includes(row.player_id) && 'text-brass',
+                  )}
+                >
+                  {formatScore(row.total)}
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {game.participants.map((id) => (
+          <span key={id} className="chip">
+            <PlayerToken name={name(id)} color={state.roster[id]?.color} />
+            {name(id)}
+          </span>
+        ))}
+      </div>
+
+      {editing ? (
+        <NumberSheet
+          title={`${name(editing.player)} \u2014 ${label(editing.category)}`}
+          value={valueOf(editing.player, editing.category)}
+          onDismiss={() => setEditing(null)}
+          onSave={(value) => {
+            const previous = valueOf(editing.player, editing.category)
+            if (value !== previous) dispatch(bumpTrack(state, editing.player, editing.category, value - previous))
+          }}
+        />
+      ) : null}
+    </div>
+  )
+}
