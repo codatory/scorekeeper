@@ -208,7 +208,8 @@ func (s *Server) handleFrame(ctx context.Context, client *wsClient, code string,
 		if len(rejected) > 0 {
 			// Naming the ids lets the sender drop them from its outbox instead of
 			// retrying a permanently bad event forever.
-			client.Send(protocol.Failure(protocol.ErrBadRequest, "rejected event_ids: "+strings.Join(rejected, ",")))
+			client.Send(protocol.Rejected(protocol.ErrBadRequest,
+				fmt.Sprintf("%d event(s) in this frame were rejected", len(rejected)), rejected))
 		}
 		if len(valid) == 0 {
 			return nil
@@ -220,6 +221,11 @@ func (s *Server) handleFrame(ctx context.Context, client *wsClient, code string,
 				return err
 			}
 			s.log.Warn("append rejected", "room", code, "err", err)
+			var rej *room.RejectedEventError
+			if errors.As(err, &rej) {
+				client.Send(protocol.Rejected(protocol.ErrBadRequest, rej.Error(), []string{rej.EventID}))
+				return nil
+			}
 			client.Send(protocol.Failure(protocol.ErrBadRequest, "events rejected: "+err.Error()))
 		}
 		return nil

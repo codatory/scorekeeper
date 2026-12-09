@@ -56,12 +56,15 @@ type ClientFrame struct {
 // per-op; CurrentSeq is never omitted so a brand-new room's seq 0 is explicit.
 type ServerFrame struct {
 	Op         string              `json:"op"`
-	CurrentSeq uint64              `json:"current_seq,omitempty"`
-	SnapSeq    uint64              `json:"snap_seq,omitempty"`
+	CurrentSeq uint64              `json:"current_seq"`
+	SnapSeq    uint64              `json:"snap_seq"`
 	State      *domain.RoomState   `json:"state,omitempty"`
 	Events     []domain.ScoreEvent `json:"events,omitempty"`
 	Code       string              `json:"code,omitempty"`
 	Message    string              `json:"message,omitempty"`
+	// Rejected names event_ids the server will never accept, so the sender can
+	// drop them from its outbox instead of retrying a bad event forever.
+	Rejected []string `json:"rejected,omitempty"`
 }
 
 func Welcome(currentSeq uint64) ServerFrame {
@@ -78,6 +81,12 @@ func Events(events []domain.ScoreEvent) ServerFrame {
 
 func Failure(code, message string) ServerFrame {
 	return ServerFrame{Op: OpError, Code: code, Message: message}
+}
+
+// Rejected reports event_ids that were dropped, naming them so the sender's
+// outbox can forget them rather than retry them on every reconnect.
+func Rejected(code, message string, eventIDs []string) ServerFrame {
+	return ServerFrame{Op: OpError, Code: code, Message: message, Rejected: eventIDs}
 }
 
 var (

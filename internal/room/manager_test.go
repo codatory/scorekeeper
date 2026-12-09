@@ -332,6 +332,15 @@ func TestCatchUpSnapshotVersusTail(t *testing.T) {
 	if welcome.CurrentSeq != 3 || snap.SnapSeq != 1 {
 		t.Errorf("welcome=%d snap_seq=%d", welcome.CurrentSeq, snap.SnapSeq)
 	}
+	// The snapshot is the state as of snap_seq, not the live state: the tail is
+	// sent on top of it, so a snapshot that already contained those events would
+	// be applied twice by every joining phone.
+	if snap.State == nil || snap.State.ActiveGame == nil {
+		t.Fatal("the snapshot lost the game that was started before snap_seq")
+	}
+	if len(snap.State.ActiveGame.Rounds) != 0 {
+		t.Errorf("snapshot already contains the tail: %+v", snap.State.ActiveGame.Rounds)
+	}
 	if len(tail) != 2 {
 		t.Errorf("tail after snapshot = %d, want 2", len(tail))
 	}

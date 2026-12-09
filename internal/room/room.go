@@ -1,6 +1,7 @@
 package room
 
 import (
+	"fmt"
 	"log/slog"
 	"sync"
 	"time"
@@ -56,6 +57,7 @@ type Room struct {
 	mu          sync.Mutex
 	meta        store.Meta
 	state       *domain.RoomState
+	snapState   *domain.RoomState
 	tail        []domain.ScoreEvent
 	dedup       *dedup
 	idle        *time.Timer
@@ -82,6 +84,11 @@ func newRoom(st *store.Store, cfg Config, log *slog.Logger, meta store.Meta, sta
 		dedup:       newDedup(cfg.DedupLimit),
 		uncompacted: len(tail),
 		now:         time.Now,
+	}
+	// Cloned before the tail is folded on top, so this is the state exactly as of
+	// meta.SnapSeq -- which is what a fast-joining phone or TV must be sent.
+	if meta.SnapSeq > 0 {
+		r.snapState = state.Clone()
 	}
 	// The snapshot only covers events up to meta.SnapSeq, so the tail has to be
 	// folded on top before the room is usable. Skipping this would leave RAM
@@ -136,13 +143,34 @@ func (r *Room) CatchUp(lastSeq uint64) (welcome protocol.ServerFrame, snapshot *
 	welcome = protocol.Welcome(r.meta.NextSeq)
 	from := lastSeq
 	if lastSeq == 0 || lastSeq < r.meta.SnapSeq {
-		snap := protocol.Snapshot(r.meta.SnapSeq, r.state.Clone())
+		// The snapshot must be the state exactly as of snap_seq. Handing over the
+		// live state instead would fold the tail twice on the joiner, because the
+		// tail is sent right after it.
+		base := r.snapState
+		if base == nil {
+			base = r.state
+		}
+		snap := protocol.Snapshot(r.meta.SnapSeq, base.Clone())
 		snapshot = &snap
 		from = r.meta.SnapSeq
 	}
 	tail = tailAfter(r.tail, from)
 	return welcome, snapshot, tail
 }
+
+// RejectedEventError reports that one event in a batch could not be folded, and
+// which one. The whole batch is rolled back, so the sender only has to drop the
+// named event and resend the rest.
+type RejectedEventError struct {
+	EventID string
+	Err     error
+}
+
+func (e *RejectedEventError) Error() string {
+	return fmt.Sprintf("room: event %s rejected: %v", e.EventID, e.Err)
+}
+
+func (e *RejectedEventError) Unwrap() error { return e.Err }
 
 // Ingest assigns canonical sequence numbers, folds, persists and reports the
 // events that actually applied. Replays of a known event_id are dropped, which
@@ -168,7 +196,9 @@ func (r *Room) Ingest(events []domain.ScoreEvent) ([]domain.ScoreEvent, error) {
 		ev.Seq = r.meta.NextSeq + 1
 		if err := domain.ApplyEvent(r.state, ev); err != nil {
 			r.restore(savedState, savedMeta, savedTail)
-			return nil, err
+			// Naming the offender is what lets the sender drop it; without it a
+			// single malformed payload would be retried on every reconnect forever.
+			return nil, &RejectedEventError{EventID: ev.EventID, Err: err}
 		}
 		r.meta.NextSeq = ev.Seq
 		r.meta.LastActivityAt = r.now()
@@ -227,9 +257,14 @@ func (r *Room) compactLocked() error {
 		return nil
 	}
 	r.meta.SnapSeq = r.meta.NextSeq
-	if err := r.store.Compact(r.code, r.meta, r.state.Clone(), r.dedup.snapshot(persistSeenLimit)); err != nil {
+	snapshot := r.state.Clone()
+	if err := r.store.Compact(r.code, r.meta, snapshot, r.dedup.snapshot(persistSeenLimit)); err != nil {
 		return err
 	}
+	// Kept alongside bbolt so a fast joiner is handed the state as of snap_seq
+	// rather than the live state, which already contains the tail it is about to
+	// receive separately.
+	r.snapState = snapshot
 	r.tail = tailAfter(r.tail, r.meta.SnapSeq)
 	r.uncompacted = 0
 	if r.idle != nil {

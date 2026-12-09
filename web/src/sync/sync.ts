@@ -1,0 +1,523 @@
+// SyncClient: the offline-first bridge between the local reducer and the room.
+//
+// The model is one invariant, and everything else follows from it:
+//
+//     base == the state after folding every server event with seq <= lastSeq
+//
+// `base` is what gets persisted. Anything the user did that the server has not
+// confirmed yet has seq 0 and lives in the overlay, never in base, so a reload
+// can never count a tap twice: it restores base + watermark and re-applies the
+// outbox on top.
+//
+// Two queues, not one, because coalescing is only safe for events the server
+// cannot have seen:
+//   buffer    -- never sent. Safe to merge (sums, latest-wins).
+//   inFlight  -- sent, awaiting its echo. Must be resent verbatim; merging one
+//                into a fresh id would let the server's dedup ring swallow the
+//                difference. After a reload the whole outbox is treated as
+//                inFlight for exactly this reason.
+
+import { applyEvent } from '../domain/reduce'
+import { cloneState, fold, normalizeState } from '../domain/fold'
+import { RoomState, ScoreEvent, newRoomState } from '../domain/types'
+import { Persistence } from './persistence'
+import { chunkForSend, coalesce, isBarrier } from './coalesce'
+
+export type SyncStatus = 'idle' | 'connecting' | 'online' | 'offline'
+
+/** The subset of WebSocket the client uses, so tests can drive it directly. */
+export interface SocketLike {
+  send(data: string): void
+  close(code?: number, reason?: string): void
+  onopen: (() => void) | null
+  onmessage: ((data: string) => void) | null
+  onclose: (() => void) | null
+  onerror: (() => void) | null
+}
+
+/** Mirror of protocol.ServerFrame. */
+export interface ServerFrame {
+  op: string
+  current_seq?: number
+  snap_seq?: number
+  state?: RoomState
+  events?: ScoreEvent[]
+  code?: string
+  message?: string
+  rejected?: string[]
+}
+
+export interface SyncClientOptions {
+  roomCode: string
+  clientId: string
+  /** `tv` connections are read-only: they render and never append. */
+  mode?: 'player' | 'tv'
+  url?: string
+  persistence?: Persistence
+  socketFactory?: (url: string) => SocketLike
+  debounceMs?: number
+  maxWaitMs?: number
+  backoffMinMs?: number
+  backoffMaxMs?: number
+  /** Injected so backoff jitter is reproducible in tests. */
+  random?: () => number
+  now?: () => number
+  onState?: (state: RoomState) => void
+  onStatus?: (status: SyncStatus, detail?: string) => void
+  onError?: (code: string, message: string) => void
+}
+
+const defaultUrl = (roomCode: string): string => {
+  if (typeof location === 'undefined') {
+    throw new Error('sync: no url configured and no browser location to derive one from')
+  }
+  const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:'
+  return `${scheme}//${location.host}/ws?room=${roomCode}`
+}
+
+export class SyncClient {
+  readonly roomCode: string
+  readonly clientId: string
+  readonly mode: 'player' | 'tv'
+
+  private readonly opts: SyncClientOptions
+  private readonly url: string
+  private readonly persistence: Persistence | null
+  private readonly socketFactory: (url: string) => SocketLike
+  private readonly debounceMs: number
+  private readonly maxWaitMs: number
+  private readonly backoffMinMs: number
+  private readonly backoffMaxMs: number
+  private readonly random: () => number
+  private readonly now: () => number
+
+  private base: RoomState
+  private lastSeq = 0
+  private snapSeq = 0
+
+  private buffer: ScoreEvent[] = []
+  private inFlight: ScoreEvent[] = []
+  private applied = new Set<string>()
+  private appliedOrder: string[] = []
+
+  private socket: SocketLike | null = null
+  private open = false
+  private stopped = true
+  private attempt = 0
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null
+  private flushTimer: ReturnType<typeof setTimeout> | null = null
+  private flushDeadline: number | null = null
+  private ops: Promise<void> = Promise.resolve()
+
+  constructor(options: SyncClientOptions) {
+    this.opts = options
+    this.roomCode = options.roomCode.toUpperCase()
+    this.clientId = options.clientId
+    this.mode = options.mode ?? 'player'
+    this.url = options.url ?? defaultUrl(this.roomCode)
+    this.persistence = options.persistence ?? null
+    this.socketFactory = options.socketFactory ?? browserSocket
+    this.debounceMs = options.debounceMs ?? 200
+    this.maxWaitMs = options.maxWaitMs ?? 500
+    this.backoffMinMs = options.backoffMinMs ?? 500
+    this.backoffMaxMs = options.backoffMaxMs ?? 15000
+    this.random = options.random ?? Math.random
+    this.now = options.now ?? Date.now
+    this.base = newRoomState(this.roomCode)
+  }
+
+  /**
+   * Restores whatever the last session left behind. The persisted outbox is
+   * loaded as in-flight rather than unsent: after a reload there is no way to
+   * prove an event never reached the server, and coalescing one that did would
+   * lose the difference.
+   */
+  static async hydrate(options: SyncClientOptions): Promise<SyncClient> {
+    const client = new SyncClient(options)
+    if (!client.persistence) return client
+    const record = await client.persistence.loadRoom(client.roomCode)
+    if (record?.state) {
+      client.base = normalizeState(cloneState(record.state))
+      client.lastSeq = record.last_seq
+      client.snapSeq = record.snap_seq
+    }
+    const outbox = await client.persistence.loadOutbox(client.roomCode)
+    client.inFlight = outbox
+    for (const event of outbox) client.markApplied(event.event_id)
+    return client
+  }
+
+  get status(): SyncStatus {
+    return this.stopped ? 'idle' : this.open ? 'online' : 'offline'
+  }
+
+  /** What the UI renders: server truth plus the unconfirmed local overlay. */
+  get state(): RoomState {
+    return fold(cloneState(this.base), this.overlay())
+  }
+
+  get watermark(): number {
+    return this.lastSeq
+  }
+
+  /** Local events that have not been confirmed by the server yet. */
+  get pendingCount(): number {
+    return this.inFlight.length + this.buffer.length
+  }
+
+  /** Awaits every queued IndexedDB write. Tests and shutdown use this. */
+  async settled(): Promise<void> {
+    await this.ops
+  }
+
+  start(): void {
+    if (!this.stopped) return
+    this.stopped = false
+    this.connect()
+  }
+
+  stop(): void {
+    this.stopped = true
+    this.clearReconnectTimer()
+    this.clearFlushTimer()
+    const socket = this.socket
+    this.socket = null
+    this.open = false
+    socket?.close()
+  }
+
+  /**
+   * Records a user action: applied to the local state immediately, queued for the
+   * wire, and persisted so a dead network or a closed tab cannot lose it.
+   */
+  append(event: ScoreEvent): ScoreEvent {
+    if (this.mode === 'tv') throw new Error('sync: tv connections are read-only')
+    const local: ScoreEvent = {
+      ...event,
+      room_code: this.roomCode,
+      actor_id: this.clientId,
+      seq: 0,
+    }
+    this.markApplied(local.event_id)
+    this.buffer.push(local)
+    this.emit()
+
+    const persistence = this.persistence
+    if (persistence) this.persist(() => persistence.appendOutbox(this.roomCode, [local]))
+
+    // A structural event fixes the order of everything before it, so the batch
+    // goes now rather than after the debounce window.
+    if (isBarrier(local)) void this.flush()
+    else this.armFlush()
+    return local
+  }
+
+  /**
+   * Sends everything that is waiting. In-flight events go out verbatim first (a
+   * resend is harmless: the server dedups by event_id), then the coalesced
+   * buffer. Offline this is a no-op and the events simply stay in the outbox.
+   */
+  async flush(): Promise<void> {
+    this.clearFlushTimer()
+    if (this.mode === 'tv' || !this.open) return
+    const wire = [...this.inFlight, ...coalesce(this.buffer)]
+    if (wire.length === 0) return
+    this.inFlight = wire
+    this.buffer = []
+    await this.syncOutbox()
+    for (const chunk of chunkForSend(wire)) {
+      this.send({ op: 'EVENTS', events: chunk })
+    }
+  }
+
+  /**
+   * Hook for the browser `online` event: skip the remaining backoff and try
+   * immediately, which is what makes walking back into Wi-Fi feel instant.
+   */
+  retryNow(): void {
+    if (this.stopped || this.open) return
+    this.clearReconnectTimer()
+    this.attempt = 0
+    this.connect()
+  }
+
+  // --- connection ---------------------------------------------------------
+
+  private connect(): void {
+    this.setStatus('connecting')
+    let socket: SocketLike
+    try {
+      socket = this.socketFactory(this.url)
+    } catch (err) {
+      this.fail('SOCKET_FAILED', String(err))
+      this.setStatus('offline', String(err))
+      this.scheduleReconnect()
+      return
+    }
+    this.socket = socket
+    this.open = false
+    socket.onopen = () => {
+      if (this.socket !== socket) return
+      this.open = true
+      // "online" means the link is up, which is what a connection dot means to a
+      // player; the HELLO/WELCOME exchange is what makes the state current.
+      this.setStatus('online')
+      this.send({
+        op: 'HELLO',
+        room_code: this.roomCode,
+        client_id: this.clientId,
+        mode: this.mode,
+        last_seq: this.lastSeq,
+      })
+    }
+    socket.onmessage = (data) => {
+      if (this.socket !== socket) return
+      this.handleFrame(data)
+    }
+    socket.onclose = () => {
+      if (this.socket !== socket) return
+      this.socket = null
+      this.open = false
+      if (this.stopped) return
+      this.setStatus('offline')
+      this.scheduleReconnect()
+    }
+    socket.onerror = () => {
+      // coder/websocket closes after an error, so onclose owns the retry.
+    }
+  }
+
+  private scheduleReconnect(): void {
+    if (this.stopped || this.reconnectTimer !== null) return
+    const capped = Math.min(this.attempt, 16)
+    const ceiling = Math.min(this.backoffMaxMs, this.backoffMinMs * 2 ** capped)
+    this.attempt += 1
+    // Full-ish jitter: a room where twelve phones all lose the ship's Wi-Fi at
+    // once must not have all twelve reconnect on the same tick.
+    const delay = Math.round(ceiling * (0.5 + 0.5 * this.random()))
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null
+      this.connect()
+    }, delay)
+  }
+
+  private handleFrame(raw: string): void {
+    let frame: ServerFrame
+    try {
+      frame = JSON.parse(raw) as ServerFrame
+    } catch {
+      this.fail('BAD_FRAME', 'server sent a frame that is not JSON')
+      return
+    }
+
+    switch (frame.op) {
+      case 'WELCOME':
+        this.attempt = 0
+        this.setStatus('online')
+        // Anything left in the outbox is exactly what a blip swallowed.
+        void this.flush()
+        return
+
+      case 'SNAPSHOT':
+        if (frame.state) this.applySnapshot(frame.snap_seq ?? 0, frame.state)
+        return
+
+      case 'EVENTS':
+        if (frame.events) this.applyRemote(frame.events)
+        return
+
+      case 'ERROR': {
+        const code = frame.code ?? 'ERROR'
+        if (frame.rejected?.length) this.dropRejected(frame.rejected)
+        this.fail(code, frame.message ?? code)
+        if (code === 'ROOM_NOT_FOUND' || code === 'ROOM_FULL') {
+          // Retrying cannot fix either of these, so stop hammering the door.
+          this.stop()
+        }
+        return
+      }
+
+      default:
+        this.fail('UNKNOWN_OP', `unknown op ${JSON.stringify(frame.op)}`)
+    }
+  }
+
+  private applySnapshot(snapSeq: number, state: RoomState): void {
+    if (snapSeq < this.lastSeq) return // a stale snapshot tells us nothing new
+    this.base = normalizeState(cloneState(state))
+    this.lastSeq = snapSeq
+    this.snapSeq = snapSeq
+    // Events already in flight may or may not be inside this snapshot, so they
+    // leave the overlay and wait for the resend; only provably unsent events can
+    // safely be re-applied on top.
+    this.inFlight = []
+    this.emit()
+    this.persistState()
+  }
+
+  private applyRemote(events: ScoreEvent[]): void {
+    // Remote events fold into base, not into the view. That is safe because the
+    // server broadcasts in canonical seq order and echoes to the originator, so
+    // whatever an event depends on -- the GAME_STARTED it scores against, say --
+    // has already been folded, whether it arrived from another phone or from our
+    // own outbox.
+    let maxSeq = this.lastSeq
+    let folded = false
+    let confirmed = false
+    for (const event of events) {
+      const seq = typeof event.seq === 'number' ? event.seq : 0
+      if (seq > maxSeq) maxSeq = seq
+      // base already covers everything at or below the watermark, which is what
+      // makes a duplicate echo -- or a resend after a reload -- a no-op.
+      if (seq > 0 && seq <= this.lastSeq) {
+        confirmed = confirmed || this.drop(event.event_id)
+        continue
+      }
+      try {
+        applyEvent(this.base, event)
+      } catch (err) {
+        // One malformed event from another client must not wedge this one.
+        this.fail('EVENT_REJECTED', `${event.event_id}: ${String(err)}`)
+        continue
+      }
+      this.markApplied(event.event_id)
+      confirmed = this.drop(event.event_id) || confirmed
+      folded = true
+    }
+    const moved = maxSeq !== this.lastSeq
+    this.lastSeq = maxSeq
+    if (!folded && !moved && !confirmed) return
+    this.emit()
+    this.persistState()
+    if (confirmed) void this.syncOutbox()
+  }
+
+  /** Drops a confirmed event from the queues; true when it was actually there. */
+  private drop(eventId: string): boolean {
+    const before = this.inFlight.length + this.buffer.length
+    this.inFlight = this.inFlight.filter((e) => e.event_id !== eventId)
+    this.buffer = this.buffer.filter((e) => e.event_id !== eventId)
+    return this.inFlight.length + this.buffer.length !== before
+  }
+
+  private dropRejected(eventIds: string[]): void {
+    const gone = new Set(eventIds)
+    this.inFlight = this.inFlight.filter((e) => !gone.has(e.event_id))
+    this.buffer = this.buffer.filter((e) => !gone.has(e.event_id))
+    this.emit()
+    void this.syncOutbox()
+  }
+
+  // --- batching -----------------------------------------------------------
+
+  private armFlush(): void {
+    const now = this.now()
+    if (this.flushDeadline === null) this.flushDeadline = now + this.maxWaitMs
+    const wait = Math.max(0, Math.min(this.debounceMs, this.flushDeadline - now))
+    // Only the timer is re-armed here. Clearing the deadline as well would reset
+    // the cap on every tap, and sustained tapping would never flush at all.
+    if (this.flushTimer !== null) clearTimeout(this.flushTimer)
+    this.flushTimer = setTimeout(() => {
+      this.flushTimer = null
+      this.flushDeadline = null
+      void this.flush()
+    }, wait)
+  }
+
+  private clearFlushTimer(): void {
+    if (this.flushTimer !== null) {
+      clearTimeout(this.flushTimer)
+      this.flushTimer = null
+    }
+    this.flushDeadline = null
+  }
+
+  // --- state and persistence ---------------------------------------------
+
+  private overlay(): ScoreEvent[] {
+    return [...this.inFlight, ...this.buffer]
+  }
+
+  private emit(): void {
+    this.opts.onState?.(this.state)
+  }
+
+  private persistState(): void {
+    const persistence = this.persistence
+    if (!persistence) return
+    // Cloned now, so the persisted state and the watermark written with it
+    // describe the same instant even if the write lands after the next event.
+    const record = {
+      last_seq: this.lastSeq,
+      snap_seq: this.snapSeq,
+      state: cloneState(this.base),
+    }
+    this.persist(() => persistence.saveRoom(this.roomCode, record))
+  }
+
+  private syncOutbox(): Promise<void> {
+    const persistence = this.persistence
+    if (!persistence) return Promise.resolve()
+    const events = this.overlay()
+    this.persist(() => persistence.replaceOutbox(this.roomCode, events))
+    return this.ops
+  }
+
+  private persist(op: () => Promise<void>): void {
+    this.ops = this.ops.then(op, op).catch((err) => {
+      this.fail('PERSISTENCE_FAILED', String(err))
+    })
+  }
+
+  private markApplied(eventId: string): void {
+    if (this.applied.has(eventId)) return
+    this.applied.add(eventId)
+    this.appliedOrder.push(eventId)
+    // Bounded, because a TV left on for a week would otherwise grow a set of
+    // every id it ever saw. Losing the oldest only costs a redundant fold.
+    while (this.appliedOrder.length > 8192) {
+      const oldest = this.appliedOrder.shift()
+      if (oldest !== undefined) this.applied.delete(oldest)
+    }
+  }
+
+  private send(frame: Record<string, unknown>): void {
+    if (!this.socket || !this.open) return
+    this.socket.send(JSON.stringify(frame))
+  }
+
+  private setStatus(status: SyncStatus, detail?: string): void {
+    this.opts.onStatus?.(status, detail)
+  }
+
+  private fail(code: string, message: string): void {
+    this.opts.onError?.(code, message)
+  }
+
+  private clearReconnectTimer(): void {
+    if (this.reconnectTimer !== null) {
+      clearTimeout(this.reconnectTimer)
+      this.reconnectTimer = null
+    }
+  }
+}
+
+/** The real browser WebSocket, narrowed to SocketLike. */
+export function browserSocket(url: string): SocketLike {
+  const ws = new WebSocket(url)
+  const socket: SocketLike = {
+    send: (data) => void ws.send(data),
+    close: (code, reason) => (code === undefined ? ws.close() : ws.close(code, reason)),
+    onopen: null,
+    onmessage: null,
+    onclose: null,
+    onerror: null,
+  }
+  ws.onopen = () => socket.onopen?.()
+  ws.onmessage = (event) => {
+    if (typeof event.data === 'string') socket.onmessage?.(event.data)
+  }
+  ws.onclose = () => socket.onclose?.()
+  ws.onerror = () => socket.onerror?.()
+  return socket
+}

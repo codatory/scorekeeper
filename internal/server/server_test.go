@@ -396,6 +396,11 @@ func TestWSFastJoinSendsSnapshotThenTail(t *testing.T) {
 	if snap.State == nil || snap.State.ActiveGame == nil || snap.State.ActiveGame.GameID != "g_1" {
 		t.Errorf("SNAPSHOT state is missing the active game: %+v", snap.State)
 	}
+	// The snapshot stops at snap_seq; the two taps travel in the tail after it,
+	// so a joining phone folds each event exactly once.
+	if snap.State != nil && snap.State.ActiveGame != nil && len(snap.State.ActiveGame.Rounds) != 0 {
+		t.Errorf("SNAPSHOT already contains the tail events: %+v", snap.State.ActiveGame.Rounds)
+	}
 	tail := expectOp(t, fresh, protocol.OpEvents)
 	if len(tail.Events) != 2 || tail.Events[0].Seq != 2 || tail.Events[1].Seq != 3 {
 		t.Errorf("tail after snapshot = %+v, want seqs 2 and 3", tail.Events)
@@ -591,8 +596,8 @@ func TestWSRejectsBadEventsButNamesThem(t *testing.T) {
 	if frame.Code != protocol.ErrBadRequest {
 		t.Errorf("code = %q, want BAD_REQUEST", frame.Code)
 	}
-	if !strings.Contains(frame.Message, "01JGGOODGARBAGEGARBAGE00") {
-		t.Errorf("ERROR should name the rejected event_id, got %q", frame.Message)
+	if len(frame.Rejected) != 1 || frame.Rejected[0] != "01JGGOODGARBAGEGARBAGE00" {
+		t.Errorf("ERROR should name the rejected event_id, got %+v", frame.Rejected)
 	}
 	expectOp(t, a, protocol.OpEvents)
 	if rm.State().ActiveGame == nil {
@@ -675,5 +680,51 @@ func TestWSPeerLimitIsEnforced(t *testing.T) {
 	frame := expectOp(t, third, protocol.OpError)
 	if frame.Code != protocol.ErrRoomFull {
 		t.Errorf("code = %q, want ROOM_FULL", frame.Code)
+	}
+}
+
+// A payload that passes envelope validation but cannot fold must name the
+// offender, or the sender would retry that event on every reconnect forever.
+func TestWSNamesTheEventThatFailedToApply(t *testing.T) {
+	env := newEnv(t, nil, 10)
+	rm, err := env.mgr.Create("Cabin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := rm.Code()
+
+	a, _ := join(t, env, code, "cli_a", protocol.ModePlayer, 0)
+	expectOp(t, a, protocol.OpSnapshot)
+	send(t, a, protocol.ClientFrame{Op: protocol.OpEvents, Events: []domain.ScoreEvent{
+		startEv("01JSTART00000000000000000", "g_1"),
+	}})
+	expectOp(t, a, protocol.OpEvents)
+
+	poison := domain.ScoreEvent{
+		EventID: "01JPOISON0000000000000000",
+		Type:    domain.EvtRoundFieldSet,
+		ActorID: "cli_a",
+		Payload: json.RawMessage(`{"player_id":"p_ana","field":"nonsense","value":1}`),
+	}
+	good := deltaEv("01JGOOD000000000000000000", "p_ana", 3)
+	send(t, a, protocol.ClientFrame{Op: protocol.OpEvents, Events: []domain.ScoreEvent{poison, good}})
+
+	frame := expectOp(t, a, protocol.OpError)
+	if frame.Code != protocol.ErrBadRequest {
+		t.Errorf("code = %q, want BAD_REQUEST", frame.Code)
+	}
+	if len(frame.Rejected) != 1 || frame.Rejected[0] != poison.EventID {
+		t.Errorf("Rejected = %v, want the poison event_id", frame.Rejected)
+	}
+	// The batch rolled back rather than half-applying, so the client only has to
+	// drop the named event and resend the rest.
+	if got := rm.Meta().NextSeq; got != 1 {
+		t.Errorf("next_seq = %d after a rejected batch, want 1", got)
+	}
+
+	send(t, a, protocol.ClientFrame{Op: protocol.OpEvents, Events: []domain.ScoreEvent{good}})
+	expectOp(t, a, protocol.OpEvents)
+	if got := rm.State().ActiveGame.Rounds[0].Scores["p_ana"]; got != 3 {
+		t.Errorf("p_ana = %v after the retry, want 3", got)
 	}
 }
