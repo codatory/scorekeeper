@@ -46,6 +46,9 @@ type wsClient struct {
 	// dropped guards the slow-peer warn-and-close so it happens once, not once
 	// per broadcast for a socket that is already gone.
 	dropped atomic.Bool
+	// frameFailures counts the consecutive frames this connection has sent that
+	// the server refused. Only the read loop touches it, so it needs no lock.
+	frameFailures int
 	// caughtUp is the highest seq the catch-up replay handed this peer. Written
 	// before pump starts and read only by pump, so it needs no lock.
 	caughtUp uint64
@@ -62,7 +65,11 @@ func (c *wsClient) Send(frame protocol.ServerFrame) {
 	case c.send <- frame:
 	default:
 		if c.dropped.CompareAndSwap(false, true) {
-			c.log.Warn("closing slow peer", "client", c.id)
+			// The count names the cost: everything queued behind the rejected
+			// frame dies with it, and the peer reconnects across a silent seq gap
+			// it must catch up over -- operators can tell a bandwidth problem
+			// from ordinary churn.
+			c.log.Warn("closing slow peer", "client", c.id, "dropped_frames", len(c.send)+1)
 			// CloseNow is what detaches the peer: it unblocks the read loop, which
 			// runs the leave path and frees the slot the dead TV was holding.
 			_ = c.conn.CloseNow()
@@ -270,10 +277,35 @@ func (s *Server) handshake(ctx context.Context, conn *websocket.Conn, code strin
 	}, hello, nil
 }
 
+// maxFrameFailures bounds the consecutive frames one connection may send that
+// the server refuses. A well-behaved client's frames are processed or its
+// outbox is told to drop them; a peer that keeps producing rejects would
+// otherwise hold its slot forever, burning CPU on folds nobody will ever
+// acknowledge.
+const maxFrameFailures = 8
+
+// errTooManyFailures tears down a connection that has crossed the cap.
+var errTooManyFailures = errors.New("ws: too many consecutive frame failures")
+
+// frameFailed records a refused frame and reports whether the peer has crossed
+// the cap, in which case the read loop must stop.
+func (s *Server) frameFailed(client *wsClient, code, why string) bool {
+	client.frameFailures++
+	if client.frameFailures < maxFrameFailures {
+		return false
+	}
+	s.log.Warn("closing peer after repeated frame failures",
+		"room", code, "client", client.id, "failures", client.frameFailures, "last", why)
+	return true
+}
+
 func (s *Server) handleFrame(ctx context.Context, client *wsClient, code string, data []byte) error {
 	var frame protocol.ClientFrame
 	if err := json.Unmarshal(data, &frame); err != nil {
 		client.Send(protocol.Failure(protocol.ErrBadRequest, "frame is not valid JSON"))
+		if s.frameFailed(client, code, "invalid JSON") {
+			return errTooManyFailures
+		}
 		return nil
 	}
 
@@ -282,20 +314,30 @@ func (s *Server) handleFrame(ctx context.Context, client *wsClient, code string,
 		// A repeat HELLO on an already-registered socket is a client retry; the
 		// catch-up it asks for is harmless to ignore because the socket never
 		// stopped receiving.
+		client.frameFailures = 0
 		return nil
 
 	case protocol.OpEvents:
 		if client.ReadOnly() {
 			client.Send(protocol.Failure(protocol.ErrReadOnly, "tv connections are read-only"))
+			if s.frameFailed(client, code, "tv append") {
+				return errTooManyFailures
+			}
 			return nil
 		}
 		if len(frame.Events) == 0 {
 			client.Send(protocol.Failure(protocol.ErrBadRequest, protocol.ErrEmptyBatch.Error()))
+			if s.frameFailed(client, code, "empty batch") {
+				return errTooManyFailures
+			}
 			return nil
 		}
 		if len(frame.Events) > protocol.MaxEventsPerFrame {
 			client.Send(protocol.Failure(protocol.ErrBadRequest,
 				fmt.Sprintf("%v (max %d)", protocol.ErrBatchTooBig, protocol.MaxEventsPerFrame)))
+			if s.frameFailed(client, code, "batch too big") {
+				return errTooManyFailures
+			}
 			return nil
 		}
 
@@ -315,6 +357,9 @@ func (s *Server) handleFrame(ctx context.Context, client *wsClient, code string,
 				fmt.Sprintf("%d event(s) in this frame were rejected", len(rejected)), rejected))
 		}
 		if len(valid) == 0 {
+			if s.frameFailed(client, code, "all events rejected") {
+				return errTooManyFailures
+			}
 			return nil
 		}
 
@@ -328,6 +373,9 @@ func (s *Server) handleFrame(ctx context.Context, client *wsClient, code string,
 			var rej *room.RejectedEventError
 			if errors.As(err, &rej) {
 				client.Send(protocol.Rejected(protocol.ErrBadRequest, rej.Error(), []string{rej.EventID}))
+				if s.frameFailed(client, code, "rejected event") {
+					return errTooManyFailures
+				}
 				return nil
 			}
 			// The full error is logged above; the client only gets a fixed string.
@@ -335,6 +383,9 @@ func (s *Server) handleFrame(ctx context.Context, client *wsClient, code string,
 			// transaction wording) to an unauthenticated peer, and none of it is
 			// actionable for the sender.
 			client.Send(protocol.Failure(protocol.ErrInternal, "events could not be applied"))
+			if s.frameFailed(client, code, "append failed") {
+				return errTooManyFailures
+			}
 			return nil
 		}
 		// An event the server already had earns no broadcast echo, so the sender
@@ -344,6 +395,7 @@ func (s *Server) handleFrame(ctx context.Context, client *wsClient, code string,
 		if ack := dedupedIDs(valid, applied); len(ack) > 0 {
 			client.Send(protocol.Ack(ack))
 		}
+		client.frameFailures = 0
 		return nil
 
 	default:

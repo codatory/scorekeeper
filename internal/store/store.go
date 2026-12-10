@@ -112,6 +112,12 @@ func roomBucket(tx *bolt.Tx, code string) (*bolt.Bucket, error) {
 func (s *Store) Create(meta Meta) error {
 	return s.db.Update(func(tx *bolt.Tx) error {
 		rooms := tx.Bucket(roomsBucket)
+		// Open creates the root bucket, but a database opened another way -- or a
+		// bucket dropped underneath -- must not panic inside bolt; every other
+		// method already treats a missing bucket as ErrRoomNotFound.
+		if rooms == nil {
+			return ErrRoomNotFound
+		}
 		if rooms.Bucket([]byte(meta.RoomCode)) != nil {
 			return ErrRoomExists
 		}

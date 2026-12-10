@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -584,6 +585,40 @@ func TestHealthReportsRetentionHours(t *testing.T) {
 	}
 	if body.Status != "ok" || body.RetentionHours != 18 {
 		t.Errorf("health = %+v, want ok with an 18h retention window", body)
+	}
+}
+
+// A peer that keeps producing frames the server refuses must not hold its slot
+// forever: the cap tears the connection down instead of burning CPU on folds
+// nobody will ever acknowledge.
+func TestWSDisconnectsAfterRepeatedFrameFailures(t *testing.T) {
+	env := newEnv(t, nil, 10)
+	rm, err := env.mgr.Create("Cabin")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	conn, _ := join(t, env, rm.Code(), "cli_a", protocol.ModePlayer, 0)
+	expectOp(t, conn, protocol.OpSnapshot)
+
+	ctx := context.Background()
+	for i := 0; i < maxFrameFailures; i++ {
+		if err := conn.Write(ctx, websocket.MessageText, []byte("not json")); err != nil {
+			break
+		}
+	}
+
+	// Every refused frame answers with an ERROR; the socket must still close
+	// once the cap is crossed rather than staying open for more garbage.
+	readCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	for {
+		if _, _, err := conn.Read(readCtx); err != nil {
+			if errors.Is(err, context.DeadlineExceeded) {
+				t.Error("the socket survived every refused frame")
+			}
+			return
+		}
 	}
 }
 
