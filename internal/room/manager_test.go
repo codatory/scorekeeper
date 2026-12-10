@@ -755,3 +755,42 @@ func TestIngestAfterShutdownIsRefused(t *testing.T) {
 		t.Errorf("Compact after shutdown = %v, want nil (nothing to flush)", err)
 	}
 }
+
+// A room that has never been compacted has no snapshot: newRoom folds the whole
+// tail into the live state, so a last_seq 0 joiner must be handed that state as
+// of NextSeq and nothing else. Sending the tail on top folded every delta twice.
+func TestCatchUpWithoutSnapshotDoesNotDoubleTheTail(t *testing.T) {
+	m := testManager(t, mustStore(t), func(c *Config) { c.EventCompaction = 1000 })
+	r := mustCreate(t, m)
+
+	// PLAYER_UPSERT is not a lifecycle boundary, so with count compaction raised
+	// the room stays snapshot-less and its events sit in the tail.
+	ingest(t, r, playerEvent(1, "p_ana", "Ana"), playerEvent(2, "p_bram", "Bram"))
+	if meta := r.Meta(); meta.SnapSeq != 0 {
+		t.Fatalf("SnapSeq = %d, want 0 (no compaction in this test)", meta.SnapSeq)
+	}
+
+	welcome, snap, tail := r.CatchUp(0)
+	if snap == nil {
+		t.Fatal("last_seq 0 must receive a SNAPSHOT")
+	}
+	if snap.SnapSeq != 2 || welcome.CurrentSeq != 2 {
+		t.Errorf("snapshot labelled seq %d, welcome %d, want both 2 (the live state already includes the tail)",
+			snap.SnapSeq, welcome.CurrentSeq)
+	}
+	if len(tail) != 0 {
+		t.Errorf("tail = %d events, want 0: the snapshot already covers them", len(tail))
+	}
+	if snap.State == nil || len(snap.State.PlayerOrder) != 2 {
+		t.Fatalf("snapshot lost the roster: %+v", snap.State)
+	}
+}
+
+func TestJoinAfterShutdownIsRefused(t *testing.T) {
+	m := testManager(t, mustStore(t), nil)
+	r := mustCreate(t, m)
+	r.shutdown()
+	if err := r.Join(&fakeSub{id: "cli_late"}); err != ErrRoomClosed {
+		t.Errorf("Join after shutdown = %v, want ErrRoomClosed", err)
+	}
+}

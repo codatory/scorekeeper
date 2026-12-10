@@ -143,15 +143,19 @@ func (m *Manager) evictOverCapacityLocked(keep string) {
 		if len(m.rooms) <= m.cfg.MaxRooms {
 			return
 		}
-		// Delete durably first. Dropping the registry entry while the bucket
-		// survives leaves a room that is unreachable yet still counted, and a
-		// restart would reload the room it just reported evicted.
+		// Shut down before deleting. shutdown is a writer barrier, so an
+		// in-flight append finishes (and stays durable) first, and the delete
+		// then removes the record for good; the old delete-then-shutdown order
+		// let a concurrent append resurrect the bucket the eviction just
+		// removed. Dropping the registry entry while the bucket survives would
+		// leave a room that is unreachable yet still counted, and a restart
+		// would reload the room it just reported evicted.
+		victim.shutdown()
 		if err := m.store.Delete(victim.code); err != nil {
 			m.log.Error("eviction delete failed", "room", victim.code, "err", err)
 			continue
 		}
 		m.log.Warn("evicting room over capacity", "room", victim.code)
-		victim.shutdown()
 		delete(m.rooms, victim.code)
 	}
 	if len(m.rooms) > m.cfg.MaxRooms {
@@ -175,6 +179,13 @@ func (m *Manager) Join(code string, sub Subscriber) (func(), error) {
 	}
 	if err := r.Join(sub); err != nil {
 		return nil, err
+	}
+	// Re-verify: a sweep may have shut this room down between Get and Join. A
+	// room that gained a peer is no longer sweep-eligible, so this closes the
+	// window for the TTL sweeper and the capacity eviction.
+	if _, ok := m.Get(code); !ok {
+		r.Leave(sub.ID())
+		return nil, ErrRoomNotFound
 	}
 	return func() { r.Leave(sub.ID()) }, nil
 }
@@ -242,11 +253,13 @@ func (m *Manager) sweepOnce() int {
 	}
 	var swept int
 	for _, r := range stale {
+		// shutdown is a writer barrier: an in-flight append finishes first, and
+		// the delete then removes the record for good.
+		r.shutdown()
 		if err := m.store.Delete(r.code); err != nil && !errors.Is(err, store.ErrRoomNotFound) {
 			m.log.Error("sweep delete failed", "room", r.code, "err", err)
 			continue
 		}
-		r.shutdown()
 		delete(m.rooms, r.code)
 		swept++
 	}

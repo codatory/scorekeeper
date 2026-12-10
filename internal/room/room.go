@@ -135,7 +135,18 @@ func (r *Room) State() *domain.RoomState {
 
 func (r *Room) Peers() int { return r.hub.count() }
 
-func (r *Room) Join(sub Subscriber) error { return r.hub.add(sub) }
+// Join attaches a subscriber. A closed room refuses: a sweep that lands between
+// the manager's Get and this call must not leave a client subscribed to a room
+// whose durable record is already gone.
+func (r *Room) Join(sub Subscriber) error {
+	r.mu.Lock()
+	closed := r.closed
+	r.mu.Unlock()
+	if closed {
+		return ErrRoomClosed
+	}
+	return r.hub.add(sub)
+}
 
 func (r *Room) Leave(id string) { r.hub.remove(id) }
 
@@ -153,12 +164,17 @@ func (r *Room) CatchUp(lastSeq uint64) (welcome protocol.ServerFrame, snapshot *
 		// live state instead would fold the tail twice on the joiner, because the
 		// tail is sent right after it.
 		base := r.snapState
+		snapSeq := r.meta.SnapSeq
 		if base == nil {
+			// No snapshot yet: newRoom folds the whole tail into the live state,
+			// so it is served as of NextSeq and the tail is left behind -- sending
+			// both would fold every delta twice on the joiner.
 			base = r.state
+			snapSeq = r.meta.NextSeq
 		}
-		snap := protocol.Snapshot(r.meta.SnapSeq, base.Clone())
+		snap := protocol.Snapshot(snapSeq, base.Clone())
 		snapshot = &snap
-		from = r.meta.SnapSeq
+		from = snapSeq
 	}
 	tail = tailAfter(r.tail, from)
 	return welcome, snapshot, tail
@@ -245,6 +261,13 @@ func (r *Room) Ingest(events []domain.ScoreEvent) ([]domain.ScoreEvent, error) {
 	}
 
 	r.mu.Lock()
+	if r.closed {
+		// Cannot normally happen: shutdown takes wmu, and this writer holds wmu
+		// throughout, so the flag cannot flip mid-ingest. The check stays so a
+		// future lock-order change cannot silently publish into a closed room.
+		r.mu.Unlock()
+		return nil, ErrRoomClosed
+	}
 	r.state = candidate
 	r.meta = candidateMeta
 	r.tail = append(r.tail, applied...)
@@ -298,7 +321,10 @@ func (r *Room) compactUnlocked() error {
 	meta := r.meta
 	meta.SnapSeq = meta.NextSeq
 	snapshot := r.state.Clone()
-	seen := r.dedup.snapshot(persistSeenLimit)
+	// The whole in-memory ring is persisted: an id dropped from a narrower
+	// durable window but no longer covered by the tail would be re-applied after
+	// a restart, silently inflating commutative SCORE_DELTA sums.
+	seen := r.dedup.snapshot(r.cfg.DedupLimit)
 	r.mu.Unlock()
 
 	if err := r.store.Compact(r.code, meta, snapshot, seen); err != nil {
@@ -341,7 +367,14 @@ func (r *Room) scheduleIdleLocked() {
 // compaction that was already scheduled could fire after the sweeper evicted
 // this room, or after a new room claimed the same code, and write the record
 // back into a store that had deliberately dropped it.
+//
+// wmu is taken first (the documented order) so shutdown is a barrier against
+// writers: an Ingest or Compact already in flight finishes its bbolt I/O before
+// this returns, so callers can delete the record afterwards without racing a
+// concurrent append that would resurrect it.
 func (r *Room) shutdown() {
+	r.wmu.Lock()
+	defer r.wmu.Unlock()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.closed = true
@@ -384,11 +417,6 @@ func newDedup(limit int) *dedup {
 	}
 	return &dedup{limit: limit, set: map[string]struct{}{}}
 }
-
-// persistSeenLimit bounds how many event_ids are written to bbolt at each
-// compaction. It only has to outlive a reconnect, not the whole room, so a
-// fraction of the in-memory ring is plenty and keeps the write small.
-const persistSeenLimit = 1024
 
 // snapshot returns the most recent n event_ids in arrival order.
 func (d *dedup) snapshot(n int) []string {
