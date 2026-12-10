@@ -46,6 +46,7 @@ export function RosterPanel({
                 key={`${id}:${player.name}`}
                 className="field min-w-0 flex-1 border-transparent bg-transparent focus:border-rule"
                 defaultValue={player.name}
+                maxLength={60}
                 aria-label={`Name for ${player.name || id}`}
                 onBlur={(event) => {
                   const next = event.target.value.trim()

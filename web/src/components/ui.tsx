@@ -6,7 +6,6 @@ import {
   ButtonHTMLAttributes,
   CSSProperties,
   InputHTMLAttributes,
-  ReactElement,
   ReactNode,
   SelectHTMLAttributes,
   useEffect,
@@ -147,60 +146,6 @@ export function Stepper({
   )
 }
 
-/** Hard ceiling on NumberGrid buttons: the synced template config is untyped. */
-const MAX_GRID_CELLS = 512
-
-/**
- * A row of tappable numbers. For bids this beats a stepper outright: with a
- * hand of seven cards, the bid is one tap instead of seven.
- */
-export function NumberGrid({
-  max,
-  value,
-  onPick,
-  disabled,
-  columns: requested = 7,
-}: {
-  max: number
-  value: number | null
-  onPick: (value: number) => void
-  disabled?: boolean
-  columns?: number
-}) {
-  // `max` comes from synced template config and is untyped on the wire: a huge
-  // value would render millions of buttons and freeze the tab, and NaN would
-  // render an empty grid whose repeat(NaN, ...) is invalid CSS. Clamp it once,
-  // to a finite whole number inside a sane ceiling, and use it everywhere.
-  const safeMax = Number.isFinite(max) ? Math.max(0, Math.min(Math.trunc(max), MAX_GRID_CELLS - 1)) : 0
-  // A template could ask for a silly column count; repeat(0, ...) is invalid CSS
-  // and the grid collapses, so keep it a whole number that fits the cells.
-  const columns = Math.max(1, Math.min(Number.isFinite(requested) ? Math.trunc(requested) : 7, safeMax + 1))
-  const cells: ReactElement[] = []
-  for (let n = 0; n <= safeMax; n++) {
-    const selected = value === n
-    cells.push(
-      <button
-        key={n}
-        type="button"
-        disabled={disabled}
-        aria-pressed={selected}
-        onClick={() => onPick(n)}
-        className={cx(
-          'num tap rounded-lg border text-lg font-semibold',
-          selected ? 'border-transparent bg-accent text-accent-ink' : 'border-rule bg-surface',
-        )}
-      >
-        {n}
-      </button>,
-    )
-  }
-  return (
-    <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-      {cells}
-    </div>
-  )
-}
-
 /** Resolves a template colour token to its theme-aware CSS variable. */
 export function tokenStyle(color?: string): CSSProperties {
   const name = color && (PLAYER_COLORS as readonly string[]).includes(color) ? color : 'slate'
@@ -323,7 +268,9 @@ export function Modal({
     return () => {
       if (locks) document.body.style.overflow = previous
       document.removeEventListener('keydown', onKey)
-      opener?.focus()
+      // focus() on a detached element is a silent no-op; the guard keeps the
+      // intent explicit and leaves focus wherever the browser put it.
+      if (opener?.isConnected) opener.focus()
     }
     // shortcut: Tab can still walk out of the dialog; add a focus trap here if a
     // sheet ever grows past a couple of controls.

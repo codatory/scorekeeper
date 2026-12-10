@@ -132,6 +132,27 @@ describe('games', () => {
     expect(A.gameResult(game()).winners).toEqual([cai])
   })
 
+  it('lets the table choose what an all-eliminated life game credits', () => {
+    // Default rule: a simultaneous elimination credits whoever lasted with the
+    // most life -- the pre-rule behaviour, kept as the default.
+    const state = table('Ana', 'Bram')
+    const [ana, bram] = state.player_order
+    run(state, A.startGame(state, MTG_COMMANDER, state.player_order))
+    const game = () => state.active_game!
+    run(state, A.setTrack(state, game(), ana, 'life', 0))
+    run(state, A.setTrack(state, game(), bram, 'life', -5))
+    expect(A.gameResult(game()).winners).toEqual([ana])
+
+    // House rule: no winners when everybody is out.
+    const state2 = table('Ana', 'Bram')
+    const [ana2, bram2] = state2.player_order
+    run(state2, A.startGame(state2, MTG_COMMANDER, state2.player_order, { all_eliminated: 'no_winners' }))
+    const game2 = () => state2.active_game!
+    run(state2, A.setTrack(state2, game2(), ana2, 'life', 0))
+    run(state2, A.setTrack(state2, game2(), bram2, 'life', -5))
+    expect(A.gameResult(game2()).winners).toEqual([])
+  })
+
   it('honours a lowest-total win condition', () => {
     const state = table('Ana', 'Bram')
     const [ana, bram] = state.player_order

@@ -218,6 +218,16 @@ export const MTG_COMMANDER: GameTemplate = {
     { kind: 'number', key: 'starting_life', label: 'Starting life', default: 40, min: 1, max: 100 },
     { kind: 'toggle', key: 'commander_damage', label: 'Track commander damage', default: true },
     { kind: 'toggle', key: 'poison', label: 'Track poison counters', default: true },
+    {
+      kind: 'select',
+      key: 'all_eliminated',
+      label: 'If everyone is eliminated',
+      default: 'most_life',
+      choices: [
+        { value: 'most_life', label: 'Most life wins' },
+        { value: 'no_winners', label: 'No winners' },
+      ],
+    },
   ],
 }
 

@@ -159,15 +159,24 @@ export function gameResult(game: ActiveGame): { winners: string[]; final_scores:
       const track = (row: (typeof view.rows)[number], name: string) =>
         row.tracks.find((t) => t.name === name)?.value ?? 0
       for (const row of view.rows) finalScores[row.player_id] = track(row, LIFE_TRACK)
-      // In a life game the survivors win; if everyone is out, whoever lasted
-      // with the most life did the least dying.
+      // In a life game the survivors win. When everybody is out, the table's
+      // house rule decides: all_eliminated 'no_winners' credits nobody (a
+      // simultaneous elimination is not a win for whoever died last), and the
+      // default keeps the original rule -- whoever lasted with the most life
+      // did the least dying.
       const alive = view.rows.filter(
         (row) => track(row, LIFE_TRACK) > 0 && track(row, POISON_TRACK) < POISON_LETHAL,
       )
-      winners =
-        alive.length > 0 && alive.length < view.rows.length
-          ? alive.map((row) => row.player_id)
-          : leaders(view.rows.map((row) => ({ player_id: row.player_id, value: finalScores[row.player_id] ?? 0 })))
+      if (alive.length > 0) {
+        winners =
+          alive.length < view.rows.length
+            ? alive.map((row) => row.player_id)
+            : leaders(view.rows.map((row) => ({ player_id: row.player_id, value: finalScores[row.player_id] ?? 0 })))
+      } else if (game.config.all_eliminated === 'no_winners') {
+        winners = []
+      } else {
+        winners = leaders(view.rows.map((row) => ({ player_id: row.player_id, value: finalScores[row.player_id] ?? 0 })))
+      }
       break
     }
     case Engines.CategoryTally: {

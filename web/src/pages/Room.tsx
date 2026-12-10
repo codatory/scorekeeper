@@ -246,7 +246,7 @@ export function RoomPage({ code, local }: { code: string; local: boolean }) {
 
       {error ? (
         <div className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center p-3">
-          <div className="card pointer-events-auto flex max-w-md items-center gap-3 border-crimson px-3 py-2 text-sm">
+          <div role="alert" className="card pointer-events-auto flex max-w-md items-center gap-3 border-crimson px-3 py-2 text-sm">
             <span>{error.message}</span>
             <Button size="sm" variant="quiet" onClick={room.dismissError}>
               Dismiss
