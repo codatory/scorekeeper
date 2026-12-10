@@ -1,4 +1,5 @@
 import { writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
@@ -14,7 +15,7 @@ const distDir = fileURLToPath(new URL('./dist', import.meta.url))
 const keepEmbedSeed = {
   name: 'keep-embed-seed',
   closeBundle() {
-    writeFileSync(`${distDir}/.gitkeep`, '')
+    writeFileSync(join(distDir, '.gitkeep'), '')
   },
 }
 
@@ -63,6 +64,8 @@ export default defineConfig({
     },
   },
   test: {
+    // shortcut: node is enough while no test touches the DOM; add jsdom as a
+    // devDependency and switch this to 'jsdom' with the first component render.
     environment: 'node',
     include: ['src/**/*.test.{ts,tsx}'],
   },

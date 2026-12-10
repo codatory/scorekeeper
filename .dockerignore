@@ -1,19 +1,29 @@
 # The image build compiles both halves from source, so nothing generated locally
 # may leak into the context: a stale web/dist would silently ship instead of the
-# one the web stage just built.
+# one the web stage just built. Patterns here are not recursive, so anything that
+# can appear in a subdirectory needs an explicit **/ prefix.
 .git
 .github
 .tmp
 bin
 doc
 testdata
-*.db
-*.db-*
-*.log
-node_modules
+**/*.db
+**/*.db-*
+**/*.log
+**/node_modules
 web/node_modules
 web/dist
 web/dev-dist
 Dockerfile
 Makefile
 README.md
+
+# Secrets and editor cruft: never needed to build, and a future COPY . . would
+# bake them into an image.
+**/.env
+**/.env.*
+**/*.pem
+**/.idea
+**/.vscode
+**/.DS_Store

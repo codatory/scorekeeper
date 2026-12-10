@@ -25,6 +25,9 @@ ARG TARGETOS
 ARG TARGETARCH
 RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} \
     go build -trimpath -ldflags "-s -w" -o /out/scorekeeper ./cmd/scorekeeper
+# distroless has no shell to mkdir in, so the db directory is made here and
+# copied across with the nonroot uid the final stage runs as.
+RUN mkdir -p /out/data
 
 FROM gcr.io/distroless/static:nonroot
 
@@ -33,9 +36,12 @@ LABEL org.opencontainers.image.title="scorekeeper" \
       org.opencontainers.image.source="https://github.com/codatory/scorekeeper"
 
 COPY --from=build /out/scorekeeper /scorekeeper
+COPY --from=build --chown=65532:65532 /out/data /data
 
 # 65532 is distroless' nonroot. A bind-mounted --db-path directory has to be
-# writable by that uid, or the store refuses to open at startup.
+# writable by that uid, or the store refuses to open at startup; without a bind
+# mount the anonymous volume below is seeded from /data and is writable.
+VOLUME ["/data"]
 USER nonroot:nonroot
 EXPOSE 8080
 ENTRYPOINT ["/scorekeeper", "--listen", ":8080", "--db-path", "/data/scorekeeper.db"]

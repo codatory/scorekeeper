@@ -13,3 +13,12 @@ web/dev-dist/
 # Local scratch
 *.log
 .tmp/
+
+# Editors, OS cruft and anything that must never be committed by accident
+.idea/
+.vscode/
+.DS_Store
+.env
+.env.*
+*.pem
+*.key

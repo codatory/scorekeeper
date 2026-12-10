@@ -10,9 +10,10 @@
 import 'fake-indexeddb/auto'
 import { IDBFactory } from 'fake-indexeddb'
 import { spawn, type ChildProcess } from 'node:child_process'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { IDBPersistence } from '../src/sync/idb'
 import { SyncClient } from '../src/sync/sync'
 import { RoomState, generateRoomCode } from '../src/domain/types'
@@ -20,10 +21,28 @@ import { OHHELL, MTG_COMMANDER } from '../src/templates'
 import * as A from '../src/state/actions'
 import type { Action } from '../src/state/actions'
 
+// Resolved from this file, not the cwd, so the script runs from either side of web/.
+const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 const PORT = Number(process.env.E2E_PORT ?? 8091)
-const BIN = process.env.E2E_BIN ?? '../bin/scorekeeper'
+const BIN = process.env.E2E_BIN ?? join(ROOT, 'bin/scorekeeper')
 const BASE = `http://127.0.0.1:${PORT}`
 const WS = `ws://127.0.0.1:${PORT}`
+
+const STARTUP_TIMEOUT_MS = 10_000
+const POLL_TIMEOUT_MS = 8_000
+const SHUTDOWN_TIMEOUT_MS = 3_000
+
+// What the scripted game must end up with, so a failure names the number it wanted.
+const LIFE_SED = 37
+const LIFE_AFTER_OFFLINE_TAPS = 27
+const OFFLINE_TAPS = 3
+const ANA_WINS = 1
+const OFFLINE_OUTBOX_EVENTS = 4
+
+if (!existsSync(BIN)) {
+  console.error(`no binary at ${BIN} -- run \`make build\` first, or set E2E_BIN`)
+  process.exit(1)
+}
 
 let failures = 0
 function check(what: string, ok: boolean, detail = ''): void {
@@ -35,11 +54,19 @@ function check(what: string, ok: boolean, detail = ''): void {
   console.log(`  FAIL  ${what}${detail ? ` -- ${detail}` : ''}`)
 }
 
-function until(what: string, predicate: () => boolean, ms = 8000): Promise<void> {
+function until(what: string, predicate: () => boolean, ms = POLL_TIMEOUT_MS): Promise<void> {
   return new Promise((resolve, reject) => {
     const started = Date.now()
     const poll = setInterval(() => {
-      if (predicate()) {
+      // A throwing predicate must not escape the interval: the timer would leak
+      // and the promise would never settle, hiding the real timeout.
+      let ok = false
+      try {
+        ok = predicate()
+      } catch {
+        ok = false
+      }
+      if (ok) {
         clearInterval(poll)
         resolve()
       } else if (Date.now() - started > ms) {
@@ -131,10 +158,23 @@ class Server {
   dir = mkdtempSync(join(tmpdir(), 'scorekeeper-e2e-'))
 
   async start(): Promise<void> {
-    this.child = spawn(BIN, ['--listen', `:${PORT}`, '--db-path', join(this.dir, 'e2e.db')], {
+    const child = spawn(BIN, ['--listen', `:${PORT}`, '--db-path', join(this.dir, 'e2e.db')], {
       stdio: 'ignore',
     })
-    const deadline = Date.now() + 10000
+    this.child = child
+    // Without an 'error' listener an ENOENT on BIN is thrown uncaught, past the
+    // finally block, and the run leaks both the process and the temp dir.
+    const spawned = new Promise<void>((resolve, reject) => {
+      child.once('spawn', resolve)
+      child.once('error', (err) => reject(new Error(`failed to spawn ${BIN}: ${err.message}`)))
+    })
+    try {
+      await spawned
+    } catch (err) {
+      this.dispose()
+      throw err
+    }
+    const deadline = Date.now() + STARTUP_TIMEOUT_MS
     for (;;) {
       try {
         const response = await fetch(`${BASE}/api/health`)
@@ -142,7 +182,7 @@ class Server {
       } catch {
         /* not up yet */
       }
-      if (Date.now() > deadline) throw new Error('the binary never came up')
+      if (Date.now() > deadline) throw new Error(`the binary never came up on ${BASE}`)
       await sleep(50)
     }
   }
@@ -150,10 +190,13 @@ class Server {
   async stop(): Promise<void> {
     const child = this.child
     this.child = null
-    if (!child) return
+    // 'exit' never fires again for a child that is already gone, so short-circuit
+    // rather than waiting on it; the timeout covers one that ignores SIGTERM.
+    if (!child || child.exitCode !== null || child.signalCode !== null) return
     child.kill('SIGTERM')
-    await new Promise((resolve) => child.once('exit', resolve))
-    await sleep(150)
+    const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))
+    await Promise.race([exited, sleep(SHUTDOWN_TIMEOUT_MS)])
+    if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
   }
 
   dispose(): void {
@@ -164,15 +207,19 @@ class Server {
 
 async function main(): Promise<void> {
   const server = new Server()
-  await server.start()
-  console.log(`scorekeeper listening on ${BASE}`)
-
   try {
+    await server.start()
+    console.log(`scorekeeper listening on ${BASE}`)
+
     const code = await createRoom('E2E night')
     const ana = await peer(code, 'cli_ana')
     const bram = await peer(code, 'cli_bram')
     const tv = await peer(code, 'cli_tv', 'tv')
-    check('three peers connected, one of them read-only', true)
+    check(
+      'three peers connected, one of them read-only',
+      ana.client.status === 'online' && bram.client.status === 'online' && tv.client.status === 'online',
+      `ana=${ana.client.status} bram=${bram.client.status} tv=${tv.client.status}`,
+    )
 
     // --- roster ----------------------------------------------------------
     act(ana, A.addPlayer(state(ana), 'Ana'))
@@ -196,6 +243,9 @@ async function main(): Promise<void> {
     check('Oh Hell started on both phones and the TV', state(tv).active_game?.engine === 'bid_and_trick')
 
     const [pAna, pBram] = seated(ana)
+    // An undefined id here would make every later lookup compare undefined and
+    // pass silently, so fail loudly on the ordering the whole script assumes.
+    if (!pAna || !pBram) throw new Error(`expected Ana then Bram in the player order, got ${seated(ana).join(', ')}`)
     // Ana makes every bid, Bram misses every one, so the result is decided.
     for (const round of [1, 2]) {
       const game = () => state(ana).active_game!
@@ -211,62 +261,89 @@ async function main(): Promise<void> {
       act(ana, A.nextRound(game()))
     }
     await until('the TV to follow to round 3', () => state(tv).active_game?.current_round === 3)
-    check('both rounds reached the television as they were played', true)
+    check(
+      'both rounds reached the television as they were played',
+      [1, 2].every((round) => {
+        const entry = state(tv).active_game?.rounds.find((r) => r.round === round)
+        return entry?.bids[pBram] === round + 1 && entry?.tricks[pBram] === 0
+      }),
+      JSON.stringify(state(tv).active_game?.rounds),
+    )
 
     act(ana, A.finishGame(state(ana).active_game!))
-    await until('the evening ledger to credit Ana', () => (state(bram).evening_ledger[pAna]?.wins ?? 0) === 1)
+    await until(
+      'the evening ledger to credit Ana',
+      () => (state(bram).evening_ledger[pAna]?.wins ?? 0) === ANA_WINS,
+    )
     check(
       'finishing credited the evening ledger on every peer',
-      state(tv).evening_ledger[pAna]?.wins === 1 && state(tv).evening_ledger[pBram]?.losses === 1,
+      state(tv).evening_ledger[pAna]?.wins === ANA_WINS && state(tv).evening_ledger[pBram]?.losses === 1,
     )
     check('the active game cleared everywhere', state(bram).active_game === null && state(tv).active_game === null)
 
     // --- a live-counter game, then the server disappears -----------------
     act(ana, A.startGame(state(ana), MTG_COMMANDER, seated(ana)))
     await until('the counter game to start', () => state(bram).active_game?.engine === 'live_counter')
-    act(ana, A.setTrack(state(ana), state(ana).active_game!, pBram, 'life', 37))
-    await until('the life total to reach Bram', () => state(bram).active_game?.counters[pBram]?.life === 37)
-    check('a live-counter write synced both ways', true)
+    act(ana, A.setTrack(state(ana), state(ana).active_game!, pBram, 'life', LIFE_SED))
+    await until('the life total to reach Bram', () => state(bram).active_game?.counters[pBram]?.life === LIFE_SED)
+    check(
+      'a live-counter write synced both ways',
+      state(bram).active_game?.counters[pBram]?.life === LIFE_SED &&
+        state(tv).active_game?.counters[pBram]?.life === LIFE_SED,
+      `bram=${state(bram).active_game?.counters[pBram]?.life} tv=${state(tv).active_game?.counters[pBram]?.life}`,
+    )
 
     // Three taps with the server already gone: they must sit in the outbox, not
     // evaporate, and they must survive a full process restart.
     await server.stop()
     await until('Ana to notice the link died', () => ana.client.status !== 'online')
-    const game = () => state(ana).active_game!
     act(ana, A.bumpTrack(state(ana), pBram, 'life', -3))
     act(ana, A.bumpTrack(state(ana), pBram, 'life', -2))
     act(ana, A.bumpTrack(state(ana), pBram, 'life', -5))
     await ana.client.settled()
     check(
       'offline taps applied locally and queued',
-      state(ana).active_game?.counters[pBram]?.life === 27 && ana.client.pendingCount === 3,
+      state(ana).active_game?.counters[pBram]?.life === LIFE_AFTER_OFFLINE_TAPS &&
+        ana.client.pendingCount === OFFLINE_TAPS,
       `life=${state(ana).active_game?.counters[pBram]?.life} pending=${ana.client.pendingCount}`,
     )
 
     await server.start()
     // The peers are in backoff; nudge them the way the browser's online event would.
-    for (let i = 0; i < 60; i++) {
+    let reconnected = false
+    for (let i = 0; i < 60 && !reconnected; i++) {
       ana.client.retryNow()
       bram.client.retryNow()
       tv.client.retryNow()
       try {
-        await until('everyone back online', () => ana.client.status === 'online' && bram.client.status === 'online' && tv.client.status === 'online', 500)
-        break
+        await until(
+          'everyone back online',
+          () => ana.client.status === 'online' && bram.client.status === 'online' && tv.client.status === 'online',
+          500,
+        )
+        reconnected = true
       } catch {
         await sleep(100)
       }
     }
+    check(
+      'every peer reconnected once the server came back',
+      reconnected,
+      `ana=${ana.client.status} bram=${bram.client.status} tv=${tv.client.status}`,
+    )
+    const converged = (p: Peer) => state(p).active_game?.counters[pBram]?.life === LIFE_AFTER_OFFLINE_TAPS
     await until(
       'every peer to converge on the offline taps',
-      () =>
-        state(ana).active_game?.counters[pBram]?.life === 27 &&
-        state(bram).active_game?.counters[pBram]?.life === 27 &&
-        state(tv).active_game?.counters[pBram]?.life === 27,
+      () => converged(ana) && converged(bram) && converged(tv),
     )
-    check('the offline taps survived a server restart and converged', true)
+    check(
+      'the offline taps survived a server restart and converged',
+      converged(ana) && converged(bram) && converged(tv),
+      `ana=${state(ana).active_game?.counters[pBram]?.life} bram=${state(bram).active_game?.counters[pBram]?.life} tv=${state(tv).active_game?.counters[pBram]?.life}`,
+    )
     check(
       'the evening ledger survived the restart',
-      state(bram).evening_ledger[pAna]?.wins === 1 && state(bram).completed_games.length === 1,
+      state(bram).evening_ledger[pAna]?.wins === ANA_WINS && state(bram).completed_games.length === 1,
     )
     check('no peer reported a protocol error', ana.errors.length + bram.errors.length + tv.errors.length === 0, [
       ...ana.errors,
@@ -276,7 +353,10 @@ async function main(): Promise<void> {
 
     // --- a late joiner must be served from the snapshot, not a replay ----
     const joiner = await peer(code, 'cli_late')
-    await until('the joiner to catch up', () => state(joiner).active_game?.counters[pBram]?.life === 27)
+    await until(
+      'the joiner to catch up',
+      () => state(joiner).active_game?.counters[pBram]?.life === LIFE_AFTER_OFFLINE_TAPS,
+    )
     const snapshot = joiner.frames.find((frame) => frame.op === 'SNAPSHOT')
     check(
       'a late joiner was served a compacted snapshot, not a full replay',
@@ -322,7 +402,8 @@ async function main(): Promise<void> {
     await local.settled()
     check(
       'an offline table scored with no connection at all',
-      local.state.active_game?.rounds[0]?.bids[local.state.player_order[0]] === 2 && local.pendingCount === 4,
+      local.state.active_game?.rounds[0]?.bids[local.state.player_order[0]] === 2 &&
+        local.pendingCount === OFFLINE_OUTBOX_EVENTS,
       `pending=${local.pendingCount}`,
     )
 
@@ -342,7 +423,7 @@ async function main(): Promise<void> {
     )
     await until(
       'the promoted room to settle',
-      () => promoted.client.pendingCount === 0 && promoted.client.watermark >= 4,
+      () => promoted.client.pendingCount === 0 && promoted.client.watermark >= OFFLINE_OUTBOX_EVENTS,
     )
     check(
       'the offline game replayed into a live room intact',

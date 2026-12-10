@@ -2,6 +2,10 @@
 # Regenerates the PWA icons from primitives so the repo carries no binary source
 # file to hand-edit. Re-run after changing the palette: sh web/scripts/make-icons.sh
 set -eu
+command -v magick >/dev/null 2>&1 || {
+	echo "need ImageMagick 7 (magick) on PATH to draw the icons" >&2
+	exit 1
+}
 cd "$(dirname "$0")/.."
 out=public/icons
 mkdir -p "$out"

@@ -4,10 +4,10 @@
 # fresh clone without a global Go or bun install beyond mise itself.
 
 GO     := mise exec -- go
-BUN    := bun
+BUN    := mise exec -- bun
 BIN    := bin/scorekeeper
 
-.PHONY: all build web test test-go test-web typecheck vet run lan e2e clean tidy help
+.PHONY: build web test test-go test-web typecheck vet run lan e2e clean tidy help
 
 help:
 	@grep -E '^## ' Makefile | sed 's/^## /  /'
@@ -17,8 +17,12 @@ build: web
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "-s -w" -o $(BIN) ./cmd/scorekeeper
 
 ## web: install frontend dependencies and build web/dist
-web:
-	cd web && $(BUN) install && $(BUN) run build
+web: web/dist/index.html
+
+# `build` depends on this, so without real prerequisites every `make run` and
+# `make e2e` paid for a full frontend rebuild and a fresh dependency install.
+web/dist/index.html: $(shell find web/src web/public -type f) web/index.html web/vite.config.ts web/package.json web/bun.lock
+	cd web && $(BUN) install --frozen-lockfile && $(BUN) run build
 
 ## test: run both suites
 test: test-go test-web
@@ -37,7 +41,7 @@ typecheck:
 
 ## vet: gofmt check plus go vet
 vet:
-	@test -z "$$($(GO)fmt -l .)" || { $(GO)fmt -l .; echo "run: mise exec -- gofmt -w ."; exit 1; }
+	@unfmt=$$($(GO)fmt -l .); test -z "$$unfmt" || { echo "$$unfmt"; echo "run: mise exec -- gofmt -w ."; exit 1; }
 	$(GO) vet ./...
 
 ## run: build and serve on :8080
@@ -55,7 +59,7 @@ e2e: build
 ## clean: remove build output, keeping the embed seed directory
 clean:
 	rm -rf bin
-	rm -rf web/dist/assets web/dist/index.html web/dist/.vite
+	rm -rf web/dist/* web/dist/.vite
 
 ## tidy: go mod tidy
 tidy:

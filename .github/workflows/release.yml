@@ -16,9 +16,16 @@ permissions:
 env:
   IMAGE: ghcr.io/${{ github.repository }}
 
+# Re-pushing the same tag would publish twice; different tags must not queue
+# behind each other, and a release must never be cancelled mid-publish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 
@@ -26,15 +33,17 @@ jobs:
         with:
           go-version-file: go.mod
 
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
 
       - name: version
         id: version
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#v}"
-          if [ "$version" = "$GITHUB_REF_NAME" ]; then
-            echo "tag $GITHUB_REF_NAME is not a version tag" >&2
+          # Also rejects a bare `v` (empty version) and anything shell-unsafe,
+          # since the value is reused below and names the published artifacts.
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$'; then
+            echo "tag $GITHUB_REF_NAME is not a vMAJOR.MINOR.PATCH version" >&2
             exit 1
           fi
           echo "version=$version" >>"$GITHUB_OUTPUT"
@@ -45,32 +54,35 @@ jobs:
       - name: build frontend
         working-directory: web
         run: |
+          set -euo pipefail
           bun install --frozen-lockfile
           bun run build
 
       - name: build binaries
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
           mkdir -p dist
           for target in linux/amd64 linux/arm64; do
             goos="${target%/*}"
             goarch="${target#*/}"
-            name="scorekeeper-${{ steps.version.outputs.version }}-${goos}-${goarch}"
+            name="scorekeeper-${VERSION}-${goos}-${goarch}"
             echo "building ${name}"
             CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" \
               go build -trimpath -ldflags "-s -w" -o "dist/${name}" ./cmd/scorekeeper
           done
           (cd dist && sha256sum scorekeeper-* > checksums.txt && cat checksums.txt)
 
-      - uses: docker/login-action@v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
-      - uses: docker/metadata-action@v5
+      - uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
         id: meta
         with:
           images: ${{ env.IMAGE }}
@@ -81,7 +93,7 @@ jobs:
             type=semver,pattern={{version}}
             type=semver,pattern={{major}}.{{minor}}
 
-      - uses: docker/build-push-action@v6
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           platforms: linux/amd64,linux/arm64
@@ -92,9 +104,11 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: release notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           set -euo pipefail
-          version="${{ steps.version.outputs.version }}"
+          version="$VERSION"
           {
             echo "## Scorekeeper ${version}"
             echo
@@ -111,7 +125,7 @@ jobs:
             echo '```'
           } > dist/notes.md
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           files: dist/*
           body_path: dist/notes.md
