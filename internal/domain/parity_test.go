@@ -3,6 +3,7 @@ package domain
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -18,6 +19,11 @@ type fixture struct {
 	InitialState  *RoomState      `json:"initial_state"`
 	Events        []ScoreEvent    `json:"events"`
 	ExpectedState json.RawMessage `json:"expected_state"`
+
+	// Rejects are folded one at a time onto a fresh copy of InitialState. Each must
+	// fail with the state byte-identical to before, so a malformed event provably
+	// cannot consume an LWW slot or write a phantom cell.
+	Rejects []ScoreEvent `json:"rejects"`
 }
 
 func loadFixtures(t *testing.T) []fixture {
@@ -102,6 +108,44 @@ func TestFixtureParity(t *testing.T) {
 					pretty(gotJSON), pretty(fx.ExpectedState))
 			}
 		})
+	}
+}
+
+// TestFixtureRejections pins the malformed-input half of the shared contract: the
+// TypeScript harness reads the same `rejects` lists, so a validation rule that
+// only lands on one side fails here.
+func TestFixtureRejections(t *testing.T) {
+	for _, fx := range loadFixtures(t) {
+		fx := fx
+		if len(fx.Rejects) == 0 {
+			continue
+		}
+		if fx.InitialState == nil {
+			t.Errorf("%s: a fixture with rejects must carry an initial_state", fx.Name)
+			continue
+		}
+		base := Normalize(fx.InitialState)
+		before, err := json.Marshal(base)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, ev := range fx.Rejects {
+			i, ev := i, ev
+			t.Run(fmt.Sprintf("%s/%d_%s", fx.Name, i, ev.Type), func(t *testing.T) {
+				after := base.Clone()
+				if err := ApplyEvent(after, ev); err == nil {
+					t.Fatalf("%s: reject #%d (%s) was accepted", fx.Name, i, ev.Type)
+				}
+				got, err := json.Marshal(after)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if !bytes.Equal(before, got) {
+					t.Errorf("%s: reject #%d (%s) changed the state\n--- before ---\n%s\n--- after ---\n%s",
+						fx.Name, i, ev.Type, pretty(before), pretty(got))
+				}
+			})
+		}
 	}
 }
 

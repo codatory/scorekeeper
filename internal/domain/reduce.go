@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 )
 
 // ErrUnknownEventType is returned for event types outside the catalog.
@@ -11,6 +12,10 @@ var ErrUnknownEventType = errors.New("domain: unknown event type")
 
 // ApplyEvent folds a single event into state. It is a pure structural update:
 // sums, assignments, roster growth and archiving -- never a scoring formula.
+//
+// Every branch validates its payload before it touches state, so a returned
+// error means the event was not applied at all and no LWW slot was consumed.
+// Atomicity across a batch is the caller's: Room.Ingest folds onto a clone.
 //
 // Deduplication is the transport layer's job (the server only assigns a seq to
 // unseen event_ids; clients drop echoed ids from their outbox), so the reducer
@@ -85,6 +90,15 @@ func applyGameStarted(s *RoomState, ev ScoreEvent) error {
 	if p.GameID == "" {
 		return errors.New("domain: GAME_STARTED missing game_id")
 	}
+	engine, err := engineOrDefault(p.Engine)
+	if err != nil {
+		return err
+	}
+	if finishedGame(s, p.GameID) {
+		// A reconnect re-announcing a match that already finished is a no-op, not
+		// an error: finishing it a second time would double-count the ledger.
+		return nil
+	}
 	if !claimLWW(s, "game:"+p.GameID+":start", ev.EventID) {
 		return nil
 	}
@@ -94,7 +108,7 @@ func applyGameStarted(s *RoomState, ev ScoreEvent) error {
 	g := &ActiveGame{
 		GameID:       p.GameID,
 		TemplateID:   p.TemplateID,
-		Engine:       engineOrDefault(p.Engine),
+		Engine:       engine,
 		Title:        p.Title,
 		Config:       map[string]any{},
 		Participants: []string{},
@@ -133,26 +147,57 @@ func applyScoreWrite(s *RoomState, ev ScoreEvent, isDelta bool) error {
 	if g == nil {
 		return nil
 	}
+	if p.PlayerID == "" {
+		return errors.New("domain: SCORE write missing player id")
+	}
 	round := g.CurrentRound
 	if p.Round != nil {
 		round = *p.Round
+	}
+	if round < 1 {
+		return fmt.Errorf("domain: SCORE write round %d must be positive", round)
+	}
+	// scoreWritePayload flattens an omitted number to 0, so presence is probed
+	// separately: a missing delta/value is malformed, not a deliberate zero.
+	// shortcut: drop this probe once scoreWritePayload's Delta/Value are *float64.
+	var present struct {
+		Delta *float64 `json:"delta"`
+		Value *float64 `json:"value"`
+	}
+	if err := decodePayload(ev, &present); err != nil {
+		return err
+	}
+	amount := present.Delta
+	if isDelta {
+		if amount == nil {
+			return errors.New("domain: SCORE_DELTA missing delta")
+		}
+	} else {
+		amount = present.Value
+		if amount == nil {
+			return errors.New("domain: SCORE_SET missing value")
+		}
 	}
 	track := "score"
 	if p.Track != nil {
 		track = *p.Track
 	}
 
+	// shortcut: SCORE_DELTA skips claimLWW on purpose. Deltas are a commutative
+	// sum (testdata/fixtures/delta_commutativity.json), so ordering them by
+	// event_id would drop a concurrent tap whose ULID sorts lower; exactly-once
+	// delivery is the transport's job. Revisit only if the transport redelivers.
 	switch g.Engine {
 	case EngineLiveCounter:
 		if !isDelta && !claimLWW(s, "num:"+g.GameID+":c:"+p.PlayerID+":"+track, ev.EventID) {
 			return nil
 		}
-		bumpTrack(g.Counters, p.PlayerID, track, p.Delta, p.Value, isDelta)
+		bumpTrack(g.Counters, p.PlayerID, track, *amount, isDelta)
 	case EngineCategoryTally:
 		if !isDelta && !claimLWW(s, "num:"+g.GameID+":k:"+p.PlayerID+":"+track, ev.EventID) {
 			return nil
 		}
-		bumpTrack(g.Categories, p.PlayerID, track, p.Delta, p.Value, isDelta)
+		bumpTrack(g.Categories, p.PlayerID, track, *amount, isDelta)
 	default:
 		cell := fmt.Sprintf("num:%s:r:%d:%s", g.GameID, round, p.PlayerID)
 		if !isDelta && !claimLWW(s, cell, ev.EventID) {
@@ -160,24 +205,24 @@ func applyScoreWrite(s *RoomState, ev ScoreEvent, isDelta bool) error {
 		}
 		rd := ensureRound(g, round)
 		if isDelta {
-			rd.Scores[p.PlayerID] += p.Delta
+			rd.Scores[p.PlayerID] += *amount
 		} else {
-			rd.Scores[p.PlayerID] = p.Value
+			rd.Scores[p.PlayerID] = *amount
 		}
 	}
 	return nil
 }
 
-func bumpTrack(m map[string]map[string]float64, pid, track string, delta, value float64, isDelta bool) {
+func bumpTrack(m map[string]map[string]float64, pid, track string, amount float64, isDelta bool) {
 	inner := m[pid]
 	if inner == nil {
 		inner = map[string]float64{}
 		m[pid] = inner
 	}
 	if isDelta {
-		inner[track] += delta
+		inner[track] += amount
 	} else {
-		inner[track] = value
+		inner[track] = amount
 	}
 }
 
@@ -197,6 +242,12 @@ func applyRoundFieldSet(s *RoomState, ev ScoreEvent) error {
 
 	// Validate before claiming the LWW slot: a rejected event must not consume
 	// the field, or a later event for that cell would be silently ignored.
+	if p.PlayerID == "" {
+		return errors.New("domain: ROUND_FIELD_SET missing player id")
+	}
+	if round < 1 {
+		return fmt.Errorf("domain: ROUND_FIELD_SET round %d must be positive", round)
+	}
 	var number int
 	var note string
 	switch p.Field {
@@ -256,6 +307,20 @@ func applyRoundStateSet(s *RoomState, ev ScoreEvent) error {
 	if g == nil {
 		return nil
 	}
+	// Validate before claiming any slot: a rejected event must not consume one.
+	cardsRound := 0
+	if p.CurrentRound != nil && *p.CurrentRound < 1 {
+		return fmt.Errorf("domain: ROUND_STATE_SET round %d must be positive", *p.CurrentRound)
+	}
+	if p.Cards != nil {
+		cardsRound = g.CurrentRound
+		if p.Round != nil {
+			cardsRound = *p.Round
+		}
+		if cardsRound < 1 {
+			return fmt.Errorf("domain: ROUND_STATE_SET round %d must be positive", cardsRound)
+		}
+	}
 	if p.CurrentRound != nil && claimLWW(s, "rs:"+g.GameID+":current_round", ev.EventID) {
 		g.CurrentRound = *p.CurrentRound
 	}
@@ -266,13 +331,9 @@ func applyRoundStateSet(s *RoomState, ev ScoreEvent) error {
 		g.DealerIndex = *p.DealerIndex
 	}
 	if p.Cards != nil {
-		round := g.CurrentRound
-		if p.Round != nil {
-			round = *p.Round
-		}
-		if claimLWW(s, fmt.Sprintf("rs:%s:round:%d:cards", g.GameID, round), ev.EventID) {
+		if claimLWW(s, fmt.Sprintf("rs:%s:round:%d:cards", g.GameID, cardsRound), ev.EventID) {
 			cards := *p.Cards
-			ensureRound(g, round).Cards = &cards
+			ensureRound(g, cardsRound).Cards = &cards
 		}
 	}
 	return nil
@@ -291,13 +352,15 @@ func applyGameFinished(s *RoomState, ev ScoreEvent) error {
 		// Finish for a match that has already been replaced.
 		return nil
 	}
+	if p.Winners == nil {
+		// Absent or null winners is a truncated payload. Only an explicit [] books
+		// a draw, and the finish slot cannot be rewritten to undo a wrong one.
+		return errors.New("domain: GAME_FINISHED missing winners")
+	}
 	if !claimLWW(s, "finish:"+g.GameID, ev.EventID) {
 		return nil
 	}
-	winners := []string{}
-	if p.Winners != nil {
-		winners = append(winners, p.Winners...)
-	}
+	winners := append([]string{}, p.Winners...)
 	scores := map[string]float64{}
 	if p.FinalScores != nil {
 		for k, v := range p.FinalScores {
@@ -367,20 +430,44 @@ func normalizeRound(rd *RoundData) {
 	}
 }
 
-func engineOrDefault(engine string) string {
-	if engine == "" {
-		return EngineRoundLedger
+// engineOrDefault maps an omitted engine to the default and rejects anything
+// outside the catalog, so a typo cannot silently fall through to round-ledger
+// scoring in the switch inside applyScoreWrite.
+func engineOrDefault(engine string) (string, error) {
+	switch engine {
+	case "":
+		return EngineRoundLedger, nil
+	case EngineRoundLedger, EngineBidAndTrick, EngineLiveCounter, EngineCategoryTally, EngineFreeform:
+		return engine, nil
 	}
-	return engine
+	return "", fmt.Errorf("domain: GAME_STARTED unknown engine %q", engine)
+}
+
+// finishedGame reports whether a match is already archived, which is what stops a
+// re-announced GAME_STARTED from resurrecting it and counting the night twice.
+func finishedGame(s *RoomState, gameID string) bool {
+	for _, cg := range s.CompletedGames {
+		if cg.GameID == gameID {
+			return true
+		}
+	}
+	return false
 }
 
 func isJSONNull(raw json.RawMessage) bool {
 	return len(raw) == 0 || string(raw) == "null"
 }
 
+// jsonAsInt accepts only a non-negative integer that both a Go int and a JS
+// number hold exactly, so a bid/trick correction is never silently narrowed.
+// shortcut: the ceiling is a representability bound, not a game rule -- a
+// template's real trick limit lives in its config and is not enforced here.
 func jsonAsInt(raw json.RawMessage) (int, bool) {
 	var f float64
 	if err := json.Unmarshal(raw, &f); err != nil {
+		return 0, false
+	}
+	if f < 0 || f > math.MaxInt32 || f != math.Trunc(f) {
 		return 0, false
 	}
 	return int(f), true

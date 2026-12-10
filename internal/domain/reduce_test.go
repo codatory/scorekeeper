@@ -68,6 +68,76 @@ func TestEmptyPayloadIsTotal(t *testing.T) {
 	}
 }
 
+func TestGameStartedEngineCatalog(t *testing.T) {
+	// Omitted, null and empty all mean "no engine given" and map to the default;
+	// anything outside the catalog is refused rather than falling through to
+	// round-ledger scoring. The TypeScript reducer has to read them the same way.
+	for _, engine := range []string{`""`, `null`} {
+		state := NewRoomState("K7M9")
+		e := ev(t, "01J000000000000000000000A", 1, EvtGameStarted,
+			`{"game_id":"g_1","engine":`+engine+`,"participants":["p_ana"]}`)
+		if err := ApplyEvent(state, e); err != nil {
+			t.Fatalf("engine %s: %v", engine, err)
+		}
+		if state.ActiveGame == nil || state.ActiveGame.Engine != EngineRoundLedger {
+			t.Errorf("engine %s did not map to the default", engine)
+		}
+	}
+
+	state := NewRoomState("K7M9")
+	bad := ev(t, "01J000000000000000000000A", 1, EvtGameStarted,
+		`{"game_id":"g_1","engine":"live_cunter","participants":["p_ana"]}`)
+	if err := ApplyEvent(state, bad); err == nil {
+		t.Fatal("an unknown engine must be refused")
+	}
+	if _, ok := state.LWW["game:g_1:start"]; ok {
+		t.Error("the refused start consumed the slot")
+	}
+}
+
+func TestJSONAsIntRejectsWhatItCannotRepresent(t *testing.T) {
+	// A bid or trick count is a whole, small, non-negative number. Everything else
+	// is a mis-typed correction and must be refused rather than narrowed.
+	for _, bad := range []string{"2.7", "-1", "1e-1", "9007199254740993", `"2"`, "true", "{}"} {
+		if _, ok := jsonAsInt(json.RawMessage(bad)); ok {
+			t.Errorf("accepted %s", bad)
+		}
+	}
+	for _, good := range []string{"0", "13", "1e2", "2147483647"} {
+		if _, ok := jsonAsInt(json.RawMessage(good)); !ok {
+			t.Errorf("rejected %s", good)
+		}
+	}
+}
+
+func TestRejectedWriteLeavesTheLWWSlotFree(t *testing.T) {
+	// The precedent every validator here follows: refuse first, claim second. A
+	// rejected event that ate its slot would make every later write to that cell
+	// look stale and get dropped.
+	state := NewRoomState("K7M9")
+	start := ev(t, "01J000000000000000000000A", 1, EvtGameStarted,
+		`{"game_id":"g_1","engine":"bid_and_trick","participants":["p_ana"]}`)
+	if err := ApplyEvent(state, start); err != nil {
+		t.Fatal(err)
+	}
+	bad := ev(t, "01J000000000000000000000B", 2, EvtRoundFieldSet,
+		`{"round":1,"player_id":"p_ana","field":"bid","value":2.7}`)
+	if err := ApplyEvent(state, bad); err == nil {
+		t.Fatal("a fractional bid must be rejected")
+	}
+	if _, ok := state.LWW["rf:g_1:1:p_ana:bid"]; ok {
+		t.Error("the rejected write consumed the LWW slot")
+	}
+	good := ev(t, "01J000000000000000000000C", 3, EvtRoundFieldSet,
+		`{"round":1,"player_id":"p_ana","field":"bid","value":3}`)
+	if err := ApplyEvent(state, good); err != nil {
+		t.Fatalf("the later write was refused: %v", err)
+	}
+	if got := state.ActiveGame.Rounds[0].Bids["p_ana"]; got != 3 {
+		t.Errorf("bid = %d, want 3", got)
+	}
+}
+
 func TestGenerateRoomCode(t *testing.T) {
 	seen := map[string]bool{}
 	for i := 0; i < 500; i++ {

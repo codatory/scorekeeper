@@ -1,0 +1,225 @@
+{
+  "name": "malformed_payloads_rejected",
+  "description": "The reject half of the shared contract. Each entry in `rejects` is folded alone onto a fresh copy of initial_state and must fail with the state byte-identical to before, so a malformed event provably cannot consume an LWW slot, claim the finish, or write a phantom scorer. Both suites read this file.",
+  "initial_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {
+      "p_ana": { "id": "p_ana", "name": "Ana", "color": "rose", "active": true }
+    },
+    "player_order": ["p_ana"],
+    "evening_ledger": {
+      "p_ana": { "wins": 0, "losses": 0, "draws": 0, "games_played": 0 }
+    },
+    "completed_games": [],
+    "active_game": {
+      "game_id": "g_live_01",
+      "template_id": "generic_round_ledger",
+      "engine": "round_ledger",
+      "title": "Rummy",
+      "config": {},
+      "participants": ["p_ana"],
+      "dealer_index": 0,
+      "current_round": 1,
+      "round_phase": "bidding",
+      "rounds": [],
+      "counters": {},
+      "categories": {},
+      "started_at": "2026-12-08T20:00:00Z"
+    },
+    "lww": {
+      "game:g_live_01:start": "01J1T819XZFN8TJW81C3T0GFMH"
+    }
+  },
+  "events": [],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {
+      "p_ana": { "id": "p_ana", "name": "Ana", "color": "rose", "active": true }
+    },
+    "player_order": ["p_ana"],
+    "evening_ledger": {
+      "p_ana": { "wins": 0, "losses": 0, "draws": 0, "games_played": 0 }
+    },
+    "completed_games": [],
+    "active_game": {
+      "game_id": "g_live_01",
+      "template_id": "generic_round_ledger",
+      "engine": "round_ledger",
+      "title": "Rummy",
+      "config": {},
+      "participants": ["p_ana"],
+      "dealer_index": 0,
+      "current_round": 1,
+      "round_phase": "bidding",
+      "rounds": [],
+      "counters": {},
+      "categories": {},
+      "started_at": "2026-12-08T20:00:00Z"
+    },
+    "lww": {
+      "game:g_live_01:start": "01J1T819XZFN8TJW81C3T0GFMH"
+    }
+  },
+  "rejects": [
+    {
+      "event_id": "01JREJECT000000000000001",
+      "room_code": "K7M9",
+      "seq": 61,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 1, "player_id": "", "delta": 3 }
+    },
+    {
+      "event_id": "01JREJECT000000000000002",
+      "room_code": "K7M9",
+      "seq": 62,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 0, "player_id": "p_ana", "delta": 3 }
+    },
+    {
+      "event_id": "01JREJECT000000000000003",
+      "room_code": "K7M9",
+      "seq": 63,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 1, "player_id": "p_ana" }
+    },
+    {
+      "event_id": "01JREJECT000000000000004",
+      "room_code": "K7M9",
+      "seq": 64,
+      "actor_id": "cli_a",
+      "type": "SCORE_SET",
+      "payload": { "round": 1, "player_id": "p_ana" }
+    },
+    {
+      "event_id": "01JREJECT000000000000005",
+      "room_code": "K7M9",
+      "seq": 65,
+      "actor_id": "cli_a",
+      "type": "SCORE_SET",
+      "payload": { "round": 1.5, "player_id": "p_ana", "value": 4 }
+    },
+    {
+      "event_id": "01JREJECT000000000000006",
+      "room_code": "K7M9",
+      "seq": 66,
+      "actor_id": "cli_a",
+      "type": "SCORE_SET",
+      "payload": { "round": 1, "player_id": "p_ana", "value": null }
+    },
+    {
+      "event_id": "01JREJECT000000000000007",
+      "room_code": "K7M9",
+      "seq": 67,
+      "actor_id": "cli_a",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 1, "player_id": "p_ana", "field": "bid", "value": 2.7 }
+    },
+    {
+      "event_id": "01JREJECT000000000000008",
+      "room_code": "K7M9",
+      "seq": 68,
+      "actor_id": "cli_a",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 1, "player_id": "p_ana", "field": "tricks", "value": -5 }
+    },
+    {
+      "event_id": "01JREJECT000000000000009",
+      "room_code": "K7M9",
+      "seq": 69,
+      "actor_id": "cli_a",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 1, "player_id": "p_ana", "field": "bid", "value": 9007199254740993 }
+    },
+    {
+      "event_id": "01JREJECT000000000000010",
+      "room_code": "K7M9",
+      "seq": 70,
+      "actor_id": "cli_a",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 1, "player_id": "", "field": "bid", "value": 2 }
+    },
+    {
+      "event_id": "01JREJECT000000000000011",
+      "room_code": "K7M9",
+      "seq": 71,
+      "actor_id": "cli_a",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 1, "player_id": "p_ana", "field": "note", "value": 7 }
+    },
+    {
+      "event_id": "01JREJECT000000000000012",
+      "room_code": "K7M9",
+      "seq": 72,
+      "actor_id": "cli_a",
+      "type": "ROUND_FIELD_SET",
+      "payload": { "round": 0, "player_id": "p_ana", "field": "bid", "value": 2 }
+    },
+    {
+      "event_id": "01JREJECT000000000000013",
+      "room_code": "K7M9",
+      "seq": 73,
+      "actor_id": "cli_a",
+      "type": "ROUND_STATE_SET",
+      "payload": { "current_round": 0 }
+    },
+    {
+      "event_id": "01JREJECT000000000000014",
+      "room_code": "K7M9",
+      "seq": 74,
+      "actor_id": "cli_a",
+      "type": "ROUND_STATE_SET",
+      "payload": { "round": 0, "cards": 3 }
+    },
+    {
+      "event_id": "01JREJECT000000000000015",
+      "room_code": "K7M9",
+      "seq": 75,
+      "actor_id": "cli_a",
+      "type": "GAME_STARTED",
+      "payload": {
+        "game_id": "g_typo_01",
+        "template_id": "generic_round_ledger",
+        "engine": "live_cunter",
+        "title": "Typo",
+        "participants": ["p_ana"]
+      }
+    },
+    {
+      "event_id": "01JREJECT000000000000016",
+      "room_code": "K7M9",
+      "seq": 76,
+      "actor_id": "cli_a",
+      "type": "GAME_FINISHED",
+      "payload": { "game_id": "g_live_01", "final_scores": { "p_ana": 9 } }
+    },
+    {
+      "event_id": "01JREJECT000000000000017",
+      "room_code": "K7M9",
+      "seq": 77,
+      "actor_id": "cli_a",
+      "type": "GAME_FINISHED",
+      "payload": { "game_id": "g_live_01", "winners": null, "final_scores": {} }
+    },
+    {
+      "event_id": "01JREJECT000000000000018",
+      "room_code": "K7M9",
+      "seq": 78,
+      "actor_id": "cli_a",
+      "type": "PLAYER_UPSERT",
+      "payload": { "player": { "id": "p_ghost", "name": 123 } }
+    },
+    {
+      "event_id": "01JREJECT000000000000019",
+      "room_code": "K7M9",
+      "seq": 79,
+      "actor_id": "cli_a",
+      "type": "PLAYER_UPSERT",
+      "payload": { "player": { "id": "p_ana", "active": "yes" } }
+    }
+  ]
+}

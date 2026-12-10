@@ -1,0 +1,93 @@
+{
+  "name": "restart_finished_game_dropped",
+  "description": "A client reconnects and re-announces the match it already finished. The GAME_STARTED carries the same game_id but a fresher event_id, so the start slot alone would let it through and resurrect the match; finishing it again would book the win twice. The re-announce is dropped and the start slot keeps its original winner, so the ledger still shows one game.",
+  "initial_state": null,
+  "events": [
+    {
+      "event_id": "01J1T819XZFN8TJW81C3T0GFMH",
+      "room_code": "K7M9",
+      "seq": 1,
+      "actor_id": "cli_a",
+      "type": "GAME_STARTED",
+      "payload": {
+        "game_id": "g_done_01",
+        "template_id": "generic_round_ledger",
+        "engine": "round_ledger",
+        "title": "Rummy",
+        "config": { "win_condition": "highest" },
+        "participants": ["p_ana", "p_bram"],
+        "started_at": "2026-12-08T20:00:00Z"
+      }
+    },
+    {
+      "event_id": "01J21XD9K2MTYBMGQ9KNJ508W4",
+      "room_code": "K7M9",
+      "seq": 2,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 1, "player_id": "p_ana", "delta": 9 }
+    },
+    {
+      "event_id": "01J38RQ5M03WASQQ9REQH3CQ3Z",
+      "room_code": "K7M9",
+      "seq": 3,
+      "actor_id": "cli_a",
+      "type": "GAME_FINISHED",
+      "payload": {
+        "game_id": "g_done_01",
+        "winners": ["p_ana"],
+        "final_scores": { "p_ana": 9, "p_bram": 0 },
+        "finished_at": "2026-12-08T21:00:00Z"
+      }
+    },
+    {
+      "event_id": "01J5TB1Q3P7ZQENV3RD6NQ6QNC",
+      "room_code": "K7M9",
+      "seq": 4,
+      "actor_id": "cli_a",
+      "type": "GAME_STARTED",
+      "payload": {
+        "game_id": "g_done_01",
+        "template_id": "generic_round_ledger",
+        "engine": "round_ledger",
+        "title": "Rummy",
+        "config": { "win_condition": "highest" },
+        "participants": ["p_ana", "p_bram"],
+        "started_at": "2026-12-08T20:00:00Z"
+      }
+    },
+    {
+      "event_id": "01J61R8A1ECEA9W7DA442XERT3",
+      "room_code": "K7M9",
+      "seq": 5,
+      "actor_id": "cli_b",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 1, "player_id": "p_ana", "delta": 5 }
+    }
+  ],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {},
+    "player_order": [],
+    "evening_ledger": {
+      "p_ana": { "wins": 1, "losses": 0, "draws": 0, "games_played": 1 },
+      "p_bram": { "wins": 0, "losses": 1, "draws": 0, "games_played": 1 }
+    },
+    "completed_games": [
+      {
+        "game_id": "g_done_01",
+        "template_id": "generic_round_ledger",
+        "title": "Rummy",
+        "winners": ["p_ana"],
+        "final_scores": { "p_ana": 9, "p_bram": 0 },
+        "finished_at": "2026-12-08T21:00:00Z"
+      }
+    ],
+    "active_game": null,
+    "lww": {
+      "game:g_done_01:start": "01J1T819XZFN8TJW81C3T0GFMH",
+      "finish:g_done_01": "01J38RQ5M03WASQQ9REQH3CQ3Z"
+    }
+  }
+}

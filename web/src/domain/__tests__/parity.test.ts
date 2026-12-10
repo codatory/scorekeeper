@@ -2,7 +2,8 @@ import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { fold, normalizeState } from '../fold'
+import { fold, cloneState, normalizeState } from '../fold'
+import { applyEvent } from '../reduce'
 import { RoomState, ScoreEvent, newRoomState } from '../types'
 
 /**
@@ -15,6 +16,11 @@ interface Fixture {
   initial_state: RoomState | null
   events: ScoreEvent[]
   expected_state: RoomState
+  /**
+   * Folded one at a time onto a fresh copy of initial_state. Each must throw with
+   * the state untouched, so a malformed event provably cannot consume an LWW slot.
+   */
+  rejects?: ScoreEvent[]
 }
 
 const fixturesDir = path.resolve(import.meta.dirname, '../../../../testdata/fixtures')
@@ -60,3 +66,26 @@ describe.each(fixtures)('$fixture.name', ({ fixture }) => {
     expect(fold(state, fixture.events)).toEqual(fixture.expected_state)
   })
 })
+
+// The malformed-input half of the shared contract; the Go harness reads the same
+// `rejects` lists, so a validation rule that only lands on one side fails.
+describe.each(fixtures.filter(({ fixture }) => (fixture.rejects?.length ?? 0) > 0))(
+  '$fixture.name rejects',
+  ({ fixture }) => {
+    it('rejects each malformed event without touching state', () => {
+      expect(fixture.initial_state).not.toBeNull()
+      const base = normalizeState(structuredClone(fixture.initial_state as RoomState))
+      for (const [i, event] of (fixture.rejects as ScoreEvent[]).entries()) {
+        const after = cloneState(base)
+        let threw = false
+        try {
+          applyEvent(after, event)
+        } catch {
+          threw = true
+        }
+        if (!threw) throw new Error(`${fixture.name}: reject #${i} (${event.type}) was accepted`)
+        expect(after, `${fixture.name}: reject #${i} (${event.type}) changed the state`).toEqual(base)
+      }
+    })
+  },
+)
