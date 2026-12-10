@@ -787,6 +787,12 @@ func TestWSConnCapPerIP(t *testing.T) {
 // The per-connection frame budget stops a flood before it can burn folds and
 // broadcasts; the refusals feed the strike counter, so a persistent flooder is
 // disconnected.
+//
+// Driven one frame at a time on purpose: every accepted frame echoes exactly
+// once and every refusal answers exactly once, so send and read stay in
+// lockstep and the test never races the flood against the server's teardown.
+// The original fire-60-frames version was correct on a fast machine and flaky
+// on a loaded one (it passed CI on one push and failed on the next, same code).
 func TestWSFrameRateLimitDisconnects(t *testing.T) {
 	env := newEnv(t, nil, 10)
 	rm, err := env.mgr.Create("Cabin")
@@ -794,18 +800,39 @@ func TestWSFrameRateLimitDisconnects(t *testing.T) {
 		t.Fatal(err)
 	}
 	conn, _ := join(t, env, rm.Code(), "cli_flood", protocol.ModePlayer, 0)
+	// join consumed the WELCOME; the snapshot a fresh room owes the joiner is
+	// still queued ahead of anything the flood draws.
+	expectOp(t, conn, protocol.OpSnapshot)
 
-	// Sixty valid frames in a tight loop: the burst is spent quickly, and the
-	// rate-limited refusals stack up as strikes until the cap closes the socket
-	// -- well before sixty frames have been processed.
-	for i := 0; i < 60; i++ {
+	readCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	// nextFrame reads one server frame; ok is false once the connection is
+	// gone -- the close this test is waiting for, or a transport failure.
+	nextFrame := func() (protocol.ServerFrame, bool) {
+		_, data, err := conn.Read(readCtx)
+		if err != nil {
+			if errors.Is(err, context.DeadlineExceeded) {
+				t.Error("timed out waiting for the server's response")
+			}
+			return protocol.ServerFrame{}, false
+		}
+		var frame protocol.ServerFrame
+		if err := json.Unmarshal(data, &frame); err != nil {
+			t.Errorf("decode %q: %v", data, err)
+			return protocol.ServerFrame{}, false
+		}
+		return frame, true
+	}
+
+	floodFrame := func(i int) protocol.ClientFrame {
 		payload, err := json.Marshal(map[string]any{
 			"player": map[string]any{"id": fmt.Sprintf("p_flood_%d", i), "name": "Flooder"},
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		frame := protocol.ClientFrame{
+		return protocol.ClientFrame{
 			Op: protocol.OpEvents,
 			Events: []domain.ScoreEvent{{
 				EventID:  fmt.Sprintf("01JFLOOD%014d", i),
@@ -814,22 +841,46 @@ func TestWSFrameRateLimitDisconnects(t *testing.T) {
 				Payload:  payload,
 			}},
 		}
-		if err := trySend(conn, frame); err != nil {
-			break // The server closed mid-flood: exactly the point.
+	}
+
+	refusals := 0
+	closed := false
+	for i := 0; i < 60 && !closed; i++ {
+		if err := trySend(conn, floodFrame(i)); err != nil {
+			// The server closed mid-send: exactly the point. The read below
+			// confirms the socket is gone.
+			break
+		}
+		frame, ok := nextFrame()
+		if !ok {
+			closed = true
+			break
+		}
+		switch frame.Op {
+		case protocol.OpEvents: // the echo of an accepted frame
+		case protocol.OpError:
+			if frame.Code != protocol.ErrRateLimited {
+				t.Errorf("refusal %d: code = %q, want RATE_LIMITED", refusals+1, frame.Code)
+			}
+			refusals++
+			if refusals >= maxFrameFailures {
+				// The strike cap just fired: the next read must find the socket
+				// gone. A frame here means the cap logged but did not act.
+				if _, stillOpen := nextFrame(); stillOpen {
+					t.Error("the strike cap fired but the socket stayed open")
+				}
+				closed = true
+			}
+		default:
+			t.Errorf("frame %d: unexpected op %q", i, frame.Op)
 		}
 	}
 
-	readCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	frames := 0
-	for {
-		if _, _, err := conn.Read(readCtx); err != nil {
-			if errors.Is(err, context.DeadlineExceeded) && frames > 0 {
-				t.Errorf("processed %d frames of the flood but the socket stayed open", frames)
-			}
-			return
-		}
-		frames++
+	if refusals == 0 {
+		t.Error("60 frames drew no rate-limit refusal; the budget never engaged")
+	}
+	if !closed {
+		t.Error("the flooder was never disconnected; the strike cap never fired")
 	}
 }
 
