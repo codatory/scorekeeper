@@ -22,6 +22,7 @@ const (
 	OpWelcome  = "WELCOME"
 	OpSnapshot = "SNAPSHOT"
 	OpError    = "ERROR"
+	OpAck      = "ACK"
 )
 
 // Connection modes. A tv connection is read-only: it receives every frame and
@@ -35,6 +36,7 @@ const (
 const (
 	ErrRoomNotFound = "ROOM_NOT_FOUND"
 	ErrBadRequest   = "BAD_REQUEST"
+	ErrNotFound     = "NOT_FOUND"
 	ErrReadOnly     = "READ_ONLY"
 	ErrRateLimited  = "RATE_LIMITED"
 	ErrRoomFull     = "ROOM_FULL"
@@ -65,6 +67,8 @@ type ServerFrame struct {
 	// Rejected names event_ids the server will never accept, so the sender can
 	// drop them from its outbox instead of retrying a bad event forever.
 	Rejected []string `json:"rejected,omitempty"`
+	// Acknowledged names event_ids the server already had when they arrived.
+	Acknowledged []string `json:"acknowledged,omitempty"`
 }
 
 func Welcome(currentSeq uint64) ServerFrame {
@@ -87,6 +91,14 @@ func Failure(code, message string) ServerFrame {
 // outbox can forget them rather than retry them on every reconnect.
 func Rejected(code, message string, eventIDs []string) ServerFrame {
 	return ServerFrame{Op: OpError, Code: code, Message: message, Rejected: eventIDs}
+}
+
+// Ack names event_ids the server already had when a client sent them. A deduped
+// resend earns no broadcast echo, so without this the sender would wait forever
+// for a confirmation that never comes -- the stuck pending dot -- and events a
+// snapshot absorbed would linger in its overlay.
+func Ack(eventIDs []string) ServerFrame {
+	return ServerFrame{Op: OpAck, Acknowledged: eventIDs}
 }
 
 var (

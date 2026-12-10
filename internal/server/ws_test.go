@@ -91,20 +91,22 @@ func TestUnseenDropsEventsTheCatchUpAlreadyCovered(t *testing.T) {
 	}
 }
 
-func setPingTimings(interval, timeout time.Duration) func() {
-	oldInterval, oldTimeout := pingInterval, pongTimeout
-	pingInterval, pongTimeout = interval, timeout
-	return func() { pingInterval, pongTimeout = oldInterval, oldTimeout }
+// setPingTimings gives one server instance fast ping timings so the reap is
+// testable without waiting 30s. These are fields on the server, not package
+// vars: a global swapped under a running suite races the keepalive goroutine of
+// any hijacked connection an earlier test left behind, because httptest
+// shutdown never joins those.
+func setPingTimings(app *Server, interval, timeout time.Duration) {
+	app.pingInterval = interval
+	app.pongTimeout = timeout
 }
 
 // A TV that walked out of range leaves a half-open socket: the kernel still ACKs
 // the pings, but nothing on the far side reads them, so no pong ever comes back.
 // Detecting that has to actually free the peer slot, or the room fills with ghosts.
 func TestKeepaliveReapsAPeerThatStopsAnswering(t *testing.T) {
-	restore := setPingTimings(40*time.Millisecond, 40*time.Millisecond)
-	defer restore()
-
 	env := newEnv(t, nil, 10)
+	setPingTimings(env.app, 40*time.Millisecond, 40*time.Millisecond)
 	rm, err := env.mgr.Create("Cabin")
 	if err != nil {
 		t.Fatal(err)

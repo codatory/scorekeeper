@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/coder/websocket"
 
@@ -45,6 +46,14 @@ type Server struct {
 	limiter  *ipLimiter
 	maxFrame int64
 	origins  []string
+	// pingInterval detects the half-open sockets a ship's Wi-Fi leaves behind, so
+	// a TV that walked away stops counting against the peer limit. pongTimeout
+	// bounds how long a ping waits for its pong before the peer is treated as
+	// gone. Per-server fields, not package vars: a global swapped by one test
+	// races the keepalive goroutine of a hijacked connection another test leaves
+	// behind, because httptest shutdown never joins those.
+	pingInterval time.Duration
+	pongTimeout  time.Duration
 	// hasIndex is settled once in New: without an index.html there is no SPA to
 	// fall back to, and every static request would otherwise re-open the embed to
 	// find that out.
@@ -73,13 +82,15 @@ func New(mgr *room.Manager, opts Options) *Server {
 		opts.RoomsPerHourPerIP = 10
 	}
 	s := &Server{
-		mgr:      mgr,
-		log:      opts.Logger,
-		static:   opts.Static,
-		limiter:  newIPLimiter(opts.RoomsPerHourPerIP),
-		maxFrame: opts.MaxFrameBytes,
-		origins:  opts.OriginPatterns,
-		live:     map[*websocket.Conn]struct{}{},
+		mgr:          mgr,
+		log:          opts.Logger,
+		static:       opts.Static,
+		limiter:      newIPLimiter(opts.RoomsPerHourPerIP),
+		maxFrame:     opts.MaxFrameBytes,
+		origins:      opts.OriginPatterns,
+		pingInterval: 30 * time.Second,
+		pongTimeout:  10 * time.Second,
+		live:         map[*websocket.Conn]struct{}{},
 	}
 	if opts.Static != nil {
 		if info, err := fs.Stat(opts.Static, "index.html"); err == nil && !info.IsDir() {
@@ -104,13 +115,16 @@ func (s *Server) Handler() http.Handler {
 }
 
 func (s *Server) handleAPINotFound(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusNotFound, protocol.Failure(protocol.ErrBadRequest, "no such API endpoint"))
+	writeJSON(w, http.StatusNotFound, protocol.Failure(protocol.ErrNotFound, "no such API endpoint"))
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status":       "ok",
 		"active_rooms": s.mgr.ActiveRooms(),
+		// The UI's retention copy quotes this window; serving it keeps the
+		// number in one place instead of mirrored in the frontend.
+		"room_retention_hours": int(s.mgr.Config().TTL.Hours()),
 	})
 }
 

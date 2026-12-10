@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -25,16 +26,6 @@ const (
 	// dropped. Dropping is deliberate: an unbounded queue turns one dead TV into
 	// an out-of-memory server.
 	sendBuffer = 64
-)
-
-var (
-	// pingInterval detects the half-open sockets a ship's Wi-Fi leaves behind, so
-	// a TV that walked away stops counting against the peer limit. Both this and
-	// pongTimeout are vars only so the reap is testable without waiting 40s.
-	pingInterval = 30 * time.Second
-	// pongTimeout bounds how long a ping waits for its pong before the peer is
-	// treated as gone.
-	pongTimeout = 10 * time.Second
 )
 
 // errHandshake marks a HELLO the server rejected, as opposed to a socket that
@@ -179,8 +170,20 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	go s.pump(ctx, client)
-	go s.keepalive(ctx, cancel, client)
+	// pump and keepalive are joined before the deferred teardown runs: an
+	// unjoined pump can be mid-frame when CloseNow fires, and keepalive's ping
+	// is a second writer on the same socket. cancel() unblocks both -- a write
+	// in flight fails on the cancelled context -- so the wait stays bounded.
+	var writers sync.WaitGroup
+	writers.Add(2)
+	go func() {
+		defer writers.Done()
+		s.pump(ctx, client)
+	}()
+	go func() {
+		defer writers.Done()
+		s.keepalive(ctx, cancel, client)
+	}()
 
 	s.log.Info("peer joined", "room", code, "client", client.id, "mode", client.mode, "peers", rm.Peers())
 	for {
@@ -192,6 +195,8 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 	}
+	cancel()
+	writers.Wait()
 	s.log.Info("peer left", "room", code, "client", client.id, "peers", rm.Peers())
 }
 
@@ -302,7 +307,8 @@ func (s *Server) handleFrame(ctx context.Context, client *wsClient, code string,
 			return nil
 		}
 
-		if _, err := s.mgr.Append(code, valid); err != nil {
+		applied, err := s.mgr.Append(code, valid)
+		if err != nil {
 			if errors.Is(err, room.ErrRoomNotFound) {
 				client.Send(protocol.Failure(protocol.ErrRoomNotFound, "Room does not exist."))
 				return err
@@ -314,6 +320,14 @@ func (s *Server) handleFrame(ctx context.Context, client *wsClient, code string,
 				return nil
 			}
 			client.Send(protocol.Failure(protocol.ErrBadRequest, "events rejected: "+err.Error()))
+			return nil
+		}
+		// An event the server already had earns no broadcast echo, so the sender
+		// would wait forever for a confirmation that never comes -- the stuck
+		// pending dot, and events a snapshot absorbed would linger in its
+		// overlay. Name them back so the outbox can retire them.
+		if ack := dedupedIDs(valid, applied); len(ack) > 0 {
+			client.Send(protocol.Ack(ack))
 		}
 		return nil
 
@@ -321,6 +335,26 @@ func (s *Server) handleFrame(ctx context.Context, client *wsClient, code string,
 		client.Send(protocol.Failure(protocol.ErrBadRequest, "unknown op "+frame.Op))
 		return nil
 	}
+}
+
+// dedupedIDs names the events of a batch the server already had: valid minus
+// applied. In-batch duplicates are not reported -- the applied copy's broadcast
+// echo retires the id all by itself.
+func dedupedIDs(valid, applied []domain.ScoreEvent) []string {
+	appliedIDs := make(map[string]bool, len(applied))
+	for _, ev := range applied {
+		appliedIDs[ev.EventID] = true
+	}
+	var out []string
+	seen := make(map[string]bool, len(valid))
+	for _, ev := range valid {
+		if appliedIDs[ev.EventID] || seen[ev.EventID] {
+			continue
+		}
+		seen[ev.EventID] = true
+		out = append(out, ev.EventID)
+	}
+	return out
 }
 
 // pump is the single writer for a connection: coder/websocket allows concurrent
@@ -350,14 +384,14 @@ func (s *Server) pump(ctx context.Context, client *wsClient) {
 }
 
 func (s *Server) keepalive(ctx context.Context, cancel context.CancelFunc, client *wsClient) {
-	t := time.NewTicker(pingInterval)
+	t := time.NewTicker(s.pingInterval)
 	defer t.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
-			pingCtx, pingCancel := context.WithTimeout(ctx, pongTimeout)
+			pingCtx, pingCancel := context.WithTimeout(ctx, s.pongTimeout)
 			err := client.conn.Ping(pingCtx)
 			pingCancel()
 			if err != nil {

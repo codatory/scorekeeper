@@ -496,12 +496,94 @@ func TestWSResendAfterLostAckIsNotDoubleCounted(t *testing.T) {
 	expectOp(t, a, protocol.OpEvents)
 
 	// The ACK never made it back, so the client flushes the same outbox again.
+	// The server already had both events: no second echo -- but an ACK naming
+	// them, because without it the sender's outbox could never retire them and
+	// its pending indicator would stick forever.
 	send(t, a, protocol.ClientFrame{Op: protocol.OpEvents, Events: batch})
+	ack := expectOp(t, a, protocol.OpAck)
+	if len(ack.Acknowledged) != 2 ||
+		ack.Acknowledged[0] != "01JCCCCCCCCCCCCCCCCCCCCCCC" ||
+		ack.Acknowledged[1] != "01JCCCCCCCCCCCCCCCCCCCCCCD" {
+		t.Errorf("ack = %+v, want both resent event_ids in frame order", ack.Acknowledged)
+	}
 	expectSilence(t, a)
 
 	state := rm.State()
 	if got := state.ActiveGame.Rounds[0].Scores["p_ana"]; got != 4 {
 		t.Errorf("p_ana = %v after a resend, want 4", got)
+	}
+}
+
+// Two tabs of one browser share an outbox: tab B resends what tab A already
+// sent. Tab B earns no echo either, so its ACK is the only thing that can
+// clear tab B's pending indicator.
+func TestWSAckRetiresAnotherClientsResend(t *testing.T) {
+	env := newEnv(t, nil, 10)
+	rm, err := env.mgr.Create("Cabin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := rm.Code()
+
+	a, _ := join(t, env, code, "cli_a", protocol.ModePlayer, 0)
+	expectOp(t, a, protocol.OpSnapshot)
+	b, _ := join(t, env, code, "cli_b", protocol.ModePlayer, 0)
+	expectOp(t, b, protocol.OpSnapshot)
+
+	batch := []domain.ScoreEvent{startEv("01JDDDDDDDDDDDDDDDDDDDDDDD", "g_1")}
+	send(t, a, protocol.ClientFrame{Op: protocol.OpEvents, Events: batch})
+	expectOp(t, a, protocol.OpEvents) // a's echo
+	expectOp(t, b, protocol.OpEvents) // and b's broadcast
+
+	// Tab B flushes the same event from the shared outbox.
+	send(t, b, protocol.ClientFrame{Op: protocol.OpEvents, Events: batch})
+	ack := expectOp(t, b, protocol.OpAck)
+	if len(ack.Acknowledged) != 1 || ack.Acknowledged[0] != "01JDDDDDDDDDDDDDDDDDDDDDDD" {
+		t.Errorf("ack = %+v, want the resent event_id", ack.Acknowledged)
+	}
+}
+
+// A routing miss is not a malformed request: monitors and clients keying off
+// the code must be able to tell the two apart.
+func TestAPIUnknownPathCarriesNotFoundCode(t *testing.T) {
+	env := newEnv(t, nil, 10)
+
+	resp, err := http.Get(env.url("/api/nope"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound {
+		t.Errorf("status = %d, want 404", resp.StatusCode)
+	}
+	var frame protocol.ServerFrame
+	if err := json.NewDecoder(resp.Body).Decode(&frame); err != nil {
+		t.Fatal(err)
+	}
+	if frame.Code != protocol.ErrNotFound {
+		t.Errorf("code = %q, want %q", frame.Code, protocol.ErrNotFound)
+	}
+}
+
+// The retention copy in the UI quotes the server's actual window instead of
+// mirroring the constant.
+func TestHealthReportsRetentionHours(t *testing.T) {
+	env := newEnv(t, nil, 10)
+
+	resp, err := http.Get(env.url("/api/health"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var body struct {
+		Status         string  `json:"status"`
+		RetentionHours float64 `json:"room_retention_hours"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Status != "ok" || body.RetentionHours != 18 {
+		t.Errorf("health = %+v, want ok with an 18h retention window", body)
 	}
 }
 
