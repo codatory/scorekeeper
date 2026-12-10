@@ -52,6 +52,29 @@ func claimLWW(s *RoomState, path, eventID string) bool {
 	return true
 }
 
+// forbiddenKeys are the names that resolve to members of Object.prototype. The
+// TypeScript mirror keys plain objects by these ids, where a lookup returns a
+// truthy inherited member and a write lands on the prototype -- poisoning every
+// object in the app. Go maps are immune, but both reducers must accept exactly
+// the same events, so both sides refuse them.
+var forbiddenKeys = map[string]bool{
+	"__proto__":            true,
+	"constructor":          true,
+	"prototype":            true,
+	"toString":             true,
+	"valueOf":              true,
+	"hasOwnProperty":       true,
+	"isPrototypeOf":        true,
+	"propertyIsEnumerable": true,
+	"toLocaleString":       true,
+}
+
+func forbiddenKey(key string) bool { return forbiddenKeys[key] }
+
+// validEntityKey reports whether key is usable as a player id: non-empty and
+// not the name of an Object.prototype member.
+func validEntityKey(key string) bool { return key != "" && !forbiddenKeys[key] }
+
 func applyPlayerUpsert(s *RoomState, ev ScoreEvent) error {
 	var p playerUpsertPayload
 	if err := decodePayload(ev, &p); err != nil {
@@ -61,23 +84,38 @@ func applyPlayerUpsert(s *RoomState, ev ScoreEvent) error {
 	if id == "" {
 		return errors.New("domain: PLAYER_UPSERT missing player id")
 	}
-	pl, ok := s.Roster[id]
-	if !ok {
+	if !validEntityKey(id) {
+		return fmt.Errorf("domain: PLAYER_UPSERT forbidden player id %q", id)
+	}
+	pl, exists := s.Roster[id]
+	if !exists {
+		// Fold onto a temporary player first: a fully stale upsert -- every field
+		// already owned by a newer event -- must not materialise a phantom roster
+		// row or ledger entry.
 		pl = &Player{ID: id, Active: true}
+	}
+	claimed := false
+	if p.Player.Name != nil && claimLWW(s, "player:"+id+":name", ev.EventID) {
+		pl.Name = *p.Player.Name
+		claimed = true
+	}
+	if p.Player.Color != nil && claimLWW(s, "player:"+id+":color", ev.EventID) {
+		pl.Color = *p.Player.Color
+		claimed = true
+	}
+	if p.Player.Active != nil && claimLWW(s, "player:"+id+":active", ev.EventID) {
+		pl.Active = *p.Player.Active
+		claimed = true
+	}
+	if !claimed {
+		return nil
+	}
+	if !exists {
 		s.Roster[id] = pl
 		s.PlayerOrder = append(s.PlayerOrder, id)
 	}
 	if _, ok := s.EveningLedger[id]; !ok {
 		s.EveningLedger[id] = &EveningStats{}
-	}
-	if p.Player.Name != nil && claimLWW(s, "player:"+id+":name", ev.EventID) {
-		pl.Name = *p.Player.Name
-	}
-	if p.Player.Color != nil && claimLWW(s, "player:"+id+":color", ev.EventID) {
-		pl.Color = *p.Player.Color
-	}
-	if p.Player.Active != nil && claimLWW(s, "player:"+id+":active", ev.EventID) {
-		pl.Active = *p.Player.Active
 	}
 	return nil
 }
@@ -93,6 +131,24 @@ func applyGameStarted(s *RoomState, ev ScoreEvent) error {
 	engine, err := engineOrDefault(p.Engine)
 	if err != nil {
 		return err
+	}
+	// Validate before claiming the start slot: a rejected payload must not
+	// consume it, or the corrected announcement that follows would be dropped.
+	if p.Participants != nil {
+		for _, part := range p.Participants {
+			if !validEntityKey(part) {
+				return fmt.Errorf("domain: GAME_STARTED invalid participant %q", part)
+			}
+		}
+	}
+	if p.DealerIndex != nil && (*p.DealerIndex < 0 || *p.DealerIndex > math.MaxInt32) {
+		return fmt.Errorf("domain: GAME_STARTED dealer_index %d out of range", *p.DealerIndex)
+	}
+	if p.CurrentRound != nil && *p.CurrentRound < 1 {
+		return fmt.Errorf("domain: GAME_STARTED current_round %d must be positive", *p.CurrentRound)
+	}
+	if p.RoundPhase != nil && *p.RoundPhase != PhaseBidding && *p.RoundPhase != PhaseScoring {
+		return fmt.Errorf("domain: GAME_STARTED unknown round_phase %q", *p.RoundPhase)
 	}
 	if finishedGame(s, p.GameID) {
 		// A reconnect re-announcing a match that already finished is a no-op, not
@@ -150,6 +206,9 @@ func applyScoreWrite(s *RoomState, ev ScoreEvent, isDelta bool) error {
 	if p.PlayerID == "" {
 		return errors.New("domain: SCORE write missing player id")
 	}
+	if forbiddenKey(p.PlayerID) {
+		return fmt.Errorf("domain: SCORE write forbidden player id %q", p.PlayerID)
+	}
 	round := g.CurrentRound
 	if p.Round != nil {
 		round = *p.Round
@@ -182,48 +241,85 @@ func applyScoreWrite(s *RoomState, ev ScoreEvent, isDelta bool) error {
 	if p.Track != nil {
 		track = *p.Track
 	}
+	if forbiddenKey(track) {
+		return fmt.Errorf("domain: SCORE write forbidden track %q", track)
+	}
 
 	// shortcut: SCORE_DELTA skips claimLWW on purpose. Deltas are a commutative
 	// sum (testdata/fixtures/delta_commutativity.json), so ordering them by
 	// event_id would drop a concurrent tap whose ULID sorts lower; exactly-once
 	// delivery is the transport's job. Revisit only if the transport redelivers.
+
+	// The resulting value is checked before the claim or any write: a rejected
+	// event must consume no LWW slot, and an overflowed +Inf would poison every
+	// later Clone of the room.
 	switch g.Engine {
 	case EngineLiveCounter:
+		next, ok := trackNext(g.Counters, p.PlayerID, track, *amount, isDelta)
+		if !ok {
+			return fmt.Errorf("domain: score write for track %q overflowed to a non-finite value", track)
+		}
 		if !isDelta && !claimLWW(s, "num:"+g.GameID+":c:"+p.PlayerID+":"+track, ev.EventID) {
 			return nil
 		}
-		bumpTrack(g.Counters, p.PlayerID, track, *amount, isDelta)
+		setTrack(g.Counters, p.PlayerID, track, next)
 	case EngineCategoryTally:
+		next, ok := trackNext(g.Categories, p.PlayerID, track, *amount, isDelta)
+		if !ok {
+			return fmt.Errorf("domain: score write for track %q overflowed to a non-finite value", track)
+		}
 		if !isDelta && !claimLWW(s, "num:"+g.GameID+":k:"+p.PlayerID+":"+track, ev.EventID) {
 			return nil
 		}
-		bumpTrack(g.Categories, p.PlayerID, track, *amount, isDelta)
+		setTrack(g.Categories, p.PlayerID, track, next)
 	default:
+		current := 0.0
+		for _, rd := range g.Rounds {
+			if rd.Round == round {
+				current = rd.Scores[p.PlayerID]
+				break
+			}
+		}
+		next, ok := finiteNext(current, *amount, isDelta)
+		if !ok {
+			return errors.New("domain: score write overflowed to a non-finite value")
+		}
 		cell := fmt.Sprintf("num:%s:r:%d:%s", g.GameID, round, p.PlayerID)
 		if !isDelta && !claimLWW(s, cell, ev.EventID) {
 			return nil
 		}
-		rd := ensureRound(g, round)
-		if isDelta {
-			rd.Scores[p.PlayerID] += *amount
-		} else {
-			rd.Scores[p.PlayerID] = *amount
-		}
+		ensureRound(g, round).Scores[p.PlayerID] = next
 	}
 	return nil
 }
 
-func bumpTrack(m map[string]map[string]float64, pid, track string, amount float64, isDelta bool) {
+// finiteNext computes the value a score write would produce without touching
+// any map, so the check can run before the LWW claim.
+func finiteNext(current, amount float64, isDelta bool) (float64, bool) {
+	next := amount
+	if isDelta {
+		next = current + amount
+	}
+	return next, !math.IsNaN(next) && !math.IsInf(next, 0)
+}
+
+// trackNext reports the value a counter/category write would produce.
+func trackNext(m map[string]map[string]float64, pid, track string, amount float64, isDelta bool) (float64, bool) {
+	current := 0.0
+	if inner := m[pid]; inner != nil {
+		current = inner[track]
+	}
+	return finiteNext(current, amount, isDelta)
+}
+
+// setTrack stores an already-validated value.
+func setTrack(m map[string]map[string]float64, pid, track string, value float64) {
 	inner := m[pid]
 	if inner == nil {
 		inner = map[string]float64{}
 		m[pid] = inner
 	}
-	if isDelta {
-		inner[track] += amount
-	} else {
-		inner[track] = amount
-	}
+	inner[track] = value
 }
 
 func applyRoundFieldSet(s *RoomState, ev ScoreEvent) error {
@@ -244,6 +340,9 @@ func applyRoundFieldSet(s *RoomState, ev ScoreEvent) error {
 	// the field, or a later event for that cell would be silently ignored.
 	if p.PlayerID == "" {
 		return errors.New("domain: ROUND_FIELD_SET missing player id")
+	}
+	if forbiddenKey(p.PlayerID) {
+		return fmt.Errorf("domain: ROUND_FIELD_SET forbidden player id %q", p.PlayerID)
 	}
 	if round < 1 {
 		return fmt.Errorf("domain: ROUND_FIELD_SET round %d must be positive", round)
@@ -321,6 +420,15 @@ func applyRoundStateSet(s *RoomState, ev ScoreEvent) error {
 			return fmt.Errorf("domain: ROUND_STATE_SET round %d must be positive", cardsRound)
 		}
 	}
+	if p.RoundPhase != nil && *p.RoundPhase != PhaseBidding && *p.RoundPhase != PhaseScoring {
+		return fmt.Errorf("domain: ROUND_STATE_SET unknown round_phase %q", *p.RoundPhase)
+	}
+	if p.DealerIndex != nil && (*p.DealerIndex < 0 || *p.DealerIndex > math.MaxInt32) {
+		return fmt.Errorf("domain: ROUND_STATE_SET dealer_index %d out of range", *p.DealerIndex)
+	}
+	if p.Cards != nil && (*p.Cards < 0 || *p.Cards > math.MaxInt32) {
+		return fmt.Errorf("domain: ROUND_STATE_SET cards %d out of range", *p.Cards)
+	}
 	if p.CurrentRound != nil && claimLWW(s, "rs:"+g.GameID+":current_round", ev.EventID) {
 		g.CurrentRound = *p.CurrentRound
 	}
@@ -356,6 +464,16 @@ func applyGameFinished(s *RoomState, ev ScoreEvent) error {
 		// Absent or null winners is a truncated payload. Only an explicit [] books
 		// a draw, and the finish slot cannot be rewritten to undo a wrong one.
 		return errors.New("domain: GAME_FINISHED missing winners")
+	}
+	for _, w := range p.Winners {
+		if !validEntityKey(w) {
+			return fmt.Errorf("domain: GAME_FINISHED invalid winner %q", w)
+		}
+	}
+	for k := range p.FinalScores {
+		if forbiddenKey(k) {
+			return fmt.Errorf("domain: GAME_FINISHED forbidden final_scores key %q", k)
+		}
 	}
 	if !claimLWW(s, "finish:"+g.GameID, ev.EventID) {
 		return nil

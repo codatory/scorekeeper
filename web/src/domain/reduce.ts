@@ -83,6 +83,30 @@ function isPositiveInt(value: unknown): boolean {
 }
 
 /**
+ * Names that resolve to members of Object.prototype. This mirror keys plain
+ * objects by these ids, where a lookup returns a truthy inherited member and
+ * a write lands on the prototype -- poisoning every object in the app. The Go
+ * reducer is immune by construction, but both sides must accept exactly the
+ * same events, so both refuse them (testdata/fixtures pins the set).
+ */
+const FORBIDDEN_KEYS = new Set([
+  '__proto__',
+  'constructor',
+  'prototype',
+  'toString',
+  'valueOf',
+  'hasOwnProperty',
+  'isPrototypeOf',
+  'propertyIsEnumerable',
+  'toLocaleString',
+])
+
+const forbiddenKey = (key: string): boolean => FORBIDDEN_KEYS.has(key)
+
+/** Player ids must be non-empty and never an Object.prototype member name. */
+const validEntityKey = (key: string): boolean => key !== '' && !forbiddenKey(key)
+
+/**
  * Reserves a field for eventID and reports whether the caller may write it.
  * ULIDs sort by creation time, so the larger id is the later intent and a
  * late-arriving older event can never resurrect a superseded value.
@@ -142,6 +166,7 @@ function applyPlayerUpsert(state: RoomState, event: ScoreEvent): void {
   const p = payload<PlayerUpsertPayload>(event)
   const id = p.player?.id
   if (typeof id !== 'string' || id === '') throw new Error('domain: PLAYER_UPSERT missing player id')
+  if (!validEntityKey(id)) throw new Error(`domain: PLAYER_UPSERT forbidden player id ${JSON.stringify(id)}`)
 
   const fields: [keyof Player, string, 'string' | 'boolean', unknown][] = [
     ['name', 'name', 'string', p.player?.name],
@@ -155,22 +180,28 @@ function applyPlayerUpsert(state: RoomState, event: ScoreEvent): void {
     if (typeof value !== want) throw new Error(`domain: PLAYER_UPSERT ${pathPart} wants a ${want}`)
   }
 
+  // Claims are evaluated against a temporary player first: a fully stale upsert
+  // -- every field already owned by a newer event -- must not materialise a
+  // phantom roster row or ledger entry.
   let player = state.roster[id]
-  if (!player) {
-    player = { id, name: '', color: '', active: true }
-    state.roster[id] = player
-    state.player_order.push(id)
-  }
-  if (!state.evening_ledger[id]) state.evening_ledger[id] = newEveningStats()
-
+  const temporary = player === undefined
+  if (temporary) player = { id, name: '', color: '', active: true }
+  let claimed = false
   for (const [key, pathPart, , value] of fields) {
     if (value === undefined || value === null) continue
     if (claimLWW(state, `player:${id}:${pathPart}`, event.event_id)) {
       // The three fields above are the only string/bool members of Player, and the
       // loop above proved each one matches its declared type.
       ;(player[key] as string | boolean) = value as string | boolean
+      claimed = true
     }
   }
+  if (!claimed) return
+  if (temporary) {
+    state.roster[id] = player
+    state.player_order.push(id)
+  }
+  if (!state.evening_ledger[id]) state.evening_ledger[id] = newEveningStats()
 }
 
 function applyGameStarted(state: RoomState, event: ScoreEvent): void {
@@ -178,6 +209,35 @@ function applyGameStarted(state: RoomState, event: ScoreEvent): void {
   const gameID = p.game_id
   if (typeof gameID !== 'string' || gameID === '') throw new Error('domain: GAME_STARTED missing game_id')
   const engine = engineOrDefault(p.engine)
+  // Validate before claiming the start slot: a rejected payload must not consume
+  // it, or the corrected announcement that follows would be dropped. Go enforces
+  // the same shapes at decode time and here.
+  if (p.participants !== undefined && p.participants !== null) {
+    if (!Array.isArray(p.participants) || p.participants.some((x) => typeof x !== 'string' || !validEntityKey(x))) {
+      throw new Error('domain: GAME_STARTED participants must be an array of player ids')
+    }
+  }
+  if (p.dealer_index !== undefined && p.dealer_index !== null) {
+    if (
+      typeof p.dealer_index !== 'number' ||
+      !Number.isInteger(p.dealer_index) ||
+      p.dealer_index < 0 ||
+      p.dealer_index > MAX_CELL_INT
+    ) {
+      throw new Error(`domain: GAME_STARTED dealer_index ${JSON.stringify(p.dealer_index)} out of range`)
+    }
+  }
+  if (p.current_round !== undefined && p.current_round !== null && !isPositiveInt(p.current_round)) {
+    throw new Error(`domain: GAME_STARTED current_round ${JSON.stringify(p.current_round)} must be a positive integer`)
+  }
+  if (
+    p.round_phase !== undefined &&
+    p.round_phase !== null &&
+    p.round_phase !== Phases.Bidding &&
+    p.round_phase !== Phases.Scoring
+  ) {
+    throw new Error(`domain: GAME_STARTED unknown round_phase ${JSON.stringify(p.round_phase)}`)
+  }
   if (finishedGame(state, gameID)) {
     // A reconnect re-announcing a match that already finished is a no-op, not an
     // error: finishing it a second time would double-count the ledger.
@@ -211,6 +271,7 @@ function applyScoreWrite(state: RoomState, event: ScoreEvent, isDelta: boolean):
   const p = payload<ScoreWritePayload>(event)
   const playerID = p.player_id
   if (typeof playerID !== 'string' || playerID === '') throw new Error('domain: SCORE write missing player id')
+  if (forbiddenKey(playerID)) throw new Error(`domain: SCORE write forbidden player id ${JSON.stringify(playerID)}`)
   const round = p.round ?? game.current_round
   if (!isPositiveInt(round)) {
     throw new Error(`domain: SCORE write round ${JSON.stringify(round)} must be a positive integer`)
@@ -221,25 +282,49 @@ function applyScoreWrite(state: RoomState, event: ScoreEvent, isDelta: boolean):
     throw new Error(isDelta ? 'domain: SCORE_DELTA missing delta' : 'domain: SCORE_SET missing value')
   }
   const track = p.track ?? 'score'
+  if (forbiddenKey(track)) throw new Error(`domain: SCORE write forbidden track ${JSON.stringify(track)}`)
 
   // shortcut: SCORE_DELTA skips claimLWW on purpose. Deltas are a commutative sum
   // (testdata/fixtures/delta_commutativity.json), so ordering them by event_id
   // would drop a concurrent tap whose ULID sorts lower; exactly-once delivery is
   // the transport's job. Revisit only if the transport redelivers.
+
+  // The resulting value is checked before the claim or any write: a rejected
+  // event must consume no LWW slot, and an overflowed Infinity would poison
+  // every later Clone of the room.
   switch (game.engine) {
-    case Engines.LiveCounter:
+    case Engines.LiveCounter: {
+      const current = game.counters[playerID]?.[track] ?? 0
+      if (!Number.isFinite(isDelta ? current + amount : amount)) {
+        throw new Error(`domain: score write for track ${JSON.stringify(track)} overflowed to a non-finite value`)
+      }
       if (!isDelta && !claimLWW(state, `num:${game.game_id}:c:${playerID}:${track}`, event.event_id)) return
       bumpTrack(game.counters, playerID, track, amount, isDelta)
       return
-    case Engines.CategoryTally:
+    }
+    case Engines.CategoryTally: {
+      const current = game.categories[playerID]?.[track] ?? 0
+      if (!Number.isFinite(isDelta ? current + amount : amount)) {
+        throw new Error(`domain: score write for track ${JSON.stringify(track)} overflowed to a non-finite value`)
+      }
       if (!isDelta && !claimLWW(state, `num:${game.game_id}:k:${playerID}:${track}`, event.event_id)) return
       bumpTrack(game.categories, playerID, track, amount, isDelta)
       return
+    }
     default: {
+      let current = 0
+      for (const rd of game.rounds) {
+        if (rd.round === round) {
+          current = rd.scores[playerID] ?? 0
+          break
+        }
+      }
+      if (!Number.isFinite(isDelta ? current + amount : amount)) {
+        throw new Error('domain: score write overflowed to a non-finite value')
+      }
       const cell = `num:${game.game_id}:r:${round}:${playerID}`
       if (!isDelta && !claimLWW(state, cell, event.event_id)) return
-      const rd = ensureRound(game, round)
-      rd.scores[playerID] = isDelta ? (rd.scores[playerID] ?? 0) + amount : amount
+      ensureRound(game, round).scores[playerID] = isDelta ? current + amount : amount
     }
   }
 }
@@ -270,6 +355,9 @@ function applyRoundFieldSet(state: RoomState, event: ScoreEvent): void {
   // the field, or a later event for that cell would be silently ignored.
   if (typeof p.player_id !== 'string' || p.player_id === '') {
     throw new Error('domain: ROUND_FIELD_SET missing player id')
+  }
+  if (forbiddenKey(p.player_id)) {
+    throw new Error(`domain: ROUND_FIELD_SET forbidden player id ${JSON.stringify(p.player_id)}`)
   }
   if (!isPositiveInt(round)) {
     throw new Error(`domain: ROUND_FIELD_SET round ${JSON.stringify(round)} must be a positive integer`)
@@ -329,6 +417,31 @@ function applyRoundStateSet(state: RoomState, event: ScoreEvent): void {
   if (p.cards !== undefined && p.cards !== null && !isPositiveInt(cardsRound)) {
     throw new Error(`domain: ROUND_STATE_SET round ${JSON.stringify(cardsRound)} must be a positive integer`)
   }
+  if (
+    p.round_phase !== undefined &&
+    p.round_phase !== null &&
+    p.round_phase !== Phases.Bidding &&
+    p.round_phase !== Phases.Scoring
+  ) {
+    throw new Error(`domain: ROUND_STATE_SET unknown round_phase ${JSON.stringify(p.round_phase)}`)
+  }
+  if (
+    p.dealer_index !== undefined &&
+    p.dealer_index !== null &&
+    (typeof p.dealer_index !== 'number' ||
+      !Number.isInteger(p.dealer_index) ||
+      p.dealer_index < 0 ||
+      p.dealer_index > MAX_CELL_INT)
+  ) {
+    throw new Error(`domain: ROUND_STATE_SET dealer_index ${JSON.stringify(p.dealer_index)} out of range`)
+  }
+  if (
+    p.cards !== undefined &&
+    p.cards !== null &&
+    (typeof p.cards !== 'number' || !Number.isInteger(p.cards) || p.cards < 0 || p.cards > MAX_CELL_INT)
+  ) {
+    throw new Error(`domain: ROUND_STATE_SET cards ${JSON.stringify(p.cards)} out of range`)
+  }
   if (p.current_round !== undefined && p.current_round !== null) {
     if (claimLWW(state, `rs:${game.game_id}:current_round`, event.event_id)) {
       game.current_round = p.current_round
@@ -361,6 +474,21 @@ function applyGameFinished(state: RoomState, event: ScoreEvent): void {
     // Absent or null winners is a truncated payload. Only an explicit [] books a
     // draw, and the finish slot cannot be rewritten to undo a wrong one.
     throw new Error('domain: GAME_FINISHED missing winners')
+  }
+  for (const w of rawWinners) {
+    if (!validEntityKey(w)) throw new Error(`domain: GAME_FINISHED invalid winner ${JSON.stringify(w)}`)
+  }
+  if (p.final_scores) {
+    // Validated entry by entry before anything copies them: Object.assign would
+    // apply a wire-supplied "__proto__" key through the prototype setter.
+    for (const [key, value] of Object.entries(p.final_scores)) {
+      if (forbiddenKey(key)) {
+        throw new Error(`domain: GAME_FINISHED forbidden final_scores key ${JSON.stringify(key)}`)
+      }
+      if (typeof value !== 'number' || !Number.isFinite(value)) {
+        throw new Error(`domain: GAME_FINISHED final_scores[${JSON.stringify(key)}] wants a finite number`)
+      }
+    }
   }
   if (!claimLWW(state, `finish:${game.game_id}`, event.event_id)) return
 

@@ -125,8 +125,14 @@ function templateDefaults(config: Record<string, unknown>): Record<string, numbe
       if (Number.isFinite(n)) out[key] = n
     }
   }
-  const startingLife = Number(config.starting_life)
-  if (Number.isFinite(startingLife) && out.life == null) out.life = Math.trunc(startingLife)
+  // Number(null), Number('') and Number([]) are all 0, so an unset field must
+  // be recognised as unset first -- otherwise a blank Commander setup shows
+  // every player at 0 life instead of "no default".
+  const rawLife = config.starting_life
+  if (rawLife !== undefined && rawLife !== null && String(rawLife).trim() !== '') {
+    const startingLife = Number(rawLife)
+    if (Number.isFinite(startingLife) && out.life == null) out.life = Math.trunc(startingLife)
+  }
   return out
 }
 

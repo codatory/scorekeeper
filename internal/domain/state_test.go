@@ -100,6 +100,18 @@ func TestCloneSurvivesNonFiniteScores(t *testing.T) {
 	if got, ok := clone.ActiveGame.Config["drift"].(float64); ok && math.IsInf(got, 0) {
 		t.Error("cloned config value is still -Inf")
 	}
+
+	// Asking for a copy must never rewrite the live state: the receiver keeps
+	// its (unusable) values and only the clone comes back repaired.
+	if got := state.ActiveGame.Rounds[0].Scores["p_ana"]; !math.IsInf(got, 1) {
+		t.Errorf("receiver score = %v, want the original +Inf left untouched", got)
+	}
+	if got := state.ActiveGame.Counters["p_ana"]["life"]; !math.IsNaN(got) {
+		t.Errorf("receiver counter = %v, want the original NaN left untouched", got)
+	}
+	if got, ok := state.ActiveGame.Config["drift"].(float64); !ok || !math.IsInf(got, 0) {
+		t.Error("receiver config value was rewritten; Clone must not touch the receiver")
+	}
 }
 
 // Fold documents that the state it returns on error is partially applied. The

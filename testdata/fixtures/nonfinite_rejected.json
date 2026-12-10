@@ -1,0 +1,93 @@
+{
+  "name": "nonfinite_rejected",
+  "description": "A score write that would overflow a finite float is refused before the LWW claim or any write, so the state stays byte-identical. An accepted +Inf would poison every later Clone of the room, because encoding/json refuses it. Both suites read this file.",
+  "initial_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {
+      "p_ana": { "id": "p_ana", "name": "Ana", "color": "rose", "active": true }
+    },
+    "player_order": ["p_ana"],
+    "evening_ledger": {
+      "p_ana": { "wins": 0, "losses": 0, "draws": 0, "games_played": 0 }
+    },
+    "completed_games": [],
+    "active_game": {
+      "game_id": "g_ovf_01",
+      "template_id": "generic_round_ledger",
+      "engine": "round_ledger",
+      "title": "Overflow",
+      "config": {},
+      "participants": ["p_ana"],
+      "dealer_index": 0,
+      "current_round": 1,
+      "round_phase": "bidding",
+      "rounds": [
+        {
+          "round": 1,
+          "cards": null,
+          "scores": { "p_ana": 1.7976931348623157e308 },
+          "bids": {},
+          "tricks": {},
+          "notes": {}
+        }
+      ],
+      "counters": {},
+      "categories": {},
+      "started_at": "2026-12-08T20:00:00Z"
+    },
+    "lww": {
+      "game:g_ovf_01:start": "01JNOFINITE000000000000001"
+    }
+  },
+  "events": [],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {
+      "p_ana": { "id": "p_ana", "name": "Ana", "color": "rose", "active": true }
+    },
+    "player_order": ["p_ana"],
+    "evening_ledger": {
+      "p_ana": { "wins": 0, "losses": 0, "draws": 0, "games_played": 0 }
+    },
+    "completed_games": [],
+    "active_game": {
+      "game_id": "g_ovf_01",
+      "template_id": "generic_round_ledger",
+      "engine": "round_ledger",
+      "title": "Overflow",
+      "config": {},
+      "participants": ["p_ana"],
+      "dealer_index": 0,
+      "current_round": 1,
+      "round_phase": "bidding",
+      "rounds": [
+        {
+          "round": 1,
+          "cards": null,
+          "scores": { "p_ana": 1.7976931348623157e308 },
+          "bids": {},
+          "tricks": {},
+          "notes": {}
+        }
+      ],
+      "counters": {},
+      "categories": {},
+      "started_at": "2026-12-08T20:00:00Z"
+    },
+    "lww": {
+      "game:g_ovf_01:start": "01JNOFINITE000000000000001"
+    }
+  },
+  "rejects": [
+    {
+      "event_id": "01JNOFINITE000000000000002",
+      "room_code": "K7M9",
+      "seq": 1,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 1, "player_id": "p_ana", "delta": 1e308 }
+    }
+  ]
+}

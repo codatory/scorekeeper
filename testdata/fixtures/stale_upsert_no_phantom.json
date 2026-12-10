@@ -1,0 +1,50 @@
+{
+  "name": "stale_upsert_no_phantom",
+  "description": "A PLAYER_UPSERT whose every field is already owned by a newer event is accepted but materialises no roster row, no player_order entry and no ledger row: a late flush cannot resurrect a phantom player. Both suites read this file.",
+  "initial_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {
+      "p_ana": { "id": "p_ana", "name": "Ana", "color": "rose", "active": true }
+    },
+    "player_order": ["p_ana"],
+    "evening_ledger": {
+      "p_ana": { "wins": 0, "losses": 0, "draws": 0, "games_played": 0 }
+    },
+    "completed_games": [],
+    "active_game": null,
+    "lww": {
+      "player:p_ghost:name": "01JZSTALE000000000000000",
+      "player:p_ghost:color": "01JZSTALE000000000000000",
+      "player:p_ghost:active": "01JZSTALE000000000000000"
+    }
+  },
+  "events": [
+    {
+      "event_id": "01JSTALE000000000000000A",
+      "room_code": "K7M9",
+      "seq": 1,
+      "actor_id": "cli_a",
+      "type": "PLAYER_UPSERT",
+      "payload": { "player": { "id": "p_ghost", "name": "Ghost", "color": "navy", "active": true } }
+    }
+  ],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {
+      "p_ana": { "id": "p_ana", "name": "Ana", "color": "rose", "active": true }
+    },
+    "player_order": ["p_ana"],
+    "evening_ledger": {
+      "p_ana": { "wins": 0, "losses": 0, "draws": 0, "games_played": 0 }
+    },
+    "completed_games": [],
+    "active_game": null,
+    "lww": {
+      "player:p_ghost:name": "01JZSTALE000000000000000",
+      "player:p_ghost:color": "01JZSTALE000000000000000",
+      "player:p_ghost:active": "01JZSTALE000000000000000"
+    }
+  }
+}

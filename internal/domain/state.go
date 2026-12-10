@@ -214,30 +214,112 @@ func Normalize(s *RoomState) *RoomState {
 }
 
 // Clone round-trips through JSON. Snapshots and the compaction path need a copy
-// that can be mutated without disturbing what is already on disk.
+// that can be mutated without disturbing what is already on disk. The receiver
+// is never written to and Clone never panics: it runs on the hot event path,
+// where a payload that merely holds an unusable value must not take the process
+// down or rewrite the live state.
 func (s *RoomState) Clone() *RoomState {
 	raw, err := json.Marshal(s)
 	if err != nil {
 		// encoding/json refuses NaN and ±Inf, and accumulated deltas can overflow
-		// to one (1e308 twice is +Inf). Zeroing the unusable values is cheaper
-		// than panicking every read and compaction of the room; the second
-		// failure is the only thing left that is genuinely unreachable.
-		zeroNonFinite(reflect.ValueOf(s))
-		raw, err = json.Marshal(s)
-		if err != nil {
-			panic("domain: unreachable marshal error: " + err.Error())
+		// to one (1e308 twice is +Inf). The reducer rejects those writes at the
+		// boundary, so this is the belt-and-braces path; when it does fire, the
+		// repair goes into a copy -- zeroing the receiver instead would let a
+		// caller that asked for an isolated snapshot rewrite the live state.
+		repaired := deepCopyState(s)
+		zeroNonFinite(reflect.ValueOf(repaired))
+		if raw, err = json.Marshal(repaired); err != nil {
+			return repaired
 		}
 	}
 	var out RoomState
 	if err := json.Unmarshal(raw, &out); err != nil {
-		panic("domain: unreachable unmarshal error: " + err.Error())
+		// Unmarshalling output that just marshalled is unreachable for any shape
+		// the state can hold; hand back a repaired deep copy rather than panic.
+		repaired := deepCopyState(s)
+		zeroNonFinite(reflect.ValueOf(repaired))
+		return repaired
 	}
 	return &out
 }
 
+// deepCopyState returns a full deep copy of a state. Clone uses it on the repair
+// path, where a JSON round trip is not available and the receiver must not be
+// touched. It covers the shapes RoomState can hold, including the arbitrary
+// decoded JSON in ActiveGame.Config.
+func deepCopyState(s *RoomState) *RoomState {
+	if s == nil {
+		return nil
+	}
+	out := &RoomState{}
+	copyFields(reflect.ValueOf(*s), reflect.ValueOf(out).Elem())
+	return out
+}
+
+func copyFields(src, dst reflect.Value) {
+	for i := 0; i < src.NumField(); i++ {
+		dst.Field(i).Set(copyValue(src.Field(i)))
+	}
+}
+
+func copyValue(v reflect.Value) reflect.Value {
+	switch v.Kind() {
+	case reflect.Pointer:
+		if v.IsNil() {
+			return v
+		}
+		out := reflect.New(v.Type().Elem())
+		copyValueInto(v.Elem(), out.Elem())
+		return out
+	case reflect.Interface:
+		if v.IsNil() {
+			return v
+		}
+		out := reflect.New(v.Type()).Elem()
+		out.Set(copyValue(v.Elem()))
+		return out
+	case reflect.Map:
+		if v.IsNil() {
+			return v
+		}
+		out := reflect.MakeMapWithSize(v.Type(), v.Len())
+		iter := v.MapRange()
+		for iter.Next() {
+			out.SetMapIndex(copyValue(iter.Key()), copyValue(iter.Value()))
+		}
+		return out
+	case reflect.Slice:
+		if v.IsNil() {
+			return v
+		}
+		out := reflect.MakeSlice(v.Type(), v.Len(), v.Len())
+		for i := 0; i < v.Len(); i++ {
+			out.Index(i).Set(copyValue(v.Index(i)))
+		}
+		return out
+	case reflect.Struct:
+		out := reflect.New(v.Type()).Elem()
+		copyFields(v, out)
+		return out
+	default:
+		return v
+	}
+}
+
+// copyValueInto deep-copies src into the addressable dst, which may itself be a
+// pointer, interface, map or slice rather than a struct.
+func copyValueInto(src, dst reflect.Value) {
+	switch src.Kind() {
+	case reflect.Pointer, reflect.Interface, reflect.Map, reflect.Slice, reflect.Struct:
+		dst.Set(copyValue(src))
+	default:
+		dst.Set(src)
+	}
+}
+
 // zeroNonFinite walks a state and replaces the non-finite floats that make
-// encoding/json fail. It mutates in place: the values it touches are already
-// meaningless, and a repair is the only way to keep the room usable.
+// encoding/json fail. It mutates in place, so callers must only point it at a
+// copy: Clone applies it to a deep copy, never to the receiver.
 func zeroNonFinite(v reflect.Value) {
 	switch v.Kind() {
 	case reflect.Pointer, reflect.Interface:
@@ -269,6 +351,10 @@ func zeroNonFinite(v reflect.Value) {
 				if !val.IsNil() {
 					zeroNonFinite(val)
 				}
+			case reflect.Array, reflect.Struct:
+				// Map values of these kinds are not nil-able, but a float nested
+				// inside one still breaks the marshal.
+				zeroNonFinite(val)
 			}
 		}
 	case reflect.Float32, reflect.Float64:

@@ -220,6 +220,125 @@
       "actor_id": "cli_a",
       "type": "PLAYER_UPSERT",
       "payload": { "player": { "id": "p_ana", "active": "yes" } }
+    },
+    {
+      "event_id": "01JREJECT000000000000020",
+      "room_code": "K7M9",
+      "seq": 80,
+      "actor_id": "cli_a",
+      "type": "PLAYER_UPSERT",
+      "payload": { "player": { "id": "__proto__", "name": "Poison" } }
+    },
+    {
+      "event_id": "01JREJECT000000000000021",
+      "room_code": "K7M9",
+      "seq": 81,
+      "actor_id": "cli_a",
+      "type": "PLAYER_UPSERT",
+      "payload": { "player": { "id": "constructor", "name": "Poison" } }
+    },
+    {
+      "event_id": "01JREJECT000000000000022",
+      "room_code": "K7M9",
+      "seq": 82,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 1, "player_id": "toString", "delta": 5 }
+    },
+    {
+      "event_id": "01JREJECT000000000000023",
+      "room_code": "K7M9",
+      "seq": 83,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 1, "player_id": "p_ana", "track": "__proto__", "delta": 5 }
+    },
+    {
+      "event_id": "01JREJECT000000000000024",
+      "room_code": "K7M9",
+      "seq": 84,
+      "actor_id": "cli_a",
+      "type": "ROUND_STATE_SET",
+      "payload": { "round_phase": "Score" }
+    },
+    {
+      "event_id": "01JREJECT000000000000025",
+      "room_code": "K7M9",
+      "seq": 85,
+      "actor_id": "cli_a",
+      "type": "ROUND_STATE_SET",
+      "payload": { "dealer_index": -1 }
+    },
+    {
+      "event_id": "01JREJECT000000000000026",
+      "room_code": "K7M9",
+      "seq": 86,
+      "actor_id": "cli_a",
+      "type": "ROUND_STATE_SET",
+      "payload": { "cards": "5" }
+    },
+    {
+      "event_id": "01JREJECT000000000000027",
+      "room_code": "K7M9",
+      "seq": 87,
+      "actor_id": "cli_a",
+      "type": "ROUND_STATE_SET",
+      "payload": { "cards": 3000000000 }
+    },
+    {
+      "event_id": "01JREJECT000000000000028",
+      "room_code": "K7M9",
+      "seq": 88,
+      "actor_id": "cli_a",
+      "type": "GAME_STARTED",
+      "payload": {
+        "game_id": "g_new_01",
+        "template_id": "generic_round_ledger",
+        "engine": "round_ledger",
+        "participants": "ab"
+      }
+    },
+    {
+      "event_id": "01JREJECT000000000000029",
+      "room_code": "K7M9",
+      "seq": 89,
+      "actor_id": "cli_a",
+      "type": "GAME_STARTED",
+      "payload": {
+        "game_id": "g_new_01",
+        "template_id": "generic_round_ledger",
+        "engine": "round_ledger",
+        "dealer_index": -1
+      }
+    },
+    {
+      "event_id": "01JREJECT000000000000030",
+      "room_code": "K7M9",
+      "seq": 90,
+      "actor_id": "cli_a",
+      "type": "GAME_STARTED",
+      "payload": {
+        "game_id": "g_new_01",
+        "template_id": "generic_round_ledger",
+        "engine": "round_ledger",
+        "round_phase": "Score"
+      }
+    },
+    {
+      "event_id": "01JREJECT000000000000031",
+      "room_code": "K7M9",
+      "seq": 91,
+      "actor_id": "cli_a",
+      "type": "GAME_FINISHED",
+      "payload": { "game_id": "g_live_01", "winners": ["p_ana", "__proto__"] }
+    },
+    {
+      "event_id": "01JREJECT000000000000032",
+      "room_code": "K7M9",
+      "seq": 92,
+      "actor_id": "cli_a",
+      "type": "GAME_FINISHED",
+      "payload": { "game_id": "g_live_01", "winners": [], "final_scores": { "__proto__": 5 } }
     }
   ]
 }
