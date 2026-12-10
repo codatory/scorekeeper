@@ -34,9 +34,9 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      # No cache input: setup-bun has none. bun install is ~10s here; see the
+      # note in ci.yml for why runner-level caching is not worth it.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          cache: true
 
       - name: version
         id: version

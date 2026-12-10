@@ -34,9 +34,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # No cache input here: setup-bun has none (the runner warns about it), and
+      # bun install measures ~10s inside a 17s job -- runner-level caching via
+      # actions/cache would cost a pinned action and key management for that.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          cache: true
       - name: install
         working-directory: web
         run: bun install --frozen-lockfile
@@ -61,8 +62,6 @@ jobs:
           go-version-file: go.mod
           cache: true
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          cache: true
       - name: build frontend
         working-directory: web
         run: |
