@@ -77,10 +77,15 @@ describe('card pyramids', () => {
   })
 
   it('sizes the largest hand from the player count', () => {
-    expect(defaultMaxCards(2)).toBe(10)
+    // A full deck dealt out as evenly as the table allows: 2-4 players get the
+    // form's 13 ceiling, larger tables step down, and a table too large to deal
+    // a hand still satisfies the option's minimum instead of returning 0.
+    expect(defaultMaxCards(2)).toBe(13)
+    expect(defaultMaxCards(4)).toBe(13)
     expect(defaultMaxCards(5)).toBe(10)
     expect(defaultMaxCards(6)).toBe(8)
     expect(defaultMaxCards(8)).toBe(6)
+    expect(defaultMaxCards(53)).toBe(1)
     expect(defaultMaxCards(0)).toBe(10)
   })
 

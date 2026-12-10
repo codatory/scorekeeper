@@ -2,7 +2,7 @@
 // internal/domain/event.go.
 
 import { applyEvent } from './reduce'
-import { RoomState, ScoreEvent } from './types'
+import { RoomState, ScoreEvent, newEveningStats, newRoundData } from './types'
 
 /**
  * Orders an event batch the way every fold must see it: canonical server
@@ -32,7 +32,10 @@ export function cloneState(state: RoomState): RoomState {
 /**
  * Fills in maps and arrays that an older or hand-authored snapshot may leave
  * null, so the reducer never writes into a missing container and the serialised
- * form stays free of nulls. Mirror of domain.Normalize.
+ * form stays free of nulls. Mirror of domain.Normalize -- including its repairs
+ * one level down: Go's Normalize replaces nil entries inside the containers, so
+ * this must replace them the same way (down to the fabricated round number) or
+ * the two reducers diverge on the same snapshot.
  */
 export function normalizeState(state: RoomState): RoomState {
   state.roster ??= {}
@@ -40,7 +43,22 @@ export function normalizeState(state: RoomState): RoomState {
   state.evening_ledger ??= {}
   state.completed_games ??= []
   state.lww ??= {}
-  for (const game of state.completed_games) {
+  for (const [id, pl] of Object.entries(state.roster)) {
+    if (pl == null) {
+      // applyPlayerUpsert reads fields straight off the map value. Go files the
+      // repaired player under the zero Player shape (active false).
+      state.roster[id] = { id, name: '', color: '', active: false }
+    }
+  }
+  for (const [id, stats] of Object.entries(state.evening_ledger)) {
+    if (stats == null) state.evening_ledger[id] = newEveningStats()
+  }
+  for (let i = 0; i < state.completed_games.length; i++) {
+    let game = state.completed_games[i]
+    if (game == null) {
+      game = { game_id: '', template_id: '', title: '', winners: [], final_scores: {}, finished_at: '' }
+      state.completed_games[i] = game
+    }
     game.winners ??= []
     game.final_scores ??= {}
   }
@@ -51,7 +69,21 @@ export function normalizeState(state: RoomState): RoomState {
     active.rounds ??= []
     active.counters ??= {}
     active.categories ??= {}
-    for (const rd of active.rounds) {
+    for (const [player, tracks] of Object.entries(active.counters)) {
+      if (tracks == null) active.counters[player] = {}
+    }
+    for (const [player, cats] of Object.entries(active.categories)) {
+      if (cats == null) active.categories[player] = {}
+    }
+    for (let i = 0; i < active.rounds.length; i++) {
+      let rd = active.rounds[i]
+      if (rd == null) {
+        // ensureRound compares rd.round on every element, so a null in this
+        // slice panics the first fold that touches the game. Go fabricates the
+        // index+1 round here; mirror it exactly or the canonical states diverge.
+        rd = newRoundData(i + 1)
+        active.rounds[i] = rd
+      }
       rd.cards ??= null
       rd.scores ??= {}
       rd.bids ??= {}

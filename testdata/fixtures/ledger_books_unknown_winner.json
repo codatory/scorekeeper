@@ -1,0 +1,71 @@
+{
+  "name": "ledger_books_unknown_winner",
+  "description": "The evening ledger books the union of participants and winners: a winner listed outside participants still counts, because GAME_STARTED does not require membership and the finish slot cannot be rewritten afterwards. Both suites read this file.",
+  "initial_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {
+      "p_ana": { "id": "p_ana", "name": "Ana", "color": "rose", "active": true }
+    },
+    "player_order": ["p_ana"],
+    "evening_ledger": {
+      "p_ana": { "wins": 0, "losses": 0, "draws": 0, "games_played": 0 }
+    },
+    "completed_games": [],
+    "active_game": {
+      "game_id": "g_union_01",
+      "template_id": "generic_round_ledger",
+      "engine": "round_ledger",
+      "title": "Union",
+      "config": {},
+      "participants": ["p_ana"],
+      "dealer_index": 0,
+      "current_round": 1,
+      "round_phase": "bidding",
+      "rounds": [],
+      "counters": {},
+      "categories": {},
+      "started_at": "2026-12-08T20:00:00Z"
+    },
+    "lww": {
+      "game:g_union_01:start": "01JUNION000000000000000001"
+    }
+  },
+  "events": [
+    {
+      "event_id": "01JUNION000000000000000002",
+      "room_code": "K7M9",
+      "seq": 1,
+      "actor_id": "cli_a",
+      "type": "GAME_FINISHED",
+      "payload": { "game_id": "g_union_01", "winners": ["p_bram", "p_ana"], "final_scores": {} }
+    }
+  ],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {
+      "p_ana": { "id": "p_ana", "name": "Ana", "color": "rose", "active": true }
+    },
+    "player_order": ["p_ana"],
+    "evening_ledger": {
+      "p_ana": { "wins": 1, "losses": 0, "draws": 0, "games_played": 1 },
+      "p_bram": { "wins": 1, "losses": 0, "draws": 0, "games_played": 1 }
+    },
+    "completed_games": [
+      {
+        "game_id": "g_union_01",
+        "template_id": "generic_round_ledger",
+        "title": "Union",
+        "winners": ["p_bram", "p_ana"],
+        "final_scores": {},
+        "finished_at": ""
+      }
+    ],
+    "active_game": null,
+    "lww": {
+      "game:g_union_01:start": "01JUNION000000000000000001",
+      "finish:g_union_01": "01JUNION000000000000000002"
+    }
+  }
+}

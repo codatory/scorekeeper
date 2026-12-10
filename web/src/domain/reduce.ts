@@ -101,7 +101,11 @@ const FORBIDDEN_KEYS = new Set([
   'toLocaleString',
 ])
 
-const forbiddenKey = (key: string): boolean => FORBIDDEN_KEYS.has(key)
+const forbiddenKey = (key: string): boolean =>
+  // ':' separates the components of every LWW key path; an id carrying one can
+  // make two different logical fields claim the same slot and silently drop a
+  // legitimate write.
+  FORBIDDEN_KEYS.has(key) || key.includes(':')
 
 /** Player ids must be non-empty and never an Object.prototype member name. */
 const validEntityKey = (key: string): boolean => key !== '' && !forbiddenKey(key)
@@ -208,6 +212,7 @@ function applyGameStarted(state: RoomState, event: ScoreEvent): void {
   const p = payload<GameStartedPayload>(event)
   const gameID = p.game_id
   if (typeof gameID !== 'string' || gameID === '') throw new Error('domain: GAME_STARTED missing game_id')
+  if (forbiddenKey(gameID)) throw new Error(`domain: GAME_STARTED forbidden game_id ${JSON.stringify(gameID)}`)
   const engine = engineOrDefault(p.engine)
   // Validate before claiming the start slot: a rejected payload must not consume
   // it, or the corrected announcement that follows would be dropped. Go enforces
@@ -242,6 +247,16 @@ function applyGameStarted(state: RoomState, event: ScoreEvent): void {
     // A reconnect re-announcing a match that already finished is a no-op, not an
     // error: finishing it a second time would double-count the ledger.
     return
+  }
+  // A stale announcement for a game that already lost the table must not
+  // clobber the match that is actually running: an offline client flushing an
+  // old outbox, or two devices announcing different matches, would otherwise
+  // replace the active game and drop its in-flight rounds. The active game's
+  // own start claim is the reference, so no new state field.
+  const active = state.active_game
+  if (active && active.game_id !== gameID) {
+    const startID = state.lww[`game:${active.game_id}:start`]
+    if (startID !== undefined && event.event_id < startID) return
   }
   if (!claimLWW(state, `game:${gameID}:start`, event.event_id)) return
 
@@ -468,7 +483,12 @@ function applyGameFinished(state: RoomState, event: ScoreEvent): void {
   const game = state.active_game
   if (!game) return
   const p = payload<GameFinishedPayload>(event)
-  if (p.game_id && p.game_id !== game.game_id) return
+  if (p.game_id && p.game_id !== game.game_id) {
+    // Finish for a match that has already been replaced: a deliberate no-op
+    // (testdata/fixtures/stale_and_noop.json pins it). A replaced game never
+    // reaches the ledger, so the matching finish must not either.
+    return
+  }
   const rawWinners = p.winners
   if (!Array.isArray(rawWinners) || !rawWinners.every((w) => typeof w === 'string')) {
     // Absent or null winners is a truncated payload. Only an explicit [] books a
@@ -507,7 +527,12 @@ function applyGameFinished(state: RoomState, event: ScoreEvent): void {
   state.completed_games.push(archived)
 
   const isWinner = new Set(winners)
-  for (const playerID of game.participants) {
+  // The ledger books the union of participants and winners: a winner listed
+  // outside participants (allowed -- GAME_STARTED does not require membership)
+  // must still count, or the evening ledger silently under-counts and the
+  // finish slot cannot be rewritten afterwards.
+  const booked = new Set<string>()
+  const book = (playerID: string): void => {
     let stats: EveningStats = state.evening_ledger[playerID]
     if (!stats) {
       stats = newEveningStats()
@@ -517,6 +542,18 @@ function applyGameFinished(state: RoomState, event: ScoreEvent): void {
     if (winners.length === 0) stats.draws += 1
     else if (isWinner.has(playerID)) stats.wins += 1
     else stats.losses += 1
+  }
+  for (const playerID of game.participants) {
+    if (!booked.has(playerID)) {
+      booked.add(playerID)
+      book(playerID)
+    }
+  }
+  for (const w of winners) {
+    if (!booked.has(w)) {
+      booked.add(w)
+      book(w)
+    }
   }
   state.active_game = null
 }

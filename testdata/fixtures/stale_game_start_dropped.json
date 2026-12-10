@@ -1,0 +1,84 @@
+{
+  "name": "stale_game_start_dropped",
+  "description": "A GAME_STARTED for a game that already lost the table, announcing an event_id older than the active game's start claim, is a no-op: an offline client flushing a stale outbox must not clobber the match that is actually running and drop its in-flight rounds. The active game's own start claim is the reference, so no extra state field is needed. Both suites read this file.",
+  "initial_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {
+      "p_ana": { "id": "p_ana", "name": "Ana", "color": "rose", "active": true },
+      "p_bram": { "id": "p_bram", "name": "Bram", "color": "navy", "active": true }
+    },
+    "player_order": ["p_ana", "p_bram"],
+    "evening_ledger": {
+      "p_ana": { "wins": 0, "losses": 0, "draws": 0, "games_played": 0 },
+      "p_bram": { "wins": 0, "losses": 0, "draws": 0, "games_played": 0 }
+    },
+    "completed_games": [],
+    "active_game": {
+      "game_id": "g_mtg_02",
+      "template_id": "mtg_commander",
+      "engine": "live_counter",
+      "title": "Commander",
+      "config": {},
+      "participants": ["p_ana", "p_bram"],
+      "dealer_index": 0,
+      "current_round": 2,
+      "round_phase": "bidding",
+      "rounds": [],
+      "counters": {},
+      "categories": {},
+      "started_at": "2026-12-08T20:00:00Z"
+    },
+    "lww": {
+      "game:g_mtg_02:start": "01JZZSTALE0000000000000000"
+    }
+  },
+  "events": [
+    {
+      "event_id": "01JASTALE0000000000000000",
+      "room_code": "K7M9",
+      "seq": 1,
+      "actor_id": "cli_a",
+      "type": "GAME_STARTED",
+      "payload": {
+        "game_id": "g_scrabble_01",
+        "template_id": "generic_round_ledger",
+        "engine": "round_ledger",
+        "title": "Scrabble",
+        "participants": ["p_ana"]
+      }
+    }
+  ],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {
+      "p_ana": { "id": "p_ana", "name": "Ana", "color": "rose", "active": true },
+      "p_bram": { "id": "p_bram", "name": "Bram", "color": "navy", "active": true }
+    },
+    "player_order": ["p_ana", "p_bram"],
+    "evening_ledger": {
+      "p_ana": { "wins": 0, "losses": 0, "draws": 0, "games_played": 0 },
+      "p_bram": { "wins": 0, "losses": 0, "draws": 0, "games_played": 0 }
+    },
+    "completed_games": [],
+    "active_game": {
+      "game_id": "g_mtg_02",
+      "template_id": "mtg_commander",
+      "engine": "live_counter",
+      "title": "Commander",
+      "config": {},
+      "participants": ["p_ana", "p_bram"],
+      "dealer_index": 0,
+      "current_round": 2,
+      "round_phase": "bidding",
+      "rounds": [],
+      "counters": {},
+      "categories": {},
+      "started_at": "2026-12-08T20:00:00Z"
+    },
+    "lww": {
+      "game:g_mtg_02:start": "01JZZSTALE0000000000000000"
+    }
+  }
+}

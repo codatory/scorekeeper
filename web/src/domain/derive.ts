@@ -214,7 +214,9 @@ export function categoryTallyView(game: ActiveGame): CategoryView {
   return {
     categories: ordered,
     rows,
-    leader: pickLeader(rows.map((row) => ({ player_id: row.player_id, value: row.total }))),
+    // Category tallies are always highest-wins by design; pass it explicitly so
+    // the assumption is visible rather than relying on pickLeader's default.
+    leader: pickLeader(rows.map((row) => ({ player_id: row.player_id, value: row.total })), 'highest'),
   }
 }
 
@@ -284,10 +286,13 @@ export function nightRecap(state: RoomState): NightRecap {
       finished_at: typeof game.finished_at === 'string' ? game.finished_at : '',
     }
   })
-  // Timestamps arrive from two implementations, so compare instants, not strings.
+  // An unparseable non-empty timestamp makes the comparator return NaN, which
+  // leaves the sort order unspecified -- "latest finish" could then name the
+  // wrong game. Those are filtered out; formatClock already prints them as
+  // absent.
   const finishes = games
     .map((g) => g.finished_at)
-    .filter((t) => t.length > 0)
+    .filter((t) => t.length > 0 && !Number.isNaN(Date.parse(t)))
     .sort((a, b) => Date.parse(a) - Date.parse(b) || (a < b ? -1 : 1))
   return {
     room_code: state.room_code,

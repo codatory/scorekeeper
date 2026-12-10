@@ -339,6 +339,35 @@
       "actor_id": "cli_a",
       "type": "GAME_FINISHED",
       "payload": { "game_id": "g_live_01", "winners": [], "final_scores": { "__proto__": 5 } }
+    },
+    {
+      "event_id": "01JREJECT000000000000033",
+      "room_code": "K7M9",
+      "seq": 93,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 1, "player_id": "a:b", "delta": 5 }
+    },
+    {
+      "event_id": "01JREJECT000000000000034",
+      "room_code": "K7M9",
+      "seq": 94,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 1, "player_id": "p_ana", "track": "a:b", "delta": 5 }
+    },
+    {
+      "event_id": "01JREJECT000000000000035",
+      "room_code": "K7M9",
+      "seq": 95,
+      "actor_id": "cli_a",
+      "type": "GAME_STARTED",
+      "payload": {
+        "game_id": "g:x",
+        "template_id": "generic_round_ledger",
+        "engine": "round_ledger",
+        "participants": ["p_ana"]
+      }
     }
   ]
 }

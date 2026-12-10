@@ -46,11 +46,26 @@ export interface GameTemplate {
 export function configDefaults(template: GameTemplate, playerCount: number): Record<string, unknown> {
   const base: Record<string, unknown> = {}
   for (const option of template.options) base[option.key] = option.default
-  // A player-count default only counts when the template actually declares the option;
-  // otherwise a typo would inject a key no engine was written to read.
+  // A player-count default only counts when the template actually declares the
+  // option; otherwise a typo would inject a key no engine was written to read.
+  // The declared kind and bounds are enforced here too: defaultsFor returns
+  // Record<string, unknown>, and nothing else checks it, so a malformed
+  // override ({ max_cards: '8' } or { max_cards: 99 }) must not corrupt setup.
   const perCount = template.defaultsFor?.(playerCount) ?? {}
-  for (const key of Object.keys(perCount)) {
-    if (Object.hasOwn(base, key)) base[key] = perCount[key]
+  const optionsByKey = new Map(template.options.map((o) => [o.key, o]))
+  for (const [key, value] of Object.entries(perCount)) {
+    const option = optionsByKey.get(key)
+    if (!option || !Object.hasOwn(base, key)) continue
+    if (option.kind === 'number') {
+      if (typeof value !== 'number' || !Number.isFinite(value)) continue
+      const min = option.min ?? Number.MIN_SAFE_INTEGER
+      const max = option.max ?? Number.MAX_SAFE_INTEGER
+      base[key] = Math.min(max, Math.max(min, Math.trunc(value)))
+    } else if (option.kind === 'select') {
+      if (option.choices.some((choice) => choice.value === value)) base[key] = value
+    } else if (typeof value === 'string') {
+      base[key] = value
+    }
   }
   return base
 }
@@ -256,12 +271,14 @@ export function templateById(id: string): GameTemplate | undefined {
 }
 
 /**
- * Largest hand for a wagering game: enough that a full deck is dealt out, capped
- * so the pyramid stays a playable length.
+ * Largest hand for a wagering game: a full deck dealt out as evenly as the
+ * table allows -- 52 / playerCount inside the form's static 13 ceiling -- with
+ * a floor of 1 so a table too large to deal a hand still satisfies the
+ * option's minimum instead of returning 0.
  */
 export function defaultMaxCards(playerCount: number): number {
   if (!Number.isFinite(playerCount) || playerCount < 2) return 10
-  return Math.min(10, Math.floor(52 / playerCount))
+  return Math.max(1, Math.min(13, Math.floor(52 / playerCount)))
 }
 
 /**

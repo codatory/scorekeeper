@@ -150,7 +150,12 @@ export function roundPoints(
     ? PRESET_TABLE[config.scoring_preset]
     : PRESET_TABLE.classic_10_plus_bid
   if (bid === tricks) {
-    return preset.make(bid) + (bid === 0 ? config.zero_bid_bonus : 0)
+    // config may come from an API payload or stale storage rather than
+    // parseOhHellConfig: a missing or non-numeric bonus must not push NaN into
+    // the totals, where pickLeader's finite check would then silently drop the
+    // player from the standings.
+    const bonus = Number.isFinite(config.zero_bid_bonus) ? config.zero_bid_bonus : 0
+    return preset.make(bid) + (bid === 0 ? bonus : 0)
   }
   return preset.miss(bid, tricks)
 }
@@ -185,7 +190,7 @@ function fieldChecksum(
 ): Checksum {
   const round = findRound(game, roundNumber)
   const values = game.participants
-    .map((p) => round?.[field][p])
+    .map((p) => round?.[field]?.[p])
     .filter((v): v is number => v != null)
   return checksum(values, cards, game.participants.length)
 }
@@ -292,8 +297,11 @@ export function ohHellRoundView(
   const cards = cardsForRound(game, roundNumber, config)
   const round = findRound(game, roundNumber)
   const entries: RoundEntry[] = game.participants.map((playerID) => {
-    const bid = round?.bids[playerID] ?? null
-    const tricks = round?.tricks[playerID] ?? null
+    // The double optional chains guard a stale serialized payload: this module
+    // is deliberately defensive about state that did not come through the
+    // reducers, where a round can be missing its field maps entirely.
+    const bid = round?.bids?.[playerID] ?? null
+    const tricks = round?.tricks?.[playerID] ?? null
     const points = roundPoints(bid, tricks, config)
     return {
       player_id: playerID,
@@ -328,11 +336,15 @@ export function ohHellStandings(game: ActiveGame, config: OhHellConfig): OhHellS
   return game.participants.map((playerID) => {
     const standing: OhHellStanding = { player_id: playerID, total: 0, made: 0, missed: 0, scored_rounds: 0 }
     for (const round of game.rounds) {
-      const points = roundPoints(round.bids[playerID] ?? null, round.tricks[playerID] ?? null, config)
+      // Same stale-payload guard as ohHellRoundView: a round from an untrusted
+      // snapshot can be missing its field maps.
+      const bid = round.bids?.[playerID] ?? null
+      const tricks = round.tricks?.[playerID] ?? null
+      const points = roundPoints(bid, tricks, config)
       if (points == null) continue
       standing.total += points
       standing.scored_rounds += 1
-      if (round.bids[playerID] === round.tricks[playerID]) standing.made += 1
+      if (bid === tricks) standing.made += 1
       else standing.missed += 1
     }
     return standing

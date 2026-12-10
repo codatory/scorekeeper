@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 )
 
 // ErrUnknownEventType is returned for event types outside the catalog.
@@ -69,7 +70,12 @@ var forbiddenKeys = map[string]bool{
 	"toLocaleString":       true,
 }
 
-func forbiddenKey(key string) bool { return forbiddenKeys[key] }
+func forbiddenKey(key string) bool {
+	// ':' separates the components of every LWW key path below; an id carrying
+	// one can make two different logical fields claim the same slot and silently
+	// drop a legitimate write.
+	return forbiddenKeys[key] || strings.Contains(key, ":")
+}
 
 // validEntityKey reports whether key is usable as a player id: non-empty and
 // not the name of an Object.prototype member.
@@ -128,6 +134,9 @@ func applyGameStarted(s *RoomState, ev ScoreEvent) error {
 	if p.GameID == "" {
 		return errors.New("domain: GAME_STARTED missing game_id")
 	}
+	if forbiddenKey(p.GameID) {
+		return fmt.Errorf("domain: GAME_STARTED forbidden game_id %q", p.GameID)
+	}
 	engine, err := engineOrDefault(p.Engine)
 	if err != nil {
 		return err
@@ -154,6 +163,16 @@ func applyGameStarted(s *RoomState, ev ScoreEvent) error {
 		// A reconnect re-announcing a match that already finished is a no-op, not
 		// an error: finishing it a second time would double-count the ledger.
 		return nil
+	}
+	// A stale announcement for a game that already lost the table must not
+	// clobber the match that is actually running: an offline client flushing an
+	// old outbox, or two devices announcing different matches, would otherwise
+	// replace the active game and drop its in-flight rounds with no error. The
+	// active game's own start claim is the reference, so no new state field.
+	if g := s.ActiveGame; g != nil && g.GameID != p.GameID {
+		if startID, ok := s.LWW["game:"+g.GameID+":start"]; ok && ev.EventID < startID {
+			return nil
+		}
 	}
 	if !claimLWW(s, "game:"+p.GameID+":start", ev.EventID) {
 		return nil
@@ -457,7 +476,9 @@ func applyGameFinished(s *RoomState, ev ScoreEvent) error {
 		return nil
 	}
 	if p.GameID != "" && p.GameID != g.GameID {
-		// Finish for a match that has already been replaced.
+		// Finish for a match that has already been replaced: a deliberate no-op
+		// (testdata/fixtures/stale_and_noop.json pins it). A replaced game never
+		// reaches the ledger, so the matching finish must not either.
 		return nil
 	}
 	if p.Winners == nil {
@@ -498,7 +519,12 @@ func applyGameFinished(s *RoomState, ev ScoreEvent) error {
 	for _, w := range winners {
 		isWinner[w] = true
 	}
-	for _, pid := range g.Participants {
+	// The ledger books the union of participants and winners: a winner listed
+	// outside participants (allowed -- GAME_STARTED does not require membership)
+	// must still count, or the evening ledger silently under-counts and the
+	// finish slot cannot be rewritten afterwards.
+	booked := make(map[string]bool, len(g.Participants)+len(winners))
+	book := func(pid string) {
 		st, ok := s.EveningLedger[pid]
 		if !ok {
 			st = &EveningStats{}
@@ -512,6 +538,18 @@ func applyGameFinished(s *RoomState, ev ScoreEvent) error {
 			st.Wins++
 		default:
 			st.Losses++
+		}
+	}
+	for _, pid := range g.Participants {
+		if !booked[pid] {
+			booked[pid] = true
+			book(pid)
+		}
+	}
+	for _, w := range winners {
+		if !booked[w] {
+			booked[w] = true
+			book(w)
 		}
 	}
 	s.ActiveGame = nil

@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
-import { fold, sortEvents } from '../fold'
+import { fold, normalizeState, sortEvents } from '../fold'
 import { applyEvent } from '../reduce'
-import { EventTypes, ScoreEvent, generateRoomCode, newRoomState, validRoomCode } from '../types'
+import {
+  EventTypes,
+  RoomState,
+  ScoreEvent,
+  generateRoomCode,
+  newRoomState,
+  newRoundData,
+  validRoomCode,
+} from '../types'
 
 function ev(eventID: string, seq: number, type: ScoreEvent['type'], payload = {}): ScoreEvent {
   return { event_id: eventID, room_code: 'K7M9', seq, actor_id: 'cli_test', type, payload }
@@ -78,5 +86,51 @@ describe('room codes', () => {
   it('rejects a missing code instead of throwing on it', () => {
     expect(validRoomCode(null as unknown as string)).toBe(false)
     expect(validRoomCode(undefined as unknown as string)).toBe(false)
+  })
+})
+
+describe('normalizeState', () => {
+  it('repairs nulls one level down, exactly like domain.Normalize', () => {
+    // The same raw snapshot Go's TestNormalizeRepairsNestedNulls folds: a null
+    // at every depth the reducer dereferences. Go replaces those entries rather
+    // than throwing, so the mirror must replace them the same way -- including
+    // the fabricated round number -- or the canonical states diverge.
+    const raw = JSON.parse(`{
+      "room_code": "K7M9",
+      "roster": { "p_ana": null },
+      "player_order": null,
+      "evening_ledger": { "p_ana": null },
+      "completed_games": [null],
+      "active_game": {
+        "engine": "round_ledger",
+        "rounds": [null],
+        "counters": { "p_ana": null },
+        "categories": { "p_ana": null }
+      },
+      "lww": null
+    }`) as RoomState
+
+    const got = normalizeState(raw)
+
+    expect(got.roster.p_ana).toEqual({ id: 'p_ana', name: '', color: '', active: false })
+    expect(got.evening_ledger.p_ana).toEqual({ wins: 0, losses: 0, draws: 0, games_played: 0 })
+    expect(got.completed_games[0]).toEqual({
+      game_id: '',
+      template_id: '',
+      title: '',
+      winners: [],
+      final_scores: {},
+      finished_at: '',
+    })
+    expect(got.active_game?.rounds[0]).toEqual(newRoundData(1))
+    expect(got.active_game?.counters.p_ana).toEqual({})
+    expect(got.active_game?.categories.p_ana).toEqual({})
+    expect(got.player_order).toEqual([])
+    expect(got.lww).toEqual({})
+    // And the repaired state survives a fold, which is where a null round used
+    // to panic.
+    expect(() =>
+      fold(got, [ev('01J000000000000000000000A', 1, EventTypes.ScoreDelta, { round: 1, player_id: 'p_ana', delta: 2 })]),
+    ).not.toThrow()
   })
 })
