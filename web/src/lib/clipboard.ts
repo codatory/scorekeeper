@@ -18,7 +18,12 @@ export async function copyText(text: string): Promise<boolean> {
     area.style.opacity = '0'
     document.body.appendChild(area)
     try {
+      // iOS Safari's select() frequently no-ops on a readonly textarea, so the
+      // selection range is set explicitly. The 16px font size keeps iOS from
+      // auto-zooming the page while the invisible element is focused.
+      area.style.fontSize = '16px'
       area.select()
+      area.setSelectionRange(0, text.length)
       // execCommand reports whether the command is supported, not whether the
       // bytes landed, so a false here is a real failure but a true is not a
       // receipt. It is the only signal the legacy path gives.

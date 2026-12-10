@@ -33,6 +33,14 @@ describe('parsePath', () => {
     expect(parsePath('/tv/K7M9/deep')).toEqual({ name: 'unknown', path: '/tv/K7M9/deep' })
     expect(parsePath('/K7M9/roster')).toEqual({ name: 'unknown', path: '/K7M9/roster' })
   })
+
+  it('routes a URL that carries a query or fragment', () => {
+    // A hand-edited or shared URL like /K7M9?join=1 must still reach the
+    // room: the query is not part of the route.
+    expect(parsePath('/K7M9?join=1')).toEqual({ name: 'room', code: 'K7M9' })
+    expect(parsePath('/tv/K7M9#top')).toEqual({ name: 'tv', code: 'K7M9' })
+    expect(parsePath('/K7M9/recap?x=1')).toEqual({ name: 'recap', code: 'K7M9' })
+  })
 })
 
 describe('paths', () => {

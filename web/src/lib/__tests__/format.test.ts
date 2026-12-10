@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { formatClock, formatDate } from '../format'
+import { formatClock, formatDate, formatDelta } from '../format'
+
+describe('formatDelta', () => {
+  it('prints a negative that rounds to zero as plain zero', () => {
+    // An aligned column of deltas should never show a minus sign next to
+    // nothing.
+    expect(formatDelta(-0.04)).toBe('0')
+    expect(formatDelta(-0.0001)).toBe('0')
+  })
+
+  it('keeps the sign on a real negative', () => {
+    expect(formatDelta(-5)).toBe('\u22125')
+    expect(formatDelta(-0.4)).toBe('\u22120.4')
+    expect(formatDelta(3)).toBe('+3')
+    expect(formatDelta(0)).toBe('0')
+  })
+})
 
 describe('date formatting', () => {
   it('prints nothing for an absent or unparseable stamp', () => {

@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react'
-import { Engines, RoomState } from '../domain/types'
+import { Engines, RoomState, type EngineKind } from '../domain/types'
 import { TEMPLATES, configDefaults, templateById, type TemplateOption } from '../templates'
 import { cardProgression, parseOhHellConfig, roundCount } from '../domain/ohhell'
 import { startGame, type Action } from '../state/actions'
 import { Button, Field, PlayerToken, Select, TextInput } from './ui'
 import { cx } from '../lib/cx'
 
-const ENGINE_LABEL: Record<string, string> = {
+// Keyed by the engine union, not string: a new engine with no label here is a
+// type error, not a silent fallback.
+const ENGINE_LABEL: Record<EngineKind, string> = {
   [Engines.RoundLedger]: 'Round ledger',
   [Engines.BidAndTrick]: 'Bid & trick',
   [Engines.LiveCounter]: 'Live counters',

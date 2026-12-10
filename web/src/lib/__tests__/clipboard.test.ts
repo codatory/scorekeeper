@@ -15,7 +15,13 @@ describe('copyText', () => {
     removed.length = 0
     vi.stubGlobal('navigator', {})
     vi.stubGlobal('document', {
-      createElement: () => ({ style: {}, setAttribute: () => undefined, select: () => undefined }),
+      createElement: () => ({
+        style: {},
+        setAttribute: () => undefined,
+        select: () => undefined,
+        setSelectionRange: () => undefined,
+        value: '',
+      }),
       body: {
         appendChild: () => undefined,
         removeChild: (node: unknown) => removed.push(node),

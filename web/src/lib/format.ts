@@ -8,8 +8,14 @@ export function formatScore(value: number): string {
 
 /** A delta always carries its sign, with a real minus so columns stay even. */
 export function formatDelta(value: number): string {
+  // A negative that rounds to zero prints as plain '0': an aligned column of
+  // deltas should never show a minus sign next to nothing. formatScore rounds
+  // the magnitude, so the check is on the formatted result.
+  if (value < 0) {
+    const formatted = formatScore(Math.abs(value))
+    return formatted === '0.0' ? '0' : `\u2212${formatted}`
+  }
   if (value > 0) return `+${formatScore(value)}`
-  if (value < 0) return `\u2212${formatScore(Math.abs(value))}`
   return '0'
 }
 

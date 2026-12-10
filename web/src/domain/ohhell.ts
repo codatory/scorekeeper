@@ -45,9 +45,14 @@ function pick<T extends string>(value: unknown, allowed: readonly T[], fallback:
 
 function intIn(value: unknown, min: number, max: number, fallback: number): number {
   // Config arrives from JSON and from setup forms, so numeric strings are legal -- but
-  // Number(null), Number('') and Number([]) are all 0, so an absent value must not be
-  // read as a deliberate zero.
-  if (value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0)) {
+  // Number(null), Number(''), Number(' ') and Number([]) are all 0, so an absent or
+  // blank value must not be read as a deliberate zero.
+  if (
+    value === null ||
+    value === undefined ||
+    (typeof value === 'string' && value.trim() === '') ||
+    (Array.isArray(value) && value.length === 0)
+  ) {
     return fallback
   }
   const n = Number(value)
@@ -99,7 +104,9 @@ export function cardProgression(config: OhHellConfig): number[] {
   const max = config.max_cards
   switch (config.round_progression) {
     case 'custom':
-      return config.card_counts
+      // A copy: callers must not be able to mutate the shared config by
+      // pushing onto the returned array.
+      return [...config.card_counts]
     case 'descending':
       return down(max, 1)
     case 'pyramid_down_up':
