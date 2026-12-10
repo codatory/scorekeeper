@@ -156,16 +156,27 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	// joiner has not been sent yet.
 	welcome, snapshot, tail := rm.CatchUp(hello.LastSeq)
 	client.caughtUp = welcome.CurrentSeq
+	// A catch-up write failure kills the connection, and the peer deserves to
+	// know why: a silent return is indistinguishable from a clean peer-left in
+	// the logs, and the distinct close reason tells a client that reconnecting
+	// with its last_seq will catch up rather than resync.
+	failCatchUp := func(stage string, err error) {
+		s.log.Warn("catch-up write failed", "room", code, "client", client.id, "stage", stage, "err", err)
+		closeWithCode(conn, websocket.StatusInternalError, "catch-up failed")
+	}
 	if err := writeFrame(ctx, conn, welcome); err != nil {
+		failCatchUp("welcome", err)
 		return
 	}
 	if snapshot != nil {
 		if err := writeFrame(ctx, conn, *snapshot); err != nil {
+			failCatchUp("snapshot", err)
 			return
 		}
 	}
 	if len(tail) > 0 {
 		if err := writeFrame(ctx, conn, protocol.Events(tail)); err != nil {
+			failCatchUp("tail", err)
 			return
 		}
 	}
@@ -319,7 +330,11 @@ func (s *Server) handleFrame(ctx context.Context, client *wsClient, code string,
 				client.Send(protocol.Rejected(protocol.ErrBadRequest, rej.Error(), []string{rej.EventID}))
 				return nil
 			}
-			client.Send(protocol.Failure(protocol.ErrBadRequest, "events rejected: "+err.Error()))
+			// The full error is logged above; the client only gets a fixed string.
+			// err.Error() from room/store can carry bbolt internals (file paths,
+			// transaction wording) to an unauthenticated peer, and none of it is
+			// actionable for the sender.
+			client.Send(protocol.Failure(protocol.ErrInternal, "events could not be applied"))
 			return nil
 		}
 		// An event the server already had earns no broadcast echo, so the sender

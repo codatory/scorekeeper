@@ -310,25 +310,52 @@ func (s *Server) Drain(ctx context.Context) error {
 }
 
 // clientIP is the address the rate limiter keys on. X-Forwarded-For is only
-// believed when the request really did arrive through a proxy: the header is
+// believed when the request arrived from a loopback proxy: the header is
 // client-supplied, and honouring it from anywhere lets every client pick its own
-// bucket and opt out of the limit entirely.
+// bucket and opt out of the limit entirely. The private ranges stay excluded on
+// purpose -- the common deployment is a phone hitting the binary directly on the
+// LAN, and those clients must not be able to launder their identity.
 func clientIP(r *http.Request) string {
 	source := r.RemoteAddr
 	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
 		source = host
 	}
 	if xff := r.Header.Get("X-Forwarded-For"); xff != "" && fromProxy(source) {
-		first, _, _ := strings.Cut(xff, ",")
-		return strings.TrimSpace(first)
+		return rightmostClient(xff, source)
+	}
+	return source
+}
+
+// rightmostClient walks the header from the right and stops at the first entry
+// that is not a trusted (loopback) hop: behind a real proxy the rightmost entry
+// is what the proxy recorded, while everything to its left was supplied by the
+// original client. If no entry survives the walk, the direct source is the best
+// answer there is.
+func rightmostClient(xff, source string) string {
+	parts := strings.Split(xff, ",")
+	for i := len(parts) - 1; i >= 0; i-- {
+		entry := strings.TrimSpace(parts[i])
+		if entry == "" {
+			continue
+		}
+		ip := net.ParseIP(entry)
+		if ip == nil {
+			// Not an address at all: stop rather than carry junk into the bucket.
+			break
+		}
+		if ip.IsLoopback() {
+			continue
+		}
+		return entry
 	}
 	return source
 }
 
 // fromProxy reports whether a request that arrived from ip can be carrying a
-// genuine proxy header: loopback and the private ranges a reverse proxy plausibly
-// sits on, and nothing else.
+// genuine proxy header: only loopback. A reverse proxy on this host appends the
+// real client to X-Forwarded-For; a peer anywhere else on the network -- private
+// ranges included -- is on its own and cannot pick its own bucket.
 func fromProxy(ip string) bool {
 	addr := net.ParseIP(ip)
-	return addr != nil && (addr.IsLoopback() || addr.IsPrivate())
+	return addr != nil && addr.IsLoopback()
 }

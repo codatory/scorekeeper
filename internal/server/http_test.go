@@ -104,12 +104,24 @@ func TestClientIPOnlyTrustsForwardedForFromAProxy(t *testing.T) {
 		}
 	})
 
+	t.Run("private peer is not a proxy", func(t *testing.T) {
+		// The common deployment is a phone hitting the binary directly on the LAN.
+		// Trusting every private range let any of those clients rotate its own
+		// bucket key through the header and opt out of the room cap.
+		req := httptest.NewRequest(http.MethodGet, "/api/health", nil)
+		req.RemoteAddr = "192.168.1.50:5555"
+		req.Header.Set("X-Forwarded-For", "1.1.1.1")
+		if got := clientIP(req); got != "192.168.1.50" {
+			t.Errorf("clientIP = %q, want the real peer address", got)
+		}
+	})
+
 	t.Run("behind a proxy on loopback", func(t *testing.T) {
 		req := httptest.NewRequest(http.MethodGet, "/api/health", nil)
 		req.RemoteAddr = "127.0.0.1:43210"
 		req.Header.Set("X-Forwarded-For", "203.0.113.9, 70.41.3.18")
-		if got := clientIP(req); got != "203.0.113.9" {
-			t.Errorf("clientIP = %q, want the first hop the proxy appended", got)
+		if got := clientIP(req); got != "70.41.3.18" {
+			t.Errorf("clientIP = %q, want the hop the trusted proxy appended, not the client-supplied entry", got)
 		}
 	})
 

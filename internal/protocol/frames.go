@@ -138,6 +138,17 @@ func ValidateHello(f ClientFrame) error {
 	if f.ClientID == "" {
 		return fmt.Errorf("%w: client_id is required", ErrBadHello)
 	}
+	// The id goes straight into logs and the hub key. Bound its length and keep
+	// control characters out: an unauthenticated peer must not be able to write
+	// unbounded or multi-line data into the operator's logs.
+	if len(f.ClientID) > 64 {
+		return fmt.Errorf("%w: client_id is too long (max 64 bytes)", ErrBadHello)
+	}
+	for _, r := range f.ClientID {
+		if r < 0x20 || r == 0x7f {
+			return fmt.Errorf("%w: client_id contains control characters", ErrBadHello)
+		}
+	}
 	switch f.Mode {
 	case "", ModePlayer, ModeTV:
 		return nil

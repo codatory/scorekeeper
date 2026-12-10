@@ -80,8 +80,14 @@ func run() error {
 	})
 
 	httpServer := &http.Server{
-		Handler:           srv.Handler(),
+		Handler: srv.Handler(),
+		// Only ReadHeaderTimeout was set, so a client could dribble bytes or hold
+		// idle connections open indefinitely -- and --lan-qr advertises the port to
+		// every device on the LAN. WriteTimeout stays unset on purpose: it would
+		// kill the long-lived upgraded WebSocket responses.
 		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		IdleTimeout:       120 * time.Second,
 	}
 	listener, err := net.Listen("tcp", *listen)
 	if err != nil {
@@ -133,11 +139,15 @@ func run() error {
 		log.Warn("websocket drain", "err", err)
 	}
 
-	if err := mgr.Close(); err != nil {
-		log.Error("manager close", "err", err)
+	// A failed Close means the in-memory tails were not flushed and the store did
+	// not close cleanly: persisted state may be lost. The exit code has to carry
+	// it, or a supervisor sees a clean shutdown over a persistence failure.
+	closeErr := mgr.Close()
+	if closeErr != nil {
+		log.Error("manager close", "err", closeErr)
 	}
 	log.Info("bye")
-	return serveFailure
+	return errors.Join(serveFailure, closeErr)
 }
 
 func splitPatterns(raw string) []string {
@@ -154,6 +164,10 @@ func splitPatterns(raw string) []string {
 // scannable QR for the first non-loopback IPv4 it finds.
 func printLANQR(addr net.Addr, log *slog.Logger) {
 	port := portOf(addr)
+	if port <= 0 {
+		log.Warn("--lan-qr could not derive the listening port; skipping the QR", "addr", addr.String())
+		return
+	}
 	urls := make([]string, 0, 2)
 	for _, ip := range lanAddresses() {
 		urls = append(urls, fmt.Sprintf("http://%s:%d", ip, port))
@@ -169,15 +183,21 @@ func printLANQR(addr net.Addr, log *slog.Logger) {
 	}
 }
 
+// portOf reports the TCP port actually being served. Deriving it from the
+// listener matters under -listen :0, where a hardcoded fallback would print a
+// URL and a QR pointing at a port nothing serves. A port that cannot be derived
+// reports -1 and the caller omits the QR rather than inventing an address.
 func portOf(addr net.Addr) int {
-	if host, port, err := net.SplitHostPort(addr.String()); err == nil {
-		_ = host
+	if tcpAddr, ok := addr.(*net.TCPAddr); ok {
+		return tcpAddr.Port
+	}
+	if _, port, err := net.SplitHostPort(addr.String()); err == nil {
 		var p int
 		if _, err := fmt.Sscanf(port, "%d", &p); err == nil {
 			return p
 		}
 	}
-	return 8080
+	return -1
 }
 
 func lanAddresses() []net.IP {

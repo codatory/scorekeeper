@@ -3,10 +3,29 @@ package protocol
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/codatory/scorekeeper/internal/domain"
 )
+
+func TestValidateHelloBoundsClientID(t *testing.T) {
+	// The id goes straight into logs and the hub key: an unauthenticated peer
+	// must not be able to write unbounded or multi-line data into the operator's
+	// logs.
+	normal := ClientFrame{Op: OpHello, RoomCode: "ABCD", ClientID: "01JDEVICE0000000000000000"}
+	if err := ValidateHello(normal); err != nil {
+		t.Fatalf("a normal device id was refused: %v", err)
+	}
+	tooLong := ClientFrame{Op: OpHello, RoomCode: "ABCD", ClientID: strings.Repeat("x", 65)}
+	if err := ValidateHello(tooLong); err == nil {
+		t.Error("a 65-byte client_id was accepted")
+	}
+	control := ClientFrame{Op: OpHello, RoomCode: "ABCD", ClientID: "cli\nforged"}
+	if err := ValidateHello(control); err == nil {
+		t.Error("a client_id with a newline was accepted")
+	}
+}
 
 // The envelope check promises a JSON object. Unmarshal accepts the literal null
 // by leaving the probe map nil, so without an explicit nil check a "payload":
