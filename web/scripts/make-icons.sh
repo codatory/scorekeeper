@@ -16,6 +16,10 @@ brass='#E0A83B'
 ivory='#F7F3E9'
 crimson='#B83227'
 
+command -v fc-match >/dev/null 2>&1 || {
+	echo "need fontconfig (fc-match) on PATH to locate a font with the spade glyph" >&2
+	exit 1
+}
 font=$(fc-match -f '%{file}' 'DejaVu Sans' 2>/dev/null || true)
 if [ ! -f "$font" ]; then
 	echo "need a font with the spade glyph (DejaVu Sans) to draw the icons" >&2

@@ -4,6 +4,9 @@
 # fresh clone without a global Go or bun install beyond mise itself.
 
 GO     := mise exec -- go
+# Its own variable: $(GO)fmt only works while GO happens to end in "go", and a
+# fmt that silently breaks is worse than no fmt.
+GOFMT  := mise exec -- gofmt
 BUN    := mise exec -- bun
 BIN    := bin/scorekeeper
 
@@ -19,10 +22,18 @@ build: web
 ## web: install frontend dependencies and build web/dist
 web: web/dist/index.html
 
+# Dependencies install once per lockfile change, so test-web and typecheck work
+# on a fresh clone without each target re-running install -- and without any
+# target assuming node_modules already exists.
+web/node_modules/.scorekeeper-deps: web/package.json web/bun.lock
+	cd web && $(BUN) install --frozen-lockfile
+	touch $@
+
 # `build` depends on this, so without real prerequisites every `make run` and
-# `make e2e` paid for a full frontend rebuild and a fresh dependency install.
-web/dist/index.html: $(shell find web/src web/public -type f) web/index.html web/vite.config.ts web/package.json web/bun.lock
-	cd web && $(BUN) install --frozen-lockfile && $(BUN) run build
+# `make e2e` paid for a full frontend rebuild. tsconfig is a prerequisite too:
+# a type-only change still has to invalidate the embedded bundle.
+web/dist/index.html: $(shell find web/src web/public -type f 2>/dev/null) web/index.html web/vite.config.ts web/tsconfig.json web/package.json web/bun.lock web/node_modules/.scorekeeper-deps
+	cd web && $(BUN) run build
 
 ## test: run both suites
 test: test-go test-web
@@ -32,16 +43,16 @@ test-go:
 	$(GO) test ./...
 
 ## test-web: vitest
-test-web:
+test-web: web/node_modules/.scorekeeper-deps
 	cd web && $(BUN) run test
 
 ## typecheck: tsc --noEmit over the frontend
-typecheck:
+typecheck: web/node_modules/.scorekeeper-deps
 	cd web && $(BUN) x tsc --noEmit
 
 ## vet: gofmt check plus go vet
 vet:
-	@unfmt=$$($(GO)fmt -l .); test -z "$$unfmt" || { echo "$$unfmt"; echo "run: mise exec -- gofmt -w ."; exit 1; }
+	@unfmt=$$($(GOFMT) -l .); test -z "$$unfmt" || { echo "$$unfmt"; echo "run: mise exec -- gofmt -w ."; exit 1; }
 	$(GO) vet ./...
 
 ## run: build and serve on :8080

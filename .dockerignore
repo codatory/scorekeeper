@@ -12,7 +12,6 @@ testdata
 **/*.db-*
 **/*.log
 **/node_modules
-web/node_modules
 web/dist
 web/dev-dist
 Dockerfile
@@ -24,6 +23,15 @@ README.md
 **/.env
 **/.env.*
 **/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.p8
+**/.ssh
+**/id_rsa*
+**/id_ed25519*
+**/secrets.json
+**/credentials.json
 **/.idea
 **/.vscode
 **/.DS_Store

@@ -20,5 +20,16 @@ web/dev-dist/
 .DS_Store
 .env
 .env.*
+!.env.example
 *.pem
 *.key
+*.p12
+*.pfx
+*.p8
+.ssh/
+id_rsa*
+id_ed25519*
+id_ecdsa*
+id_dsa*
+secrets.json
+credentials.json
