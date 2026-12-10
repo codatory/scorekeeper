@@ -194,11 +194,34 @@ function deleteOutboxWhere(
   request.onsuccess = () => {
     const cursor = request.result
     if (!cursor) {
-      then?.()
+      try {
+        then?.()
+      } catch {
+        // A throw here would otherwise escape the event handler as an uncaught
+        // error while the deletes already issued commit: the caller would see
+        // success with the replacements silently lost. Abort instead, so
+        // completed(tx) surfaces the failure.
+        abortQuietly(store)
+      }
       return
     }
-    if (shouldDelete(cursor.value as OutboxRow)) cursor.delete()
-    cursor.continue()
+    try {
+      if (shouldDelete(cursor.value as OutboxRow)) cursor.delete()
+      cursor.continue()
+    } catch {
+      abortQuietly(store)
+    }
+  }
+}
+
+// abortQuietly aborts the store's transaction when it is still active; a
+// transaction that already finished has nothing left to abort, and the error
+// from trying is not the one worth reporting.
+function abortQuietly(store: IDBObjectStore): void {
+  try {
+    store.transaction.abort()
+  } catch {
+    // Already committed or aborted.
   }
 }
 

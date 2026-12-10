@@ -106,6 +106,34 @@ describe('optimistic apply', () => {
   })
 })
 
+// --- server acknowledgement of deduped resends -----------------------------
+
+describe('ack', () => {
+  it('retires resent events when the server acknowledges them', async () => {
+    const h = await acknowledged(await online())
+    h.client.append(tap(2, 5))
+    await h.client.flush()
+    expect(h.client.pendingCount).toBe(1)
+
+    // Another tab sharing this outbox already sent the same event; the server
+    // deduped this resend, so no echo will ever come back for it.
+    h.sock().receive({ op: 'ACK', acknowledged: [uid(2)] })
+
+    expect(h.client.pendingCount).toBe(0)
+  })
+
+  it('keeps events the server did not acknowledge', async () => {
+    const h = await acknowledged(await online())
+    h.client.append(tap(2, 5))
+    await h.client.flush()
+
+    // The ACK names a different event: this client's pending tap stays.
+    h.sock().receive({ op: 'ACK', acknowledged: [uid(99)] })
+
+    expect(h.client.pendingCount).toBe(1)
+  })
+})
+
 // --- debounce, max-wait and coalescing on the wire -------------------------
 
 describe('batching', () => {

@@ -104,6 +104,16 @@ export function useRoom(code: string, options: { mode?: 'player' | 'tv'; local?:
       // A local table has no socket to open; the outbox simply keeps growing
       // until someone goes live.
       if (!local) client.start()
+    }).catch((err: unknown) => {
+      // Hydrate can reject (IndexedDB blocked or corrupted, quota): without a
+      // handler the chain ends in an unhandled rejection, `ready` stays false
+      // forever and the page sits on the loading state with no explanation.
+      if (cancelled) return
+      setError({
+        code: 'hydrate_failed',
+        message: err instanceof Error ? err.message : 'Could not open this room.',
+      })
+      setReady(true)
     })
 
     const retry = () => clientRef.current?.retryNow()
@@ -169,6 +179,11 @@ export function useRoom(code: string, options: { mode?: 'player' | 'tv'; local?:
         if (client) {
           await client.settled()
           client.stop()
+          // The ref must not keep pointing at a torn-down client: dispatch,
+          // undo and retry would all append into a dead object with no
+          // feedback. The caller navigates to the new room, whose effect
+          // hydrates a fresh client.
+          if (clientRef.current === client) clientRef.current = null
         }
         // The offline outbox is the whole game so far -- nothing was ever
         // confirmed -- so replaying it into the new room reproduces the table

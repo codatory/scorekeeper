@@ -45,6 +45,7 @@ export interface ServerFrame {
   code?: string
   message?: string
   rejected?: string[]
+  acknowledged?: string[]
 }
 
 export interface SyncClientOptions {
@@ -351,9 +352,16 @@ export class SyncClient {
         if (frame.events) this.applyRemote(frame.events)
         return
 
+      case 'ACK':
+        // The server already had these ids when they arrived. A deduped resend
+        // earns no broadcast echo, so the outbox has to retire them here: this
+        // is what clears the pending dot and retires events a snapshot absorbed.
+        if (frame.acknowledged?.length) this.dropEventIds(frame.acknowledged)
+        return
+
       case 'ERROR': {
         const code = frame.code ?? 'ERROR'
-        if (frame.rejected?.length) this.dropRejected(frame.rejected)
+        if (frame.rejected?.length) this.dropEventIds(frame.rejected)
         this.fail(code, frame.message ?? code)
         if (code === 'ROOM_NOT_FOUND' || code === 'ROOM_FULL') {
           // Retrying cannot fix either of these, so stop hammering the door.
@@ -404,14 +412,16 @@ export class SyncClient {
       try {
         applyEvent(this.base, event)
       } catch (err) {
-        // One malformed event from another client must not wedge this one. The
-        // watermark deliberately stays behind it so a reconnect asks for it again.
+        // One malformed event from another client must not wedge this one. An
+        // event that throws here is unappliable on this client even though the
+        // server applied it -- the two reducers disagree, which is a parity
+        // violation -- so "ask for it again" can only produce the same throw.
+        // The watermark moves on, the failure is reported, and the divergence
+        // self-heals: the next snapshot past this seq replaces base wholesale.
         this.fail('EVENT_REJECTED', `${event.event_id}: ${String(err)}`)
         continue
       }
       // The watermark only moves to a seq that is provably folded into base.
-      // Moving it past a rejected event would tell both the snapshot path and the
-      // duplicate-echo skip that the fold happened, losing that event for good.
       if (seq > maxSeq) maxSeq = seq
       confirmed = this.drop(event.event_id) || confirmed
       folded = true
@@ -432,7 +442,7 @@ export class SyncClient {
     return this.inFlight.length + this.buffer.length !== before
   }
 
-  private dropRejected(eventIds: string[]): void {
+  private dropEventIds(eventIds: string[]): void {
     const gone = new Set(eventIds)
     this.inFlight = this.inFlight.filter((e) => !gone.has(e.event_id))
     this.buffer = this.buffer.filter((e) => !gone.has(e.event_id))
