@@ -29,13 +29,19 @@ type hub struct {
 }
 
 func newHub(max int) *hub {
+	if max <= 0 {
+		// A non-positive cap is a mistake at the flag, not a request for
+		// unlimited: one room must never hold unbounded sockets. Same shape as
+		// newDedup, which clamps rather than disabling.
+		max = DefaultConfig().MaxPeers
+	}
 	return &hub{subs: map[string]Subscriber{}, max: max}
 }
 
 func (h *hub) add(sub Subscriber) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.max > 0 && len(h.subs) >= h.max {
+	if len(h.subs) >= h.max {
 		return ErrRoomFull
 	}
 	h.subs[sub.ID()] = sub
@@ -50,8 +56,16 @@ func (h *hub) remove(id string) {
 
 func (h *hub) broadcast(frame protocol.ServerFrame) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
+	subs := make([]Subscriber, 0, len(h.subs))
 	for _, sub := range h.subs {
+		subs = append(subs, sub)
+	}
+	h.mu.Unlock()
+	// Send with the lock released. Send is an external call: a subscriber that
+	// cannot keep up closes itself and calls back into remove, which would
+	// deadlock on a non-reentrant mutex, and one slow peer would otherwise stall
+	// delivery to every other peer in the room.
+	for _, sub := range subs {
 		sub.Send(frame)
 	}
 }

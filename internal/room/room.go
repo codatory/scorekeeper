@@ -1,6 +1,7 @@
 package room
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"sync"
@@ -54,7 +55,11 @@ type Room struct {
 	log   *slog.Logger
 	hub   *hub
 
+	// mu guards the in-memory state, wmu serialises writers so they can do their
+	// bbolt I/O without mu held. Take wmu before mu, never the other way round.
 	mu          sync.Mutex
+	wmu         sync.Mutex
+	closed      bool
 	meta        store.Meta
 	state       *domain.RoomState
 	snapState   *domain.RoomState
@@ -65,7 +70,7 @@ type Room struct {
 	now         func() time.Time
 }
 
-func newRoom(st *store.Store, cfg Config, log *slog.Logger, meta store.Meta, state *domain.RoomState, tail []domain.ScoreEvent, seen []string) *Room {
+func newRoom(st *store.Store, cfg Config, log *slog.Logger, meta store.Meta, state *domain.RoomState, tail []domain.ScoreEvent, seen []string) (*Room, error) {
 	if state == nil {
 		state = domain.NewRoomState(meta.RoomCode)
 	}
@@ -91,12 +96,13 @@ func newRoom(st *store.Store, cfg Config, log *slog.Logger, meta store.Meta, sta
 		r.snapState = state.Clone()
 	}
 	// The snapshot only covers events up to meta.SnapSeq, so the tail has to be
-	// folded on top before the room is usable. Skipping this would leave RAM
-	// behind the log and the next compaction would snapshot a state that quietly
-	// lost every uncompacted event.
+	// folded on top before the room is usable.
 	if len(tail) > 0 {
 		if _, err := domain.Fold(state, tail); err != nil {
-			log.Error("tail replay failed", "room", meta.RoomCode, "err", err)
+			// Serving the room anyway would make the loss permanent: the next
+			// compaction snapshots this state, drops the events from the log and
+			// marks their ids seen, so a resend is dropped too.
+			return nil, fmt.Errorf("room %s: tail replay failed: %w", meta.RoomCode, err)
 		}
 	}
 	// Replay suppression has to survive a restart: the ring from the last
@@ -108,7 +114,7 @@ func newRoom(st *store.Store, cfg Config, log *slog.Logger, meta store.Meta, sta
 	for _, ev := range tail {
 		r.dedup.add(ev.EventID)
 	}
-	return r
+	return r, nil
 }
 
 func (r *Room) Code() string { return r.code }
@@ -172,57 +178,88 @@ func (e *RejectedEventError) Error() string {
 
 func (e *RejectedEventError) Unwrap() error { return e.Err }
 
+// ErrRoomClosed reports a write against a room the manager has already shut
+// down, whose store may be closed with it.
+var ErrRoomClosed = errors.New("room: room is closed")
+
 // Ingest assigns canonical sequence numbers, folds, persists and reports the
 // events that actually applied. Replays of a known event_id are dropped, which
 // is what makes a resend after a lost ACK harmless.
 func (r *Room) Ingest(events []domain.ScoreEvent) ([]domain.ScoreEvent, error) {
+	// wmu serialises writers so bbolt I/O never happens under mu; mu only ever
+	// covers the in-memory fold and publishing it. Take wmu first, always.
+	r.wmu.Lock()
+	defer r.wmu.Unlock()
+
+	// SortEvents sorts in place, so the caller's slice gets a copy of its own: a
+	// handler that keeps the batch for its retry queue must not watch it reorder
+	// underneath it.
+	batch := make([]domain.ScoreEvent, len(events))
+	copy(batch, events)
+	domain.SortEvents(batch)
+
+	// The fold runs on a candidate, never on the live state, so there is nothing
+	// to roll back: a rejected payload or a failed write simply leaves the room
+	// exactly as it was.
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	if r.closed {
+		r.mu.Unlock()
+		return nil, ErrRoomClosed
+	}
+	candidate := r.state.Clone()
+	candidateMeta := r.meta
 
-	domain.SortEvents(events)
-
-	// Cloning up front keeps the room honest: if a payload turns out to be
-	// unapplicable or the write fails, neither RAM nor bbolt is left half
-	// advanced. Game-night state is small enough that this is free.
-	savedState := r.state.Clone()
-	savedMeta := r.meta
-	savedTail := len(r.tail)
+	// The durable ring is only told about ids once the batch has landed, so a
+	// duplicate inside this batch has to be caught here. It cannot go in the ring
+	// instead: restore-on-failure does not un-tell the ring, so a rolled-back id
+	// would suppress the legitimate resend forever.
+	inBatch := make(map[string]bool, len(batch))
 
 	var applied []domain.ScoreEvent
-	for _, ev := range events {
-		if r.dedup.has(ev.EventID) {
+	for _, ev := range batch {
+		if r.dedup.has(ev.EventID) || inBatch[ev.EventID] {
 			continue
 		}
-		ev.Seq = r.meta.NextSeq + 1
-		if err := domain.ApplyEvent(r.state, ev); err != nil {
-			r.restore(savedState, savedMeta, savedTail)
+		inBatch[ev.EventID] = true
+		ev.Seq = candidateMeta.NextSeq + 1
+		if err := domain.ApplyEvent(candidate, ev); err != nil {
+			r.mu.Unlock()
 			// Naming the offender is what lets the sender drop it; without it a
 			// single malformed payload would be retried on every reconnect forever.
 			return nil, &RejectedEventError{EventID: ev.EventID, Err: err}
 		}
-		r.meta.NextSeq = ev.Seq
-		r.meta.LastActivityAt = r.now()
-		r.tail = append(r.tail, ev)
+		candidateMeta.NextSeq = ev.Seq
+		candidateMeta.LastActivityAt = r.now()
 		applied = append(applied, ev)
 	}
 	if len(applied) == 0 {
+		r.mu.Unlock()
 		return nil, nil
 	}
+	r.mu.Unlock()
 
-	if err := r.store.AppendMany(r.code, r.meta, applied); err != nil {
-		r.restore(savedState, savedMeta, savedTail)
+	// The write happens with mu released, so a loaded disk stalls neither readers
+	// nor the room's other peers.
+	if err := r.store.AppendMany(r.code, candidateMeta, applied); err != nil {
 		return nil, err
 	}
+
+	r.mu.Lock()
+	r.state = candidate
+	r.meta = candidateMeta
+	r.tail = append(r.tail, applied...)
 	for _, ev := range applied {
 		r.dedup.add(ev.EventID)
 	}
 	r.uncompacted += len(applied)
 	r.scheduleIdleLocked()
-
 	// A lifecycle boundary is a natural compaction point: the log below it can
 	// never be needed again, and a new joiner gets one small snapshot.
-	if lifecycleBoundary(applied) || r.uncompacted >= r.cfg.EventCompaction {
-		if err := r.compactLocked(); err != nil {
+	needCompact := lifecycleBoundary(applied) || r.uncompacted >= r.cfg.EventCompaction
+	r.mu.Unlock()
+
+	if needCompact {
+		if err := r.compactUnlocked(); err != nil {
 			r.log.Error("compaction failed", "room", r.code, "err", err)
 		}
 	}
@@ -239,33 +276,43 @@ func lifecycleBoundary(events []domain.ScoreEvent) bool {
 	return false
 }
 
-func (r *Room) restore(state *domain.RoomState, meta store.Meta, tailLen int) {
-	r.state = state
-	r.meta = meta
-	r.tail = r.tail[:tailLen]
-}
-
 // Compact writes a snapshot and drops the compacted events from bbolt and RAM.
 func (r *Room) Compact() error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	return r.compactLocked()
+	r.wmu.Lock()
+	defer r.wmu.Unlock()
+	return r.compactUnlocked()
 }
 
-func (r *Room) compactLocked() error {
-	if r.uncompacted == 0 {
+// compactUnlocked snapshots under mu, writes with mu released and only then
+// publishes. Callers hold wmu, so no other writer can interleave underneath.
+func (r *Room) compactUnlocked() error {
+	r.mu.Lock()
+	if r.closed || r.uncompacted == 0 {
+		r.mu.Unlock()
 		return nil
 	}
-	r.meta.SnapSeq = r.meta.NextSeq
+	// The snapshot covers everything up to NextSeq, but only once bbolt agrees.
+	// Claiming SnapSeq first would leave RAM asserting a snapshot the store never
+	// got, so joiners would be handed the stale state labelled with the new seq
+	// and the next compaction would delete events nothing covers.
+	meta := r.meta
+	meta.SnapSeq = meta.NextSeq
 	snapshot := r.state.Clone()
-	if err := r.store.Compact(r.code, r.meta, snapshot, r.dedup.snapshot(persistSeenLimit)); err != nil {
+	seen := r.dedup.snapshot(persistSeenLimit)
+	r.mu.Unlock()
+
+	if err := r.store.Compact(r.code, meta, snapshot, seen); err != nil {
 		return err
 	}
+
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	// Kept alongside bbolt so a fast joiner is handed the state as of snap_seq
 	// rather than the live state, which already contains the tail it is about to
 	// receive separately.
+	r.meta = meta
 	r.snapState = snapshot
-	r.tail = tailAfter(r.tail, r.meta.SnapSeq)
+	r.tail = tailAfter(r.tail, meta.SnapSeq)
 	r.uncompacted = 0
 	if r.idle != nil {
 		r.idle.Stop()
@@ -290,9 +337,14 @@ func (r *Room) scheduleIdleLocked() {
 	})
 }
 
-func (r *Room) stopIdle() {
+// shutdown stops the idle timer and refuses any later write. Without the flag a
+// compaction that was already scheduled could fire after the sweeper evicted
+// this room, or after a new room claimed the same code, and write the record
+// back into a store that had deliberately dropped it.
+func (r *Room) shutdown() {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.closed = true
 	if r.idle != nil {
 		r.idle.Stop()
 		r.idle = nil
@@ -300,12 +352,13 @@ func (r *Room) stopIdle() {
 }
 
 // flushOnClose compacts before a shutdown so a restart does not replay a long
-// tail of events.
-func (r *Room) flushOnClose() {
-	if err := r.Compact(); err != nil {
-		r.log.Error("shutdown compaction failed", "room", r.code, "err", err)
-	}
-	r.stopIdle()
+// tail of events, and reports the failure rather than swallowing it: if the
+// flush did not land, the tail is still there, which is the very thing the
+// caller was trying to avoid.
+func (r *Room) flushOnClose() error {
+	err := r.Compact()
+	r.shutdown()
+	return err
 }
 
 func tailAfter(events []domain.ScoreEvent, seq uint64) []domain.ScoreEvent {

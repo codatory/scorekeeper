@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sort"
 	"sync"
 	"time"
 
@@ -48,15 +49,26 @@ func NewManager(st *store.Store, cfg Config, log *slog.Logger) (*Manager, error)
 		}
 	}
 
-	loaded, err := st.LoadAll()
+	loaded, skipped, err := st.LoadAll()
 	if err != nil {
 		return nil, err
+	}
+	if len(skipped) > 0 {
+		log.Warn("skipped unreadable rooms on startup", "rooms", skipped)
 	}
 	for code, l := range loaded {
 		if l.Meta.RoomCode == "" {
 			l.Meta.RoomCode = code
 		}
-		m.rooms[code] = newRoom(st, cfg, log, l.Meta, l.State, l.Events, l.Seen)
+		// A room whose tail will not fold stays out of RAM rather than being served
+		// half-replayed: its log is still intact, so it can be repaired instead of
+		// compacted into permanent silence.
+		r, err := newRoom(st, cfg, log, l.Meta, l.State, l.Events, l.Seen)
+		if err != nil {
+			log.Error("room could not be restored", "room", code, "err", err)
+			continue
+		}
+		m.rooms[code] = r
 	}
 	if len(m.rooms) > 0 {
 		log.Info("loaded rooms", "count", len(m.rooms))
@@ -95,48 +107,56 @@ func (m *Manager) Create(name string) (*Room, error) {
 			}
 			return nil, err
 		}
-		r := newRoom(m.store, m.cfg, m.log, meta, domain.NewRoomState(code), nil, nil)
+		r, err := newRoom(m.store, m.cfg, m.log, meta, domain.NewRoomState(code), nil, nil)
+		if err != nil {
+			return nil, err
+		}
 		m.mu.Lock()
 		m.rooms[code] = r
-		m.evictOverCapacityLocked()
+		m.evictOverCapacityLocked(code)
 		m.mu.Unlock()
 		return r, nil
 	}
 	return nil, ErrTooManyRooms
 }
 
-// evictOverCapacityLocked enforces MaxRooms. Rooms with no peers go first; a
-// room someone is actually watching is the last thing to go.
-func (m *Manager) evictOverCapacityLocked() {
+// evictOverCapacityLocked enforces MaxRooms, never evicting `keep` (the room that
+// was just created -- handing a caller a code that no longer resolves is worse
+// than a temporary overrun). Rooms with no peers go first, and a room someone is
+// actually watching is never taken: if that means the cap is exceeded for a
+// while, so be it.
+func (m *Manager) evictOverCapacityLocked(keep string) {
 	if m.cfg.MaxRooms <= 0 || len(m.rooms) <= m.cfg.MaxRooms {
 		return
 	}
-	for len(m.rooms) > m.cfg.MaxRooms {
-		var victim *Room
-		for _, r := range m.rooms {
-			if r.Peers() > 0 {
-				continue
-			}
-			if victim == nil || r.meta.LastActivityAt.Before(victim.meta.LastActivityAt) {
-				victim = r
-			}
+	idle := make([]*Room, 0, len(m.rooms))
+	for code, r := range m.rooms {
+		if code == keep || r.Peers() > 0 {
+			continue
 		}
-		if victim == nil {
-			for _, r := range m.rooms {
-				if victim == nil || r.meta.LastActivityAt.Before(victim.meta.LastActivityAt) {
-					victim = r
-				}
-			}
-		}
-		if victim == nil {
+		idle = append(idle, r)
+	}
+	sort.Slice(idle, func(i, j int) bool {
+		return idle[i].Meta().LastActivityAt.Before(idle[j].Meta().LastActivityAt)
+	})
+	for _, victim := range idle {
+		if len(m.rooms) <= m.cfg.MaxRooms {
 			return
 		}
-		m.log.Warn("evicting room over capacity", "room", victim.code)
-		victim.stopIdle()
-		delete(m.rooms, victim.code)
+		// Delete durably first. Dropping the registry entry while the bucket
+		// survives leaves a room that is unreachable yet still counted, and a
+		// restart would reload the room it just reported evicted.
 		if err := m.store.Delete(victim.code); err != nil {
 			m.log.Error("eviction delete failed", "room", victim.code, "err", err)
+			continue
 		}
+		m.log.Warn("evicting room over capacity", "room", victim.code)
+		victim.shutdown()
+		delete(m.rooms, victim.code)
+	}
+	if len(m.rooms) > m.cfg.MaxRooms {
+		m.log.Warn("room cap exceeded; every other room has live peers",
+			"rooms", len(m.rooms), "cap", m.cfg.MaxRooms)
 	}
 }
 
@@ -207,31 +227,34 @@ func (m *Manager) sweepOnce() int {
 		return 0
 	}
 	cutoff := m.now().Add(-m.cfg.TTL)
-	var stale []string
-	m.mu.RLock()
-	for code, r := range m.rooms {
-		if r.meta.LastActivityAt.Before(cutoff) && r.Peers() == 0 {
-			stale = append(stale, code)
+	// Decide and delete under one write lock. The old read-lock-then-act window
+	// let a room gain a peer or take an event between the check and the delete,
+	// destroying it under live clients. The sweep runs every ten minutes, so
+	// holding the lock across a handful of deletes is the cheaper mistake.
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var stale []*Room
+	for _, r := range m.rooms {
+		if r.Meta().LastActivityAt.Before(cutoff) && r.Peers() == 0 {
+			stale = append(stale, r)
 		}
 	}
-	m.mu.RUnlock()
-
-	for _, code := range stale {
-		if r, ok := m.Get(code); ok {
-			r.stopIdle()
-		}
-		if err := m.store.Delete(code); err != nil && !errors.Is(err, store.ErrRoomNotFound) {
-			m.log.Error("sweep delete failed", "room", code, "err", err)
+	var swept int
+	for _, r := range stale {
+		if err := m.store.Delete(r.code); err != nil && !errors.Is(err, store.ErrRoomNotFound) {
+			m.log.Error("sweep delete failed", "room", r.code, "err", err)
 			continue
 		}
-		m.mu.Lock()
-		delete(m.rooms, code)
-		m.mu.Unlock()
+		r.shutdown()
+		delete(m.rooms, r.code)
+		swept++
 	}
-	return len(stale)
+	return swept
 }
 
-// Close flushes every room so a restart does not replay a long tail.
+// Close flushes every room so a restart does not replay a long tail, and reports
+// the first flush that failed -- a silent one means that tail is still in the log.
 func (m *Manager) Close() error {
 	m.mu.Lock()
 	rooms := make([]*Room, 0, len(m.rooms))
@@ -243,9 +266,14 @@ func (m *Manager) Close() error {
 
 	var firstErr error
 	for _, r := range rooms {
-		r.flushOnClose()
+		// shutdown() marks the room closed, so a goroutine still holding a handle
+		// gets ErrRoomClosed from Ingest instead of writing to a store that is on
+		// its way out.
+		if err := r.flushOnClose(); err != nil && firstErr == nil {
+			firstErr = fmt.Errorf("room %s: shutdown flush: %w", r.code, err)
+		}
 	}
-	if err := m.store.Close(); err != nil {
+	if err := m.store.Close(); err != nil && firstErr == nil {
 		firstErr = fmt.Errorf("room: close store: %w", err)
 	}
 	return firstErr

@@ -190,9 +190,12 @@ func TestLoadAllReadsEveryRoom(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	all, err := st.LoadAll()
+	all, skipped, err := st.LoadAll()
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(skipped) > 0 {
+		t.Fatalf("LoadAll skipped %v, want none", skipped)
 	}
 	if len(all) != 3 {
 		t.Fatalf("LoadAll returned %d rooms, want 3", len(all))

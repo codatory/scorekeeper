@@ -629,3 +629,129 @@ func mustStore(t *testing.T) *store.Store {
 	st, _ := testStore(t)
 	return st
 }
+
+// --- durability and lifecycle regressions ---------------------------------
+
+func TestDuplicateEventIDWithinOneBatchAppliesOnce(t *testing.T) {
+	m := testManager(t, mustStore(t), nil)
+	r := mustCreate(t, m)
+
+	// The durable dedup ring is only told about ids after the batch lands, so a
+	// duplicate inside one batch has to be caught in the loop. SCORE_DELTA sums
+	// are commutative, so folding it twice silently doubles the tap.
+	tap := deltaEvent(2, "p_ana", 3)
+	applied := ingest(t, r, startEvent(1, "g1"), tap, tap)
+
+	if len(applied) != 2 {
+		t.Errorf("applied %d events, want 2: the repeated event_id must not fold twice", len(applied))
+	}
+	if got := anaScore(r); got != 3 {
+		t.Errorf("ana score = %v, want 3: a duplicate id inside one batch doubled the delta", got)
+	}
+}
+
+func TestFailedCompactionLeavesWatermarkAndTailAlone(t *testing.T) {
+	st, _ := testStore(t)
+	m := testManager(t, st, func(c *Config) { c.EventCompaction = 1000 })
+	r := mustCreate(t, m)
+	ingest(t, r, startEvent(1, "g1"))
+	// A game start is a lifecycle boundary and compacts on the spot, so the tail
+	// has to be something else: this leaves exactly one uncompacted event.
+	ingest(t, r, playerEvent(2, "p_cleo", "Cleo"))
+	before := r.Meta().SnapSeq
+	if before == 0 {
+		t.Fatal("the game start should have compacted, so the tail has one event to protect")
+	}
+
+	// Break the durable layer, then compact. Claiming SnapSeq before bbolt
+	// agrees would leave the room asserting a snapshot that was never written:
+	// joiners would be handed the stale state under the new seq, and the next
+	// compaction would delete events nothing covers.
+	if err := st.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.Compact(); err == nil {
+		t.Fatal("compaction against a closed store should fail")
+	}
+	if got := r.Meta().SnapSeq; got != before {
+		t.Errorf("SnapSeq = %d after a failed compaction, want it to stay at %d", got, before)
+	}
+	if _, _, tail := r.CatchUp(before); len(tail) != 1 {
+		t.Errorf("tail holds %d events after a failed compaction, want the 1 still unlogged", len(tail))
+	}
+}
+
+func TestSweepConcurrentWithIngestIsRaceFree(t *testing.T) {
+	m := testManager(t, mustStore(t), func(c *Config) { c.TTL = time.Hour })
+	r := mustCreate(t, m)
+	ingest(t, r, startEvent(1, "g1"))
+
+	// The staleness sweep used to read Room.meta under only the manager lock,
+	// racing Ingest's writes. -race catches it here.
+	var wg sync.WaitGroup
+	for i := 0; i < 20; i++ {
+		wg.Add(2)
+		go func(n int) {
+			defer wg.Done()
+			if _, err := r.Ingest([]domain.ScoreEvent{deltaEvent(100+n, "p_ana", 1)}); err != nil {
+				t.Errorf("ingest: %v", err)
+			}
+		}(i)
+		go func() {
+			defer wg.Done()
+			m.sweepOnce()
+		}()
+	}
+	wg.Wait()
+}
+
+func TestMaxRoomsNeverEvictsARoomWithPeers(t *testing.T) {
+	m := testManager(t, mustStore(t), func(c *Config) { c.MaxRooms = 1 })
+	first := mustCreate(t, m)
+	if err := first.Join(&fakeSub{id: "cli_a"}); err != nil {
+		t.Fatal(err)
+	}
+	// The fallback pass used to delete the oldest room whatever its peer count,
+	// and never protected the room Create is about to hand back.
+	second := mustCreate(t, m)
+	third := mustCreate(t, m)
+
+	if _, ok := m.Get(first.Code()); !ok {
+		t.Error("a room with a live peer was evicted to make room")
+	}
+	if _, ok := m.Get(second.Code()); ok {
+		t.Error("the only peerless room should have been evicted")
+	}
+	if _, ok := m.Get(third.Code()); !ok {
+		t.Error("the room just created must not be evicted by its own Create")
+	}
+}
+
+func TestHubClampsNonPositivePeerCap(t *testing.T) {
+	// -max-peers 0 used to mean "unlimited", the opposite of the guardrail.
+	h := newHub(0)
+	for i := 0; i < DefaultConfig().MaxPeers; i++ {
+		if err := h.add(&fakeSub{id: fmt.Sprintf("cli_%d", i)}); err != nil {
+			t.Fatalf("join %d = %v, want success", i, err)
+		}
+	}
+	if err := h.add(&fakeSub{id: "cli_over"}); err != ErrRoomFull {
+		t.Errorf("join past the clamped cap = %v, want ErrRoomFull", err)
+	}
+}
+
+func TestIngestAfterShutdownIsRefused(t *testing.T) {
+	m := testManager(t, mustStore(t), nil)
+	r := mustCreate(t, m)
+	r.shutdown()
+
+	// A goroutine that still holds the handle must not write to a store that is
+	// on its way out, and a late idle compaction must not resurrect a room the
+	// sweeper removed.
+	if _, err := r.Ingest([]domain.ScoreEvent{startEvent(1, "g1")}); err != ErrRoomClosed {
+		t.Errorf("Ingest after shutdown = %v, want ErrRoomClosed", err)
+	}
+	if err := r.Compact(); err != nil {
+		t.Errorf("Compact after shutdown = %v, want nil (nothing to flush)", err)
+	}
+}

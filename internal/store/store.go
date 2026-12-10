@@ -13,10 +13,12 @@
 package store
 
 import (
+	"bytes"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	bolt "go.etcd.io/bbolt"
@@ -231,6 +233,17 @@ func (s *Store) AppendMany(code string, meta Meta, events []domain.ScoreEvent) e
 // old outbox after a restart must still be told the event already landed, or a
 // commutative SCORE_DELTA would be counted twice.
 func (s *Store) Compact(code string, meta Meta, snapshot *domain.RoomState, seen []string) error {
+	// The deletions below trust meta.SnapSeq completely -- a RoomState carries no
+	// seq of its own to check the claim against -- so refuse the inconsistencies
+	// that are visible from here instead of deleting events no snapshot covers.
+	// shortcut: coverage of the events themselves is the caller's contract;
+	// revisit if a RoomState ever carries its own seq.
+	if snapshot == nil {
+		return fmt.Errorf("store: compact %s: a snapshot is required", code)
+	}
+	if meta.SnapSeq > meta.NextSeq {
+		return fmt.Errorf("store: compact %s: snap_seq %d is ahead of next_seq %d", code, meta.SnapSeq, meta.NextSeq)
+	}
 	return s.db.Update(func(tx *bolt.Tx) error {
 		sub, err := roomBucket(tx, code)
 		if err != nil {
@@ -279,11 +292,16 @@ func (s *Store) Compact(code string, meta Meta, snapshot *domain.RoomState, seen
 }
 
 func compareSeq(a, b []byte) int {
-	return int(binary.BigEndian.Uint64(a) - binary.BigEndian.Uint64(b))
+	// The keys are fixed-width big-endian, so the byte order is the seq order.
+	// Subtracting the decoded values would overflow and invert the comparison.
+	return bytes.Compare(a, b)
 }
 
 // EventsAfter returns the uncompacted tail above seq, in order.
 func (s *Store) EventsAfter(code string, seq uint64) ([]domain.ScoreEvent, error) {
+	if seq == math.MaxUint64 {
+		return nil, nil // nothing can sort above the last seq; seq+1 would wrap to 0
+	}
 	var out []domain.ScoreEvent
 	err := s.db.View(func(tx *bolt.Tx) error {
 		sub, err := roomBucket(tx, code)
@@ -369,8 +387,11 @@ func decodeState(sub *bolt.Bucket) (*domain.RoomState, error) {
 }
 
 // LoadAll reads every room, so a restart can put the whole table back in RAM.
-func (s *Store) LoadAll() (map[string]*Loaded, error) {
+// One room that will not decode must not take the rest of the table down with
+// it, so it is skipped and named in skipped for the caller to report.
+func (s *Store) LoadAll() (map[string]*Loaded, []string, error) {
 	out := map[string]*Loaded{}
+	var skipped []string
 	err := s.db.View(func(tx *bolt.Tx) error {
 		rooms := tx.Bucket(roomsBucket)
 		if rooms == nil {
@@ -383,13 +404,17 @@ func (s *Store) LoadAll() (map[string]*Loaded, error) {
 			}
 			loaded, err := readRoom(sub)
 			if err != nil {
-				return err
+				skipped = append(skipped, string(code))
+				return nil
 			}
 			out[string(code)] = loaded
 			return nil
 		})
 	})
-	return out, err
+	if err != nil {
+		return nil, nil, err
+	}
+	return out, skipped, nil
 }
 
 func (s *Store) Delete(code string) error {
