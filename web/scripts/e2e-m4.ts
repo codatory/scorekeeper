@@ -125,9 +125,26 @@ async function peer(code: string, id: string, mode: 'player' | 'tv' = 'player', 
       }
       ws.onopen = () => socket.onopen?.()
       ws.onmessage = (event) => {
-        const frame = JSON.parse(String(event.data)) as { op: string; snap_seq?: number }
+        const raw = String(event.data)
+        let frame: { op: string; snap_seq?: number }
+        try {
+          frame = JSON.parse(raw) as { op: string; snap_seq?: number }
+        } catch {
+          // A throw here escapes the event handler and aborts the process
+          // before main()'s finally runs, orphaning the server and its temp
+          // dir. Record the frame instead; the checks surface the failure.
+          frames.push({ op: 'UNPARSEABLE' })
+          return
+        }
         frames.push({ op: frame.op, snap_seq: frame.snap_seq })
-        socket.onmessage?.(String(event.data))
+        try {
+          socket.onmessage?.(raw)
+        } catch (err) {
+          // Same rule for the client's own handler: a throw must not take the
+          // process down mid-run.
+          frames.push({ op: 'HANDLER_THREW' })
+          errors.push(`socket handler threw: ${String(err)}`)
+        }
       }
       ws.onclose = () => socket.onclose?.()
       ws.onerror = () => socket.onerror?.()

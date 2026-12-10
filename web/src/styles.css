@@ -368,7 +368,10 @@
   }
 
   .scrim {
+    /* No opacity: forced-colors does not adjust it, and it applies to the whole
+     * element subtree -- a dialog inside the scrim would go 35% transparent and
+     * its text unreadable. The forced Canvas background is the dimming that
+     * forced-colors actually honours. */
     background-color: Canvas;
-    opacity: 0.65;
   }
 }

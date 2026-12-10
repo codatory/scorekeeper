@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ActiveGame, RoomState } from '../domain/types'
 import { useRoom } from '../state/useRoom'
 import { useWakeLock } from '../lib/wakeLock'
@@ -19,8 +19,8 @@ type Sheet = 'none' | 'roster' | 'setup' | 'share' | 'finish'
 /** An unnamed table still needs a name for the go-live POST and the header. */
 const DEFAULT_ROOM_NAME = 'Game night'
 /**
- * shortcut: mirrors the server's room TTL (internal/room/room.go); the API does
- * not report it, so the copy has to. Read it from the server if it ever does.
+ * Fallback for the retention copy until /api/health answers with the server's
+ * actual window (room_retention_hours, mirroring internal/room/room.go).
  */
 const ROOM_RETENTION_HOURS = 18
 
@@ -34,6 +34,27 @@ export function RoomPage({ code, local }: { code: string; local: boolean }) {
   const [sheet, setSheet] = useState<Sheet>('none')
   const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  // React state is not a synchronous latch: two clicks in the same tick both
+  // see busy === false. The ref is the guard; the state only drives the render.
+  const busyRef = useRef(false)
+  // The server owns the retention window; the constant is only the fallback
+  // for a health probe that has not answered yet.
+  const [retentionHours, setRetentionHours] = useState<number | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/health')
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: { room_retention_hours?: number } | null) => {
+        const hours = body?.room_retention_hours
+        if (!cancelled && typeof hours === 'number' && hours > 0) setRetentionHours(hours)
+      })
+      .catch(() => {
+        // Offline or unreachable: the fallback constant stays.
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
   useWakeLock(true)
 
   const state = room.state
@@ -55,7 +76,8 @@ export function RoomPage({ code, local }: { code: string; local: boolean }) {
   const goLive = async () => {
     // The button is disabled while busy, but the share sheet hands out the same
     // callback and a second call would open a second room.
-    if (busy) return
+    if (busyRef.current) return
+    busyRef.current = true
     setBusy(true)
     setNotice(null)
     try {
@@ -63,6 +85,7 @@ export function RoomPage({ code, local }: { code: string; local: boolean }) {
     } catch (err) {
       setNotice(err instanceof Error ? err.message : 'Could not reach the server.')
     } finally {
+      busyRef.current = false
       setBusy(false)
     }
   }
@@ -72,8 +95,8 @@ export function RoomPage({ code, local }: { code: string; local: boolean }) {
       <main className="mx-auto flex w-full max-w-lg flex-col gap-3 p-4">
         <EmptyState title={`Room ${code} is not open`}>
           <p>
-            Rooms live for {ROOM_RETENTION_HOURS} hours after their last tap, then the server forgets them. Start a
-            new table, or ask for the code again.
+            Rooms live for {retentionHours ?? ROOM_RETENTION_HOURS} hours after their last tap, then the server
+            forgets them. Start a new table, or ask for the code again.
           </p>
           <Button className="mt-3" onClick={() => navigate('/')}>
             Back to the start

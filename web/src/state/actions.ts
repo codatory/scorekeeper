@@ -252,8 +252,10 @@ export function previousRound(game: ActiveGame): Action {
 /** Jumping the round pointer is how a table fixes an earlier round. */
 export function goToRound(game: ActiveGame, round: number): Action {
   // The only entry point that takes a round from outside the state, so it is the
-  // only one that can put a negative or fractional pointer in the log.
-  const target = Math.max(1, Math.trunc(round))
+  // only one that can put a negative or fractional pointer in the log. Non-finite
+  // input clamps instead of flowing through: Math.trunc(NaN) and Math.max(1, NaN)
+  // both stay NaN, and the log is append-only -- a poisoned pointer is permanent.
+  const target = Number.isFinite(round) ? Math.max(1, Math.trunc(round)) : 1
   return roundState(game, { current_round: target }, `Round ${target}`)
 }
 
@@ -264,8 +266,10 @@ export function rotateDealer(game: ActiveGame): Action {
 
 export function setCards(game: ActiveGame, cards: number): Action {
   // A round cannot hold a negative or fractional number of cards. The ceiling is
-  // the template's business and the entry sheet clamps to it.
-  const count = Math.max(0, Math.trunc(cards))
+  // the template's business and the entry sheet clamps to it. Non-finite input
+  // clamps to 0 instead of flowing through: Math.trunc(Infinity) is Infinity and
+  // Math.max(0, Infinity) does not rescue it -- the log is append-only.
+  const count = Number.isFinite(cards) ? Math.max(0, Math.trunc(cards)) : 0
   return roundState(game, { cards: count, round: game.current_round }, `${count} cards`)
 }
 

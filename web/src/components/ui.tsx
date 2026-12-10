@@ -147,6 +147,9 @@ export function Stepper({
   )
 }
 
+/** Hard ceiling on NumberGrid buttons: the synced template config is untyped. */
+const MAX_GRID_CELLS = 512
+
 /**
  * A row of tappable numbers. For bids this beats a stepper outright: with a
  * hand of seven cards, the bid is one tap instead of seven.
@@ -164,11 +167,16 @@ export function NumberGrid({
   disabled?: boolean
   columns?: number
 }) {
+  // `max` comes from synced template config and is untyped on the wire: a huge
+  // value would render millions of buttons and freeze the tab, and NaN would
+  // render an empty grid whose repeat(NaN, ...) is invalid CSS. Clamp it once,
+  // to a finite whole number inside a sane ceiling, and use it everywhere.
+  const safeMax = Number.isFinite(max) ? Math.max(0, Math.min(Math.trunc(max), MAX_GRID_CELLS - 1)) : 0
   // A template could ask for a silly column count; repeat(0, ...) is invalid CSS
   // and the grid collapses, so keep it a whole number that fits the cells.
-  const columns = Math.max(1, Math.min(Number.isFinite(requested) ? Math.trunc(requested) : 7, max + 1))
+  const columns = Math.max(1, Math.min(Number.isFinite(requested) ? Math.trunc(requested) : 7, safeMax + 1))
   const cells: ReactElement[] = []
-  for (let n = 0; n <= max; n++) {
+  for (let n = 0; n <= safeMax; n++) {
     const selected = value === n
     cells.push(
       <button
