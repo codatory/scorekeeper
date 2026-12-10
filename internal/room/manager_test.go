@@ -794,3 +794,22 @@ func TestJoinAfterShutdownIsRefused(t *testing.T) {
 		t.Errorf("Join after shutdown = %v, want ErrRoomClosed", err)
 	}
 }
+
+func TestManagerCloseIsTerminal(t *testing.T) {
+	st := mustStore(t)
+	m := testManager(t, st, nil)
+	mustCreate(t, m)
+
+	if err := m.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Close(); err != nil {
+		t.Errorf("second Close = %v, want the cached nil", err)
+	}
+	if _, err := m.Create("Late"); err != ErrManagerClosed {
+		t.Errorf("Create after Close = %v, want ErrManagerClosed", err)
+	}
+	if n := m.sweepOnce(); n != 0 {
+		t.Errorf("sweep after Close evicted %d rooms, want 0", n)
+	}
+}

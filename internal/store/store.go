@@ -210,7 +210,24 @@ func (s *Store) AppendMany(code string, meta Meta, events []domain.ScoreEvent) e
 		if eventsBkt == nil {
 			return ErrRoomNotFound
 		}
+		// Guard the durability path against a replayed batch or a stale meta:
+		// overwriting live events, or rolling NextSeq/SnapSeq back, would let seq
+		// allocation reuse live numbers while the compact-time sanity checks
+		// still pass. Refuse both shapes loudly instead of corrupting silently.
+		var stored Meta
+		if err := decodeMeta(sub, &stored); err != nil {
+			return err
+		}
+		if meta.NextSeq < stored.NextSeq || meta.SnapSeq < stored.SnapSeq {
+			return fmt.Errorf(
+				"store: appendmany %s: meta regressed (next_seq %d < stored %d, snap_seq %d < stored %d)",
+				code, meta.NextSeq, stored.NextSeq, meta.SnapSeq, stored.SnapSeq,
+			)
+		}
 		for _, ev := range events {
+			if existing := eventsBkt.Get(seqKey(ev.Seq)); existing != nil {
+				return fmt.Errorf("store: appendmany %s: event seq %d is already stored", code, ev.Seq)
+			}
 			raw, err := json.Marshal(ev)
 			if err != nil {
 				return err

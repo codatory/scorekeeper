@@ -20,6 +20,9 @@ var ErrRoomNotFound = errors.New("room: room not found")
 // ErrTooManyRooms is reported when room codes cannot be allocated.
 var ErrTooManyRooms = errors.New("room: room code allocation failed")
 
+// ErrManagerClosed reports work against a manager that has already been closed.
+var ErrManagerClosed = errors.New("room: manager is closed")
+
 // Manager owns every live room and the guardrails around them.
 type Manager struct {
 	store *store.Store
@@ -29,6 +32,12 @@ type Manager struct {
 	mu    sync.RWMutex
 	rooms map[string]*Room
 	now   func() time.Time
+	// closed makes Close terminal: a Create or a late sweep tick after the
+	// shutdown would otherwise use a closed bbolt handle or register a room
+	// nobody will ever flush. closeErr caches the first Close's result so a
+	// second call is idempotent.
+	closed   bool
+	closeErr error
 }
 
 // NewManager loads every non-expired room back into RAM. Expired buckets are
@@ -80,6 +89,12 @@ func (m *Manager) Config() Config { return m.cfg }
 
 // Create allocates a room with a fresh 4-character Crockford code.
 func (m *Manager) Create(name string) (*Room, error) {
+	m.mu.RLock()
+	closed := m.closed
+	m.mu.RUnlock()
+	if closed {
+		return nil, ErrManagerClosed
+	}
 	for attempt := 0; attempt < 64; attempt++ {
 		code, err := domain.GenerateRoomCode()
 		if err != nil {
@@ -112,6 +127,12 @@ func (m *Manager) Create(name string) (*Room, error) {
 			return nil, err
 		}
 		m.mu.Lock()
+		if m.closed {
+			// Close landed while this Create was allocating; the room would
+			// never be flushed by it.
+			m.mu.Unlock()
+			return nil, ErrManagerClosed
+		}
 		m.rooms[code] = r
 		m.evictOverCapacityLocked(code)
 		m.mu.Unlock()
@@ -244,6 +265,9 @@ func (m *Manager) sweepOnce() int {
 	// holding the lock across a handful of deletes is the cheaper mistake.
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if m.closed {
+		return 0
+	}
 
 	var stale []*Room
 	for _, r := range m.rooms {
@@ -268,8 +292,18 @@ func (m *Manager) sweepOnce() int {
 
 // Close flushes every room so a restart does not replay a long tail, and reports
 // the first flush that failed -- a silent one means that tail is still in the log.
+// Close is terminal and idempotent: a second call returns the first call's result
+// instead of closing the store twice or flushing an empty room set. A second call
+// that arrives while the first is still flushing sees closed with the error not
+// yet cached and gets nil; the first caller owns the report.
 func (m *Manager) Close() error {
 	m.mu.Lock()
+	if m.closed {
+		err := m.closeErr
+		m.mu.Unlock()
+		return err
+	}
+	m.closed = true
 	rooms := make([]*Room, 0, len(m.rooms))
 	for _, r := range m.rooms {
 		rooms = append(rooms, r)
@@ -289,5 +323,8 @@ func (m *Manager) Close() error {
 	if err := m.store.Close(); err != nil && firstErr == nil {
 		firstErr = fmt.Errorf("room: close store: %w", err)
 	}
+	m.mu.Lock()
+	m.closeErr = firstErr
+	m.mu.Unlock()
 	return firstErr
 }

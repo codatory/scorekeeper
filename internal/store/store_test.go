@@ -204,3 +204,44 @@ func TestLoadAllReadsEveryRoom(t *testing.T) {
 		t.Errorf("room keyed wrong: %+v", all["Q4T2"].Meta)
 	}
 }
+
+// The durability path is the one place a silent corruption would be permanent:
+// a replayed batch (or a stale meta) must not overwrite live events or roll
+// NextSeq/SnapSeq back -- after which seq allocation reuses live numbers and
+// the compact-time sanity checks still pass.
+func TestAppendManyRefusesReplaysAndRegression(t *testing.T) {
+	st := openTempStore(t)
+	now := time.Now().UTC().Truncate(time.Millisecond)
+	if err := st.Create(baseMeta(now)); err != nil {
+		t.Fatal(err)
+	}
+
+	events := []domain.ScoreEvent{deltaEvent("aa", 1, 1), deltaEvent("ab", 2, 2)}
+	meta := baseMeta(now)
+	meta.NextSeq = 2
+	if err := st.AppendMany("K7M9", meta, events); err != nil {
+		t.Fatal(err)
+	}
+
+	// A replayed batch: the keys are taken, and overwriting them would hide the
+	// fact that the original write landed.
+	if err := st.AppendMany("K7M9", meta, events); err == nil {
+		t.Fatal("a replayed batch was accepted")
+	}
+
+	// A stale meta must not roll the watermark back either.
+	staleMeta := baseMeta(now)
+	staleMeta.NextSeq = 1
+	if err := st.AppendMany("K7M9", staleMeta, []domain.ScoreEvent{deltaEvent("ac", 3, 3)}); err == nil {
+		t.Fatal("a regressed meta was accepted")
+	}
+
+	// The guard left the stored state intact.
+	loaded, err := st.Load("K7M9")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Meta.NextSeq != 2 || len(loaded.Events) != 2 {
+		t.Errorf("after the refusals: next_seq=%d events=%d, want 2 and 2", loaded.Meta.NextSeq, len(loaded.Events))
+	}
+}
