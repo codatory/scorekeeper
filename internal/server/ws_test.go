@@ -73,7 +73,10 @@ func TestSlowPeerIsDroppedOnce(t *testing.T) {
 // Join and CatchUp is broadcast live and still sitting in the tail. The replay
 // wins; the live copy must not reach the client a second time.
 func TestUnseenDropsEventsTheCatchUpAlreadyCovered(t *testing.T) {
-	c := &wsClient{caughtUp: 5}
+	// A discard logger: unseen logs at debug when it drops, and a nil *slog.Logger
+	// would panic rather than no-op.
+	discard := slog.New(slog.DiscardHandler)
+	c := &wsClient{caughtUp: 5, log: discard}
 	events := []domain.ScoreEvent{
 		{EventID: "a", Seq: 4},
 		{EventID: "b", Seq: 5},
@@ -86,7 +89,7 @@ func TestUnseenDropsEventsTheCatchUpAlreadyCovered(t *testing.T) {
 	if len(events) != 3 || events[0].EventID != "a" {
 		t.Error("unseen wrote through to the room's broadcast slice, which every peer shares")
 	}
-	if fresh := (&wsClient{}); len(fresh.unseen(events)) != 3 {
+	if fresh := (&wsClient{log: discard}); len(fresh.unseen(events)) != 3 {
 		t.Error("nothing should be filtered before a catch-up has happened")
 	}
 }

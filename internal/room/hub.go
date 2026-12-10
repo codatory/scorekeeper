@@ -38,11 +38,22 @@ func newHub(max int) *hub {
 	return &hub{subs: map[string]Subscriber{}, max: max}
 }
 
+// ErrPeerExists is returned when a subscriber tries to register an id the hub
+// already holds. Connection ids are unique per connection by construction (the
+// server appends a per-socket sequence), so a collision here is a bug, and it
+// fails loudly instead of overwriting: overwriting orphaned the replaced
+// subscriber -- never closed, still holding a socket -- and let the orphan's
+// later remove() unregister whichever peer had taken its place.
+var ErrPeerExists = errors.New("room: peer id already registered")
+
 func (h *hub) add(sub Subscriber) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if len(h.subs) >= h.max {
 		return ErrRoomFull
+	}
+	if _, exists := h.subs[sub.ID()]; exists {
+		return ErrPeerExists
 	}
 	h.subs[sub.ID()] = sub
 	return nil

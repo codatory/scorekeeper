@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -116,10 +117,20 @@ func (c *wsClient) unseen(events []domain.ScoreEvent) []domain.ScoreEvent {
 		return events
 	}
 	out := make([]domain.ScoreEvent, 0, len(events))
+	dropped := 0
 	for _, ev := range events {
 		if ev.Seq > c.caughtUp {
 			out = append(out, ev)
+		} else {
+			dropped++
 		}
+	}
+	if dropped > 0 {
+		// Dropping is the filter's job -- the catch-up replay already delivered
+		// these -- but a non-zero count means the Join/CatchUp race fired for
+		// this peer. It should be rare; when a lost-score report arrives, this
+		// line is what says whether the filter was the place to look.
+		c.log.Debug("unseen filter dropped replayed events", "client", c.id, "dropped", dropped)
 	}
 	return out
 }
@@ -174,7 +185,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	// started must not survive into the store close either.
 	untrack, open := s.track(conn)
 	if !open {
-		closeWithCode(conn, websocket.StatusServiceRestart, "server shutting down")
+		s.closeWithCode(conn, websocket.StatusServiceRestart, "server shutting down")
 		return
 	}
 	defer untrack()
@@ -187,7 +198,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		if errors.Is(err, errHandshake) {
 			// The reason went out in an ERROR frame; repeating it in the close code
 			// is what a client that ignores frames still sees.
-			closeWithCode(conn, websocket.StatusPolicyViolation, "handshake failed")
+			s.closeWithCode(conn, websocket.StatusPolicyViolation, "handshake failed")
 		}
 		return
 	}
@@ -197,7 +208,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	// further ceremony. An invalid or stale proof draws a fresh challenge.
 	if hello.Proof != nil && !s.join.verify(ip, hello.Proof) {
 		writeFrame(ctx, conn, protocol.ProofRequired(s.join.issue(ip)))
-		closeWithCode(conn, websocket.StatusPolicyViolation, "proof required")
+		s.closeWithCode(conn, websocket.StatusPolicyViolation, "proof required")
 		return
 	}
 
@@ -211,7 +222,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		if errors.Is(err, room.ErrRoomFull) {
 			writeFrame(ctx, conn, protocol.Failure(protocol.ErrRoomFull, "this room is full"))
-			closeWithCode(conn, websocket.StatusTryAgainLater, "room full")
+			s.closeWithCode(conn, websocket.StatusTryAgainLater, "room full")
 			return
 		}
 		// The room vanished between Get and Join: guess-shaped, gate it too.
@@ -234,7 +245,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	// with its last_seq will catch up rather than resync.
 	failCatchUp := func(stage string, err error) {
 		s.log.Warn("catch-up write failed", "room", code, "client", client.id, "stage", stage, "err", err)
-		closeWithCode(conn, websocket.StatusInternalError, "catch-up failed")
+		s.closeWithCode(conn, websocket.StatusInternalError, "catch-up failed")
 	}
 	if err := writeFrame(ctx, conn, welcome); err != nil {
 		failCatchUp("welcome", err)
@@ -291,13 +302,13 @@ func (s *Server) refuseJoin(ctx context.Context, conn *websocket.Conn, ip string
 	switch s.join.failed(ip, proofsCapable) {
 	case gateChallenge:
 		writeFrame(ctx, conn, protocol.ProofRequired(s.join.issue(ip)))
-		closeWithCode(conn, websocket.StatusPolicyViolation, "proof required")
+		s.closeWithCode(conn, websocket.StatusPolicyViolation, "proof required")
 	case gateLimit:
 		writeFrame(ctx, conn, protocol.Failure(protocol.ErrRateLimited, "too many join attempts from this address"))
-		closeWithCode(conn, websocket.StatusTryAgainLater, "rate limited")
+		s.closeWithCode(conn, websocket.StatusTryAgainLater, "rate limited")
 	default:
 		writeFrame(ctx, conn, protocol.Failure(protocol.ErrRoomNotFound, "Room does not exist."))
-		closeWithCode(conn, websocket.StatusPolicyViolation, "room not found")
+		s.closeWithCode(conn, websocket.StatusPolicyViolation, "room not found")
 	}
 }
 
@@ -306,11 +317,16 @@ func (s *Server) refuseJoin(ctx context.Context, conn *websocket.Conn, ip string
 // peer's half of the close handshake, so it gets a deadline: a hostile peer that
 // never answers must not pin the handler, and the deferred CloseNow releases the
 // goroutine either way.
-func closeWithCode(conn *websocket.Conn, code websocket.StatusCode, reason string) {
+func (s *Server) closeWithCode(conn *websocket.Conn, code websocket.StatusCode, reason string) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = conn.Close(code, reason)
+		if err := conn.Close(code, reason); err != nil && !errors.Is(err, net.ErrClosed) {
+			// The abandoned path used to swallow this silently: a peer that
+			// never answers the close handshake leaves its reason frame undelivered,
+			// and a persistent one is worth a debug line rather than a shrug.
+			s.log.Debug("close handshake failed", "err", err)
+		}
 	}()
 	select {
 	case <-done:

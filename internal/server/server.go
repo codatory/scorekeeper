@@ -198,6 +198,15 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 	if upath == "" {
 		upath = "index.html"
 	}
+	// fs.ValidPath is the fs.FS contract: dot segments, leading/trailing slashes
+	// and empty segments are not file requests. The mux's own cleaning makes
+	// these unreachable through this route today; the check is what keeps a
+	// future registration that does not clean -- or a proxy forwarding an
+	// uncleaned path -- from turning one into a traversal.
+	if !fs.ValidPath(upath) {
+		http.NotFound(w, r)
+		return
+	}
 	info, err := fs.Stat(s.static, upath)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		// An asset that is merely unreadable must not be answered with the shell

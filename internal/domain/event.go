@@ -99,8 +99,12 @@ type scoreWritePayload struct {
 	Round    *int    `json:"round"`
 	PlayerID string  `json:"player_id"`
 	Track    *string `json:"track"`
-	Delta    float64 `json:"delta"`
-	Value    float64 `json:"value"`
+	// Pointers like every other optional field: absent and explicit null both
+	// decode to nil, which the reducer refuses as malformed rather than reading
+	// as a deliberate zero. Plain float64 flattened both to 0 and forced a
+	// second decode of the same payload just to probe presence.
+	Delta *float64 `json:"delta"`
+	Value *float64 `json:"value"`
 }
 
 type roundFieldSetPayload struct {

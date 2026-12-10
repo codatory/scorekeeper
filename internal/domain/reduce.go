@@ -235,23 +235,17 @@ func applyScoreWrite(s *RoomState, ev ScoreEvent, isDelta bool) error {
 	if round < 1 {
 		return fmt.Errorf("domain: SCORE write round %d must be positive", round)
 	}
-	// scoreWritePayload flattens an omitted number to 0, so presence is probed
-	// separately: a missing delta/value is malformed, not a deliberate zero.
-	// shortcut: drop this probe once scoreWritePayload's Delta/Value are *float64.
-	var present struct {
-		Delta *float64 `json:"delta"`
-		Value *float64 `json:"value"`
-	}
-	if err := decodePayload(ev, &present); err != nil {
-		return err
-	}
-	amount := present.Delta
+	// Delta/Value are pointers, so absence and an explicit null both land here
+	// as nil: a missing delta/value is malformed, not a deliberate zero. The
+	// TypeScript mirror refuses the same shapes (a null fails its typeof check),
+	// so both sides see exactly the same events.
+	amount := p.Delta
 	if isDelta {
 		if amount == nil {
 			return errors.New("domain: SCORE_DELTA missing delta")
 		}
 	} else {
-		amount = present.Value
+		amount = p.Value
 		if amount == nil {
 			return errors.New("domain: SCORE_SET missing value")
 		}

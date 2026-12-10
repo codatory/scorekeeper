@@ -52,7 +52,10 @@ type Meta struct {
 
 // Loaded is everything the server needs to put a room back in RAM.
 type Loaded struct {
-	Meta   Meta
+	Meta Meta
+	// State is nil for a room that has never been compacted: the server must
+	// substitute a fresh state and fold Events on top of it. Every caller
+	// nil-checks; dereferencing without checking is a bug, not a TODO.
 	State  *domain.RoomState
 	Events []domain.ScoreEvent
 	// Seen is the replay-suppression ring as of the last compaction.
@@ -182,25 +185,6 @@ func (s *Store) SaveMeta(code string, meta Meta) error {
 			return err
 		}
 		return sub.Put(metaKey, raw)
-	})
-}
-
-// Append writes one event at the given seq.
-func (s *Store) Append(code string, seq uint64, ev domain.ScoreEvent) error {
-	return s.db.Update(func(tx *bolt.Tx) error {
-		sub, err := roomBucket(tx, code)
-		if err != nil {
-			return err
-		}
-		events := sub.Bucket(eventsKey)
-		if events == nil {
-			return ErrRoomNotFound
-		}
-		raw, err := json.Marshal(ev)
-		if err != nil {
-			return err
-		}
-		return events.Put(seqKey(seq), raw)
 	})
 }
 
