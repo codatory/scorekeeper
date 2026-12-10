@@ -13,6 +13,7 @@ import { UndoBar } from '../components/UndoBar'
 import { Button, Card, EmptyState, Modal, PlayerToken } from '../components/ui'
 import { navigate, recapPath, roomPath, tvPath } from '../lib/router'
 import { formatScore } from '../lib/format'
+import { HEALTH_ENDPOINT } from '../lib/api'
 
 type Sheet = 'none' | 'roster' | 'setup' | 'share' | 'finish'
 
@@ -42,7 +43,7 @@ export function RoomPage({ code, local }: { code: string; local: boolean }) {
   const [retentionHours, setRetentionHours] = useState<number | null>(null)
   useEffect(() => {
     let cancelled = false
-    fetch('/api/health')
+    fetch(HEALTH_ENDPOINT)
       .then((response) => (response.ok ? response.json() : null))
       .then((body: { room_retention_hours?: number } | null) => {
         const hours = body?.room_retention_hours
@@ -65,13 +66,12 @@ export function RoomPage({ code, local }: { code: string; local: boolean }) {
 
   useEffect(() => {
     // A fatal error drives the whole page layout (see `gone`), so it must not
-    // quietly dismiss itself and flash the empty state away. dismissError is a
-    // fresh closure every render, so it is called through the render it came in,
-    // not listed as a dependency that would restart the timer on every keystroke.
+    // quietly dismiss itself and flash the empty state away. dismissError is
+    // stable (useCallback in useRoom), so listing it does not restart the timer.
     if (!error || gone) return
     const timer = setTimeout(() => room.dismissError(), 8000)
     return () => clearTimeout(timer)
-  }, [error, gone])
+  }, [error, gone, room.dismissError])
 
   const goLive = async () => {
     // The button is disabled while busy, but the share sheet hands out the same
@@ -236,8 +236,10 @@ export function RoomPage({ code, local }: { code: string; local: boolean }) {
           game={game}
           onClose={() => setSheet('none')}
           onConfirm={() => {
-            room.dispatch(finishGame(game))
-            setSheet('none')
+            // The dispatch reports whether it landed; when it did not (client
+            // not hydrated), the hook surfaces an error and the sheet stays
+            // open instead of pretending the game finished.
+            if (room.dispatch(finishGame(game))) setSheet('none')
           }}
         />
       ) : null}

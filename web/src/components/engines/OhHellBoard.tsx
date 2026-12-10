@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Phases, RoundPhase } from '../../domain/types'
 import {
   ohHellRoundView,
@@ -17,7 +17,7 @@ import { cx } from '../../lib/cx'
 import type { BoardProps } from './types'
 import { upTo } from './types'
 
-type Sheet = { player: string; field: 'bid' | 'tricks' }
+type Sheet = { player: string; field: 'bid' | 'tricks'; round: number; phase: RoundPhase }
 
 /**
  * *Oh Hell!* gets the two-phase treatment the spec asks for: bids first, tricks
@@ -38,6 +38,13 @@ export function OhHellBoard({ state, game, dispatch, readOnly }: BoardProps) {
   // A Hook-illegal bid is allowed by house rule, so the first tap warns and the
   // second commits. Nothing is stored: the table either overrides or it does not.
   const [armed, setArmed] = useState<number | null>(null)
+  // The sheet targets one cell of one round; a round or phase change underneath
+  // it makes the capture stale, and the commit would write into a cell the
+  // player was not looking at. Drop it -- and any armed Hook warning -- instead.
+  useEffect(() => {
+    setSheet(null)
+    setArmed(null)
+  }, [round, game.round_phase])
 
   const name = (id: string) => state.roster[id]?.name || id
   const color = (id: string) => state.roster[id]?.color
@@ -61,6 +68,14 @@ export function OhHellBoard({ state, game, dispatch, readOnly }: BoardProps) {
 
   const pick = (value: number) => {
     if (!sheet) return
+    if (sheet.round !== round || sheet.phase !== game.round_phase) {
+      // The board moved underneath the sheet (the effect clears it a tick
+      // later): do not commit into a capture that no longer matches what the
+      // player is looking at.
+      setSheet(null)
+      setArmed(null)
+      return
+    }
     if (isForbidden(sheet, value)) {
       setArmed(value)
       return
@@ -128,7 +143,12 @@ export function OhHellBoard({ state, game, dispatch, readOnly }: BoardProps) {
               disabled={readOnly}
               onClick={() => {
                 setArmed(null)
-                setSheet({ player: entry.player_id, field: bidding ? 'bid' : 'tricks' })
+                setSheet({
+                  player: entry.player_id,
+                  field: bidding ? 'bid' : 'tricks',
+                  round,
+                  phase: game.round_phase,
+                })
               }}
               className="flex w-full items-center gap-3 p-3 text-left"
             >
@@ -148,7 +168,14 @@ export function OhHellBoard({ state, game, dispatch, readOnly }: BoardProps) {
                     : `${formatScore(entry.points)} pts \u00b7 ${entry.made ? 'made it' : 'missed'}`}
                 </span>
               </span>
-              <span className={cx('num text-3xl font-semibold', flagged && 'text-crimson', entry.made && 'text-green')}>
+              <span
+                className={cx(
+                  'num text-3xl font-semibold',
+                  // Mutually exclusive: a flagged bid that was also made shows
+                  // the warning colour, never a cascade-order coin flip.
+                  flagged ? 'text-crimson' : entry.made ? 'text-green' : undefined,
+                )}
+              >
                 {value == null ? '\u2014' : value}
               </span>
             </button>
@@ -197,7 +224,7 @@ export function OhHellBoard({ state, game, dispatch, readOnly }: BoardProps) {
       <Standings state={state} standings={standings} leader={leader} />
       <History state={state} game={game} config={config} onJump={(n) => dispatch(goToRound(game, n))} readOnly={!!readOnly} />
 
-      {sheet ? (
+      {sheet && sheet.round === round && sheet.phase === game.round_phase ? (
         <Modal
           title={`${name(sheet.player)} \u2014 ${sheet.field === 'bid' ? 'bid' : 'tricks'}`}
           onClose={() => {

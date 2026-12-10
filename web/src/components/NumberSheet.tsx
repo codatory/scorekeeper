@@ -42,7 +42,11 @@ export function NumberSheet({
   const steps = [...new Set(quick)]
 
   const bump = (delta: number) => {
-    setText(String(clamp((parsed ?? 0) + delta)))
+    // An out-of-range typed value steps from where it is, not from 0: a player
+    // mid-edit should not lose what they typed to a stepper tap. Garbage (or
+    // nothing) steps from 0.
+    const base = parsed !== null ? clamp(parsed) : 0
+    setText(String(clamp(base + delta)))
   }
 
   return (

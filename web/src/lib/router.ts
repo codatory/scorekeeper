@@ -58,7 +58,9 @@ export function navigate(path: string): void {
   if (typeof window === 'undefined') return
   // Only same-origin absolute paths may reach history: a protocol-relative or
   // schemed value would make pushState throw a cross-origin SecurityError.
-  if (!path.startsWith('/') || path.startsWith('//')) return
+  // Browsers normalise a backslash to a slash in special-scheme URLs, so '/\x'
+  // resolves to a different origin just as '//x' does.
+  if (!path.startsWith('/') || /^[/\\]/.test(path.slice(1))) return
   if (window.location.pathname === path) return
   window.history.pushState({}, '', path)
   // A new page should start at the top; pushState alone keeps the old scroll.

@@ -14,6 +14,7 @@ import { cx } from '../lib/cx'
 export function RecapPage({ code }: { code: string }) {
   const room = useRoom(code, { mode: 'player' })
   const [copied, setCopied] = useState(false)
+  const [copyFailed, setCopyFailed] = useState(false)
   const fade = useRef<ReturnType<typeof setTimeout> | null>(null)
   const recap = nightRecap(room.state)
   const ranked = [...recap.standings].sort((a, b) => b.wins - a.wins || b.games_played - a.games_played)
@@ -44,14 +45,18 @@ export function RecapPage({ code }: { code: string }) {
         <Button
           size="sm"
           onClick={async () => {
+            if (fade.current) clearTimeout(fade.current)
             if (await copyText(summary)) {
-              if (fade.current) clearTimeout(fade.current)
               setCopied(true)
               fade.current = setTimeout(() => setCopied(false), 2000)
+            } else {
+              // A refused programmatic copy must not look like success.
+              setCopyFailed(true)
+              fade.current = setTimeout(() => setCopyFailed(false), 3000)
             }
           }}
         >
-          {copied ? 'Copied' : 'Copy summary'}
+          {copied ? 'Copied' : copyFailed ? 'Copy failed' : 'Copy summary'}
         </Button>
       </div>
 

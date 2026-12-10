@@ -75,8 +75,20 @@ function TvBoard({ state, game }: { state: RoomState; game: ActiveGame }) {
       return <CounterTv state={state} game={game} />
     case Engines.CategoryTally:
       return <CategoryTv state={state} game={game} />
-    default:
+    case Engines.RoundLedger:
+    case Engines.Freeform:
       return <LedgerTv state={state} game={game} />
+    default: {
+      // An engine outside the catalog must not render a plausible-looking
+      // ledger: the numbers would be real and the meaning wrong, on the screen
+      // the whole table is watching.
+      return (
+        <div className="card p-4 text-sm text-muted">
+          This game uses an unknown scoring engine (<span className="num">{game.engine}</span>). The scores are
+          safe on the phones; this television cannot interpret them.
+        </div>
+      )
+    }
   }
 }
 

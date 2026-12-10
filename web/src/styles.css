@@ -317,9 +317,11 @@
     box-shadow: 0 0 0 2px var(--brass);
   }
 
-  /* Modal scrim: espresso, not black. */
+  /* Modal scrim: espresso, not black. The rgba line is the fallback for
+   * browsers without color-mix: an opaque scrim would wall off the whole
+   * page, a see-through one degrades gracefully. */
   .scrim {
-    background-color: var(--scrim);
+    background-color: rgba(30, 27, 24, 0.55);
     background-color: color-mix(in srgb, var(--scrim) 55%, transparent);
   }
 
@@ -363,8 +365,14 @@
   .chip,
   .token,
   .dealer-chip,
-  .leader-ring {
+  .leader-ring,
+  .btn {
     border: 1px solid CanvasText;
+  }
+
+  /* .ruled is a separator line, not a box: keep it a line. */
+  .ruled {
+    border-bottom: 1px solid CanvasText;
   }
 
   .scrim {

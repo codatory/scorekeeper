@@ -298,7 +298,14 @@ export function Modal({
   // ref and runs once. Re-running it would re-read body.overflow, find it already
   // 'hidden', and leave the page locked after the last sheet closed.
   const close = useRef(onClose)
-  close.current = onClose
+  // Writing the ref during render is a side effect React does not sanction: a
+  // discarded or double render (StrictMode, concurrent interruption) could
+  // overwrite the ref outside the render it belongs to. The effect keeps the
+  // write out of the render phase; the keydown listener reads it at event time,
+  // so it is always current.
+  useEffect(() => {
+    close.current = onClose
+  })
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

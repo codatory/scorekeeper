@@ -49,7 +49,15 @@ export function RosterPanel({
                 aria-label={`Name for ${player.name || id}`}
                 onBlur={(event) => {
                   const next = event.target.value.trim()
-                  if (next && next !== player.name) dispatch(renamePlayer(state, id, next))
+                  const landed = Boolean(next && next !== player.name && dispatch(renamePlayer(state, id, next)))
+                  if (!landed) {
+                    // The edit did not land (client not hydrated), or there was
+                    // nothing to change: snap the field back to the recorded
+                    // name so it cannot keep showing a name the canonical state
+                    // never took. An accepted edit remounts the field under its
+                    // new key and shows the new name on its own.
+                    event.target.value = player.name
+                  }
                 }}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') (event.target as HTMLInputElement).blur()

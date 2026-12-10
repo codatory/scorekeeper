@@ -24,12 +24,14 @@ export function ShareModal({
   onClose: () => void
 }) {
   const [copied, setCopied] = useState<string | null>(null)
+  const [copyFailed, setCopyFailed] = useState<string | null>(null)
   const fade = useRef<ReturnType<typeof setTimeout> | null>(null)
   const playerUrl = absolute(roomPath(code))
   const tvUrl = absolute(tvPath(code))
 
-  // The sheet closes as soon as the link is copied, so the timer has to be
-  // cancelled with it rather than firing setCopied into an unmounted tree.
+  // A copied/failed flash timer outlives the click that armed it; the cleanup
+  // cancels it with the sheet rather than letting it fire into an unmounted
+  // tree (and keeps the state honest if the sheet reopens).
   useEffect(
     () => () => {
       if (fade.current) clearTimeout(fade.current)
@@ -38,10 +40,16 @@ export function ShareModal({
   )
 
   const copy = async (label: string, value: string) => {
+    if (fade.current) clearTimeout(fade.current)
     if (await copyText(value)) {
-      if (fade.current) clearTimeout(fade.current)
       setCopied(label)
       fade.current = setTimeout(() => setCopied(null), 2000)
+    } else {
+      // A refused programmatic copy (iOS Safari outside a user gesture) must
+      // not look like success: say so, and let the player select the URL by
+      // hand instead of hunting for a confirmation that never comes.
+      setCopyFailed(label)
+      fade.current = setTimeout(() => setCopyFailed(null), 3000)
     }
   }
 
@@ -69,8 +77,20 @@ export function ShareModal({
         ) : null}
 
         <div className="flex flex-col gap-2">
-          <LinkRow label="Player joins" url={playerUrl} copied={copied === 'player'} onCopy={() => copy('player', playerUrl)} />
-          <LinkRow label="Television" url={tvUrl} copied={copied === 'tv'} onCopy={() => copy('tv', tvUrl)} />
+          <LinkRow
+            label="Player joins"
+            url={playerUrl}
+            copied={copied === 'player'}
+            failed={copyFailed === 'player'}
+            onCopy={() => copy('player', playerUrl)}
+          />
+          <LinkRow
+            label="Television"
+            url={tvUrl}
+            copied={copied === 'tv'}
+            failed={copyFailed === 'tv'}
+            onCopy={() => copy('tv', tvUrl)}
+          />
         </div>
         <p className="text-xs text-muted">
           Anyone who opens these links needs the code above. Codes are four characters and skip the letters that
@@ -85,11 +105,13 @@ function LinkRow({
   label,
   url,
   copied,
+  failed,
   onCopy,
 }: {
   label: string
   url: string
   copied: boolean
+  failed: boolean
   onCopy: () => void
 }) {
   return (
@@ -99,7 +121,7 @@ function LinkRow({
         <div className="truncate text-sm">{url}</div>
       </div>
       <Button size="sm" onClick={onCopy}>
-        {copied ? 'Copied' : 'Copy'}
+        {copied ? 'Copied' : failed ? 'Copy failed' : 'Copy'}
       </Button>
     </div>
   )

@@ -326,22 +326,27 @@ async function main(): Promise<void> {
     )
 
     await server.start()
-    // The peers are in backoff; nudge them the way the browser's online event would.
-    let reconnected = false
-    for (let i = 0; i < 60 && !reconnected; i++) {
+    // The peers are in backoff; nudge them the way the browser's online event
+    // would -- on an interval, inside one bounded wait, so a stuck reconnect
+    // cannot swallow sixty rejections and leave the loop without a word. The
+    // check below reports the last statuses if the window closes.
+    const nudger = setInterval(() => {
       ana.client.retryNow()
       bram.client.retryNow()
       tv.client.retryNow()
-      try {
-        await until(
-          'everyone back online',
-          () => ana.client.status === 'online' && bram.client.status === 'online' && tv.client.status === 'online',
-          500,
-        )
-        reconnected = true
-      } catch {
-        await sleep(100)
-      }
+    }, 250)
+    let reconnected = false
+    try {
+      await until(
+        'everyone back online',
+        () => ana.client.status === 'online' && bram.client.status === 'online' && tv.client.status === 'online',
+        30_000,
+      )
+      reconnected = true
+    } catch {
+      // The check below surfaces the statuses; there is nothing else to say.
+    } finally {
+      clearInterval(nudger)
     }
     check(
       'every peer reconnected once the server came back',
@@ -402,6 +407,10 @@ async function main(): Promise<void> {
       persistence: offlineStore,
       url: `${WS}/ws?room=${localCode}`,
     })
+    // Track it alongside the peers: a failure between here and the explicit
+    // stop below would otherwise leave its timers running while the process
+    // tries to exit.
+    peers.push({ client: local, frames: [], errors: [] })
     const offline = (action: Action) => local.append(A.toEvent(localCode, 'cli_offline', action))
     offline(A.addPlayer(local.state, 'Ana'))
     offline(A.addPlayer(local.state, 'Bram'))

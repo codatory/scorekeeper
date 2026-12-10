@@ -42,7 +42,14 @@ export function CounterBoard({ state, game, dispatch, readOnly }: BoardProps) {
    * 40 to -3 instead of 37.
    */
   const bump = (player: string, track: string, delta: number) => {
-    if (game.counters[player]?.[track] === undefined) {
+    // Own-property lookups: the boundary refuses prototype-member ids, but the
+    // view layer stays defensive -- a key shadowing an Object.prototype member
+    // must read as "no value of its own", never as the inherited function.
+    const stored =
+      Object.hasOwn(game.counters, player) && Object.hasOwn(game.counters[player], track)
+        ? game.counters[player][track]
+        : undefined
+    if (stored === undefined) {
       dispatch(setTrack(state, game, player, track, valueOf(player, track) + delta))
       return
     }
@@ -53,8 +60,11 @@ export function CounterBoard({ state, game, dispatch, readOnly }: BoardProps) {
     <div className="flex flex-col gap-3">
       {view.rows.map((row) => {
         const life = row.tracks.find((cell) => cell.name === 'life')
+        const poison = row.tracks.find((cell) => cell.name === 'poison')
         const others = row.tracks.filter((cell) => cell.name !== 'life')
-        const out = life != null && life.value <= 0
+        // The same lethality gameResult applies: life at zero, or the ten-
+        // poison Commander rule. A poisoned-out player must not wear the crown.
+        const out = (life != null && life.value <= 0) || (poison != null && poison.value >= 10)
         return (
           <div key={row.player_id} className="card p-3">
             <div className="flex items-center gap-3">

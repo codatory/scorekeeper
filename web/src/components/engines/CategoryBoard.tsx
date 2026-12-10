@@ -30,9 +30,12 @@ export function CategoryBoard({ state, game, dispatch, readOnly }: BoardProps) {
           <thead>
             <tr>
               <th className="ruled sticky left-0 bg-[var(--surface)] pr-2 text-left font-medium">Category</th>
-              {game.participants.map((id) => (
-                <th key={id} className="ruled px-2 text-right font-medium">
-                  {name(id)}
+              {/* Header, body and total all iterate view.rows -- the derived
+                  source -- so a column can never land under the wrong player
+                  if the roster and the derived view ever disagree. */}
+              {view.rows.map((row) => (
+                <th key={row.player_id} className="ruled px-2 text-right font-medium">
+                  {name(row.player_id)}
                 </th>
               ))}
             </tr>
@@ -43,19 +46,19 @@ export function CategoryBoard({ state, game, dispatch, readOnly }: BoardProps) {
                 <td className="ruled sticky left-0 bg-[var(--surface)] py-1.5 pr-2 capitalize whitespace-nowrap">
                   {label(category)}
                 </td>
-                {game.participants.map((id) => (
-                  <td key={id} className="ruled p-0.5 text-right">
+                {view.rows.map((row) => (
+                  <td key={row.player_id} className="ruled p-0.5 text-right">
                     <button
                       type="button"
                       disabled={readOnly}
-                      onClick={() => setEditing({ player: id, category })}
+                      onClick={() => setEditing({ player: row.player_id, category })}
                       className={cx(
                         'num h-11 w-full min-w-12 rounded-md',
                         !readOnly && 'bg-inset',
-                        valueOf(id, category) === 0 ? 'text-muted' : 'font-semibold',
+                        valueOf(row.player_id, category) === 0 ? 'text-muted' : 'font-semibold',
                       )}
                     >
-                      {formatScore(valueOf(id, category))}
+                      {formatScore(valueOf(row.player_id, category))}
                     </button>
                   </td>
                 ))}

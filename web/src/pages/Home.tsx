@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { generateRoomCode, validRoomCode } from '../domain/types'
 import { lastRoom, localRoom, setLocalRoom } from '../lib/device'
 import { navigate, roomPath } from '../lib/router'
+import { CREATE_ROOM_ENDPOINT } from '../lib/api'
 import { Button, Card, Field, TextInput } from '../components/ui'
 import { ThemeToggle } from '../components/ThemeToggle'
 
@@ -21,17 +22,27 @@ export function Home() {
     setBusy(true)
     setError(null)
     try {
-      const response = await fetch('/api/rooms', {
+      const response = await fetch(CREATE_ROOM_ENDPOINT, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ name: name.trim() }),
       })
-      if (!response.ok) throw new Error(String(response.status))
+      if (!response.ok) {
+        throw new Error(`The server said no (HTTP ${response.status}). Try again, or play offline and go live later.`)
+      }
       const body = (await response.json()) as { room_code?: string }
-      if (!body.room_code) throw new Error('no code')
+      if (!body.room_code) throw new Error('The server did not name the room.')
       navigate(roomPath(body.room_code))
-    } catch {
-      setError('That server is not answering. Check the address, or play offline and go live later.')
+    } catch (err) {
+      // fetch rejects with a TypeError when the request never reached the
+      // server; anything thrown above is the server answering -- a 429 or a
+      // 500 dressed up as "not answering" would send the player to check a
+      // network that is working fine.
+      if (err instanceof TypeError) {
+        setError('That server is not answering. Check the address, or play offline and go live later.')
+      } else {
+        setError(err instanceof Error ? err.message : 'Could not open a room.')
+      }
     } finally {
       setBusy(false)
     }

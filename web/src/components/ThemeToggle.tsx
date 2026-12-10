@@ -15,7 +15,15 @@ export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   const { theme, toggle } = useTheme()
   const label = compact ? SWITCH_TO[theme].compact : SWITCH_TO[theme].full
   return (
-    <Button size="sm" variant="quiet" onClick={toggle} title="Switch table theme">
+    <Button
+      size="sm"
+      variant="quiet"
+      onClick={toggle}
+      title="Switch table theme"
+      // The glyph alone is not an accessible name: a screen reader would
+      // announce a symbol instead of the action.
+      aria-label={`Switch table theme to ${SWITCH_TO[theme].full}`}
+    >
       {label}
     </Button>
   )

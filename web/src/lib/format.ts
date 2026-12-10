@@ -30,9 +30,10 @@ export function formatDate(iso: string): string {
   return date ? date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) : ''
 }
 
-/** Two letters for a player token; falls back to the id when the name is blank. */
-export function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter((w) => w.length > 0)
+/** Two letters for a player token; '?' for a blank or missing name. The id
+ *  fallback is the caller's to make: this function never sees the id. */
+export function initials(name: string | null | undefined): string {
+  const words = (name ?? '').trim().split(/\s+/).filter((w) => w.length > 0)
   if (words.length === 0) return '?'
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase()
   return (words[0][0] + words[words.length - 1][0]).toUpperCase()

@@ -34,7 +34,10 @@ export function useWakeLock(enabled: boolean): void {
           sentinel = lock
         })
         .catch(() => {
-          sentinel = null
+          // A rejected request never acquired a lock, and touching sentinel here
+          // would drop the reference to a previously acquired (still live) one --
+          // cleanup would then never release it and the screen would stay awake
+          // until the page unloads.
         })
     }
     // The lock is dropped when the tab hides, so re-take it on the way back.

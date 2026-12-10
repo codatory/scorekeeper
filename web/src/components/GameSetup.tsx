@@ -181,11 +181,31 @@ function OptionControl({
       </button>
     )
   }
+  const numOption = option.kind === 'number' ? option : null
   return (
     <TextInput
-      inputMode={option.kind === 'number' ? 'numeric' : undefined}
+      inputMode={numOption ? 'numeric' : undefined}
       value={String(value ?? option.default)}
       onChange={(event) => onChange(option.key, event.target.value)}
+      onBlur={
+        numOption
+          ? (event) => {
+              // The stepper clamps; free typing does not. Coerce and clamp on
+              // blur so the config that reaches GAME_STARTED carries the types
+              // the Go decoder expects ('8' would be refused as a whole event)
+              // and no out-of-range value the engine has to re-validate. Blur
+              // fires before the save click, so the stored config is never raw.
+              const parsed = Number(event.target.value.trim())
+              if (!Number.isFinite(parsed)) {
+                onChange(option.key, numOption.default)
+                return
+              }
+              const min = numOption.min ?? Number.MIN_SAFE_INTEGER
+              const max = numOption.max ?? Number.MAX_SAFE_INTEGER
+              onChange(option.key, Math.min(max, Math.max(min, Math.trunc(parsed))))
+            }
+          : undefined
+      }
     />
   )
 }
