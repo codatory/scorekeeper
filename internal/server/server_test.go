@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"log/slog"
@@ -619,6 +620,216 @@ func TestWSDisconnectsAfterRepeatedFrameFailures(t *testing.T) {
 			}
 			return
 		}
+	}
+}
+
+// helloProofs sends a HELLO advertising proof capability.
+func helloProofs(t *testing.T, conn *websocket.Conn, code, clientID string) {
+	t.Helper()
+	send(t, conn, protocol.ClientFrame{
+		Op:       protocol.OpHello,
+		RoomCode: code,
+		ClientID: clientID,
+		Mode:     protocol.ModePlayer,
+		Proofs:   true,
+	})
+}
+
+// A capable client that keeps guessing draws a challenge instead of an answer;
+// a correct code always joins without one and resets the gate, so a big party
+// behind one NAT never pays for whoever keeps guessing.
+func TestWSJoinGateChallengesGuesses(t *testing.T) {
+	env := newEnv(t, nil, 10)
+	rm, err := env.mgr.Create("Cabin")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The first failures get the plain error...
+	for i := 0; i < joinFailuresBeforeChallenge-1; i++ {
+		conn := dial(t, env.wsURL("ZZZZ"))
+		helloProofs(t, conn, "ZZZZ", fmt.Sprintf("cli_guess_%d", i))
+		frame := expectOp(t, conn, protocol.OpError)
+		if frame.Code != protocol.ErrRoomNotFound {
+			t.Fatalf("guess %d: code = %q, want ROOM_NOT_FOUND", i+1, frame.Code)
+		}
+		conn.Close(websocket.StatusNormalClosure, "done")
+	}
+
+	// ...and the one at the threshold draws a challenge.
+	conn := dial(t, env.wsURL("ZZZZ"))
+	helloProofs(t, conn, "ZZZZ", "cli_guess_threshold")
+	frame := expectOp(t, conn, protocol.OpError)
+	if frame.Code != protocol.ErrProofRequired || frame.Proof == nil {
+		t.Fatalf("threshold guess: code = %q, proof = %+v, want PROOF_REQUIRED with a challenge", frame.Code, frame.Proof)
+	}
+
+	// Solve it the Go way and answer on a fresh connection -- the server
+	// closes a challenged socket, and the proof rides the next HELLO, exactly
+	// as the browser client's reconnect does. The code is still wrong, so the
+	// gate answers with a fresh challenge: the count keeps growing while the
+	// address keeps guessing.
+	nonce, ok := firstSolution(frame.Proof.Challenge)
+	if !ok {
+		t.Fatal("the issued challenge has no solution")
+	}
+	conn.Close(websocket.StatusNormalClosure, "done")
+	retry := dial(t, env.wsURL("ZZZZ"))
+	send(t, retry, protocol.ClientFrame{
+		Op:       protocol.OpHello,
+		RoomCode: "ZZZZ",
+		ClientID: "cli_guess_threshold",
+		Mode:     protocol.ModePlayer,
+		Proofs:   true,
+		Proof:    &protocol.JoinProof{Challenge: frame.Proof.Challenge, Nonce: nonce},
+	})
+	frame = expectOp(t, retry, protocol.OpError)
+	if frame.Code != protocol.ErrProofRequired {
+		t.Errorf("answered proof on a wrong code: %q, want a fresh PROOF_REQUIRED", frame.Code)
+	}
+	retry.Close(websocket.StatusNormalClosure, "done")
+
+	// A correct code joins without any proof -- and resets the gate.
+	good, _ := join(t, env, rm.Code(), "cli_host", protocol.ModePlayer, 0)
+	_ = good
+
+	// The next guessing streak starts from zero: plain errors again.
+	for i := 0; i < joinFailuresBeforeChallenge-1; i++ {
+		c := dial(t, env.wsURL("YYYY"))
+		helloProofs(t, c, "YYYY", fmt.Sprintf("cli_after_%d", i))
+		f := expectOp(t, c, protocol.OpError)
+		if f.Code != protocol.ErrRoomNotFound {
+			t.Fatalf("post-reset guess %d: code = %q, want ROOM_NOT_FOUND", i+1, f.Code)
+		}
+		c.Close(websocket.StatusNormalClosure, "done")
+	}
+}
+
+// A client that cannot solve is rate-limited flat instead of challenged.
+func TestWSJoinGateLegacyLimit(t *testing.T) {
+	env := newEnv(t, nil, 10)
+	for i := 0; i < joinFailuresBeforeLimit-1; i++ {
+		conn := dial(t, env.wsURL("ZZZZ"))
+		send(t, conn, protocol.ClientFrame{
+			Op:       protocol.OpHello,
+			RoomCode: "ZZZZ",
+			ClientID: fmt.Sprintf("cli_old_%d", i),
+			Mode:     protocol.ModePlayer,
+		})
+		frame := expectOp(t, conn, protocol.OpError)
+		if frame.Code != protocol.ErrRoomNotFound {
+			t.Fatalf("old-client failure %d: code = %q, want ROOM_NOT_FOUND", i+1, frame.Code)
+		}
+		conn.Close(websocket.StatusNormalClosure, "done")
+	}
+	conn := dial(t, env.wsURL("ZZZZ"))
+	send(t, conn, protocol.ClientFrame{
+		Op:       protocol.OpHello,
+		RoomCode: "ZZZZ",
+		ClientID: "cli_old_limit",
+		Mode:     protocol.ModePlayer,
+	})
+	frame := expectOp(t, conn, protocol.OpError)
+	if frame.Code != protocol.ErrRateLimited {
+		t.Errorf("old client at the limit: code = %q, want RATE_LIMITED", frame.Code)
+	}
+	conn.Close(websocket.StatusNormalClosure, "done")
+}
+
+// The per-address connection cap is a generous churn backstop: it refuses the
+// upgrade before the socket exists, and the slot frees when a handler unwinds.
+func TestWSConnCapPerIP(t *testing.T) {
+	env := newEnv(t, nil, 10)
+	env.app.maxConns = 2
+	rm, err := env.mgr.Create("Cabin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	url := env.url("/ws?room=" + rm.Code())
+
+	first := dial(t, url)
+	hello(t, first, rm.Code(), "cli_a", protocol.ModePlayer, 0)
+	expectOp(t, first, protocol.OpWelcome)
+	second := dial(t, url)
+	hello(t, second, rm.Code(), "cli_b", protocol.ModePlayer, 0)
+	expectOp(t, second, protocol.OpWelcome)
+
+	resp, err := http.Get(url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusTooManyRequests {
+		t.Errorf("third connection: status = %d, want 429", resp.StatusCode)
+	}
+
+	first.Close(websocket.StatusNormalClosure, "done")
+
+	// The slot frees when the handler unwinds; poll rather than race it.
+	dialCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	deadline := time.Now().Add(5 * time.Second)
+	var third *websocket.Conn
+	for {
+		third, _, err = websocket.Dial(dialCtx, url, nil)
+		if err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("the slot never freed after a connection closed: %v", err)
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	hello(t, third, rm.Code(), "cli_c", protocol.ModePlayer, 0)
+	expectOp(t, third, protocol.OpWelcome)
+}
+
+// The per-connection frame budget stops a flood before it can burn folds and
+// broadcasts; the refusals feed the strike counter, so a persistent flooder is
+// disconnected.
+func TestWSFrameRateLimitDisconnects(t *testing.T) {
+	env := newEnv(t, nil, 10)
+	rm, err := env.mgr.Create("Cabin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, _ := join(t, env, rm.Code(), "cli_flood", protocol.ModePlayer, 0)
+
+	// Sixty valid frames in a tight loop: the burst is spent quickly, and the
+	// rate-limited refusals stack up as strikes until the cap closes the socket
+	// -- well before sixty frames have been processed.
+	for i := 0; i < 60; i++ {
+		payload, err := json.Marshal(map[string]any{
+			"player": map[string]any{"id": fmt.Sprintf("p_flood_%d", i), "name": "Flooder"},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		frame := protocol.ClientFrame{
+			Op: protocol.OpEvents,
+			Events: []domain.ScoreEvent{{
+				EventID:  fmt.Sprintf("01JFLOOD%014d", i),
+				RoomCode: rm.Code(),
+				Type:     domain.EvtPlayerUpsert,
+				Payload:  payload,
+			}},
+		}
+		if err := trySend(conn, frame); err != nil {
+			break // The server closed mid-flood: exactly the point.
+		}
+	}
+
+	readCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	frames := 0
+	for {
+		if _, _, err := conn.Read(readCtx); err != nil {
+			if errors.Is(err, context.DeadlineExceeded) && frames > 0 {
+				t.Errorf("processed %d frames of the flood but the socket stayed open", frames)
+			}
+			return
+		}
+		frames++
 	}
 }
 

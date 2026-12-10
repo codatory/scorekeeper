@@ -34,14 +34,15 @@ const (
 
 // Error codes carried by ERROR frames.
 const (
-	ErrRoomNotFound = "ROOM_NOT_FOUND"
-	ErrBadRequest   = "BAD_REQUEST"
-	ErrNotFound     = "NOT_FOUND"
-	ErrReadOnly     = "READ_ONLY"
-	ErrRateLimited  = "RATE_LIMITED"
-	ErrRoomFull     = "ROOM_FULL"
-	ErrRoomExists   = "ROOM_EXISTS"
-	ErrInternal     = "INTERNAL"
+	ErrRoomNotFound  = "ROOM_NOT_FOUND"
+	ErrBadRequest    = "BAD_REQUEST"
+	ErrNotFound      = "NOT_FOUND"
+	ErrReadOnly      = "READ_ONLY"
+	ErrRateLimited   = "RATE_LIMITED"
+	ErrRoomFull      = "ROOM_FULL"
+	ErrRoomExists    = "ROOM_EXISTS"
+	ErrProofRequired = "PROOF_REQUIRED"
+	ErrInternal      = "INTERNAL"
 )
 
 // ClientFrame is a HELLO or an EVENTS frame.
@@ -52,6 +53,12 @@ type ClientFrame struct {
 	Mode     string              `json:"mode,omitempty"`
 	LastSeq  uint64              `json:"last_seq"`
 	Events   []domain.ScoreEvent `json:"events,omitempty"`
+	// Proofs advertises that this client can answer a PROOF_REQUIRED
+	// challenge. Only capable clients are challenged, so an older client never
+	// locks itself out with a puzzle it cannot solve.
+	Proofs bool `json:"proofs,omitempty"`
+	// Proof is the client's answer to a challenge issued for this address.
+	Proof *JoinProof `json:"proof,omitempty"`
 }
 
 // ServerFrame is a WELCOME, SNAPSHOT, EVENTS or ERROR frame. Fields are
@@ -69,6 +76,8 @@ type ServerFrame struct {
 	Rejected []string `json:"rejected,omitempty"`
 	// Acknowledged names event_ids the server already had when they arrived.
 	Acknowledged []string `json:"acknowledged,omitempty"`
+	// Proof carries a hashcash challenge on a PROOF_REQUIRED frame.
+	Proof *ProofChallenge `json:"proof,omitempty"`
 }
 
 func Welcome(currentSeq uint64) ServerFrame {
@@ -99,6 +108,30 @@ func Rejected(code, message string, eventIDs []string) ServerFrame {
 // snapshot absorbed would linger in its overlay.
 func Ack(eventIDs []string) ServerFrame {
 	return ServerFrame{Op: OpAck, Acknowledged: eventIDs}
+}
+
+// JoinProof is a client's answer to a PROOF_REQUIRED challenge: the nonce
+// whose SHA-256 over challenge||nonce has at least `difficulty` leading zero
+// bits. Hashcash-style -- verification is constant work, the cost sits on the
+// sender, and both sides stay simple enough to pin with shared test vectors.
+type JoinProof struct {
+	Challenge string `json:"challenge"`
+	Nonce     string `json:"nonce"`
+}
+
+// ProofChallenge is a single-use challenge the server issues to a suspect
+// address. The challenge string is random and bound to that address; a proof
+// is accepted once, within the challenge TTL.
+type ProofChallenge struct {
+	Challenge  string `json:"challenge"`
+	Difficulty int    `json:"difficulty"`
+}
+
+// ProofRequired asks the sender to solve a challenge before the server answers
+// another join attempt from this address. Only guess-shaped join failures draw
+// it; a correct code always joins without one.
+func ProofRequired(challenge ProofChallenge) ServerFrame {
+	return ServerFrame{Op: OpError, Code: ErrProofRequired, Message: "solve the proof and retry the join", Proof: &challenge}
 }
 
 var (

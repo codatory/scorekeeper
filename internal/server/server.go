@@ -62,6 +62,18 @@ type Server struct {
 	// subscriber even when several come from the same device.
 	connSeq atomic.Uint64
 
+	// join is the graduated response to guess-shaped join failures: a challenge
+	// for capable clients past the threshold, a flat limit for those that cannot
+	// solve. See pow.go.
+	join *joinGate
+
+	// connMu/conns count live WebSocket connections per client address, a
+	// generous churn backstop on top of the per-room peer cap. It is a field
+	// so tests can exercise the refuse path without opening sixty sockets.
+	connMu   sync.Mutex
+	conns    map[string]int
+	maxConns int
+
 	// liveMu guards the accepted sockets still being served. http.Server.Shutdown
 	// never touches a hijacked connection, so draining the server means closing
 	// these by hand before the store underneath them closes.
@@ -90,6 +102,9 @@ func New(mgr *room.Manager, opts Options) *Server {
 		origins:      opts.OriginPatterns,
 		pingInterval: 30 * time.Second,
 		pongTimeout:  10 * time.Second,
+		join:         newJoinGate(),
+		conns:        map[string]int{},
+		maxConns:     64,
 		live:         map[*websocket.Conn]struct{}{},
 	}
 	if opts.Static != nil {

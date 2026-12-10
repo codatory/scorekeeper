@@ -49,10 +49,23 @@ type wsClient struct {
 	// frameFailures counts the consecutive frames this connection has sent that
 	// the server refused. Only the read loop touches it, so it needs no lock.
 	frameFailures int
+	// frameTokens is the per-connection token bucket bounding how fast one
+	// socket may push frames; read-loop-only, like the strike counter.
+	frameTokens  float64
+	frameUpdated time.Time
 	// caughtUp is the highest seq the catch-up replay handed this peer. Written
 	// before pump starts and read only by pump, so it needs no lock.
 	caughtUp uint64
 }
+
+const (
+	// frameRatePerSec and frameBurst bound how fast one connection may push
+	// frames. Legitimate clients flush at most a few frames a second (the 200ms
+	// debounce) plus one-shot offline-replay bursts; anything sustained is a
+	// flood, and the refusals feed the strike counter.
+	frameRatePerSec = 10
+	frameBurst      = 40
+)
 
 func (c *wsClient) ID() string { return c.connID }
 
@@ -75,6 +88,23 @@ func (c *wsClient) Send(frame protocol.ServerFrame) {
 			_ = c.conn.CloseNow()
 		}
 	}
+}
+
+// takeFrame spends one token from the per-connection bucket. The bucket starts
+// full, refills at frameRatePerSec, and is only touched by the read loop.
+func (c *wsClient) takeFrame(now time.Time) bool {
+	if delta := now.Sub(c.frameUpdated).Seconds(); delta > 0 {
+		c.frameTokens += delta * frameRatePerSec
+		if c.frameTokens > frameBurst {
+			c.frameTokens = frameBurst
+		}
+		c.frameUpdated = now
+	}
+	if c.frameTokens < 1 {
+		return false
+	}
+	c.frameTokens--
+	return true
 }
 
 // unseen drops the events a live frame carries that the catch-up replay already
@@ -101,6 +131,30 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			protocol.Failure(protocol.ErrBadRequest, "room must be a 4-character code"))
 		return
 	}
+
+	ip := clientIP(r)
+	// Reserve a slot before the upgrade: the cap is deliberately generous -- a
+	// café party behind one NAT is legitimate -- so it only stops churn floods.
+	s.connMu.Lock()
+	if s.conns[ip] >= s.maxConns {
+		s.connMu.Unlock()
+		writeJSON(w, http.StatusTooManyRequests,
+			protocol.Failure(protocol.ErrRateLimited, "too many connections from this address"))
+		return
+	}
+	s.conns[ip]++
+	s.connMu.Unlock()
+	connReleased := false
+	releaseConn := func() {
+		if connReleased {
+			return
+		}
+		connReleased = true
+		s.connMu.Lock()
+		s.conns[ip]--
+		s.connMu.Unlock()
+	}
+	defer releaseConn()
 
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
 		// No context takeover keeps per-connection memory flat, which is the
@@ -138,10 +192,18 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// A presented proof is checked before anything else: it is single-use and
+	// bound to this address, and a valid one lets the join proceed without
+	// further ceremony. An invalid or stale proof draws a fresh challenge.
+	if hello.Proof != nil && !s.join.verify(ip, hello.Proof) {
+		writeFrame(ctx, conn, protocol.ProofRequired(s.join.issue(ip)))
+		closeWithCode(conn, websocket.StatusPolicyViolation, "proof required")
+		return
+	}
+
 	rm, ok := s.mgr.Get(code)
 	if !ok {
-		writeFrame(ctx, conn, protocol.Failure(protocol.ErrRoomNotFound, "Room does not exist."))
-		closeWithCode(conn, websocket.StatusPolicyViolation, "room not found")
+		s.refuseJoin(ctx, conn, ip, hello.Proofs)
 		return
 	}
 
@@ -152,11 +214,14 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 			closeWithCode(conn, websocket.StatusTryAgainLater, "room full")
 			return
 		}
-		writeFrame(ctx, conn, protocol.Failure(protocol.ErrRoomNotFound, "Room does not exist."))
-		closeWithCode(conn, websocket.StatusPolicyViolation, "room not found")
+		// The room vanished between Get and Join: guess-shaped, gate it too.
+		s.refuseJoin(ctx, conn, ip, hello.Proofs)
 		return
 	}
 	defer leave()
+	// A join that landed is not a guess: the address's failure count and its
+	// outstanding challenges are cleared.
+	s.join.succeeded(ip)
 
 	// Catch up before the writer starts and before a single frame is written: a
 	// live frame queued ahead of the snapshot would be folded onto a state the
@@ -218,6 +283,24 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	s.log.Info("peer left", "room", code, "client", client.id, "peers", rm.Peers())
 }
 
+// refuseJoin answers a join the room layer could not honour. Guess-shaped
+// failures go through the join gate: a capable client past the threshold gets a
+// challenge instead of an answer, a client that cannot solve gets a timeout,
+// and an ordinary first-failer gets the plain error.
+func (s *Server) refuseJoin(ctx context.Context, conn *websocket.Conn, ip string, proofsCapable bool) {
+	switch s.join.failed(ip, proofsCapable) {
+	case gateChallenge:
+		writeFrame(ctx, conn, protocol.ProofRequired(s.join.issue(ip)))
+		closeWithCode(conn, websocket.StatusPolicyViolation, "proof required")
+	case gateLimit:
+		writeFrame(ctx, conn, protocol.Failure(protocol.ErrRateLimited, "too many join attempts from this address"))
+		closeWithCode(conn, websocket.StatusTryAgainLater, "rate limited")
+	default:
+		writeFrame(ctx, conn, protocol.Failure(protocol.ErrRoomNotFound, "Room does not exist."))
+		closeWithCode(conn, websocket.StatusPolicyViolation, "room not found")
+	}
+}
+
 // closeWithCode ends a handshake the server rejected with a reason a client can
 // read off the close frame, not just an abnormal closure. Close waits for the
 // peer's half of the close handshake, so it gets a deadline: a hostile peer that
@@ -268,12 +351,14 @@ func (s *Server) handshake(ctx context.Context, conn *websocket.Conn, code strin
 		mode = protocol.ModePlayer
 	}
 	return &wsClient{
-		id:     hello.ClientID,
-		connID: fmt.Sprintf("%s#%d", hello.ClientID, s.connSeq.Add(1)),
-		mode:   mode,
-		conn:   conn,
-		send:   make(chan protocol.ServerFrame, sendBuffer),
-		log:    s.log,
+		id:           hello.ClientID,
+		connID:       fmt.Sprintf("%s#%d", hello.ClientID, s.connSeq.Add(1)),
+		mode:         mode,
+		conn:         conn,
+		send:         make(chan protocol.ServerFrame, sendBuffer),
+		log:          s.log,
+		frameTokens:  frameBurst,
+		frameUpdated: time.Now(),
 	}, hello, nil
 }
 
@@ -304,6 +389,17 @@ func (s *Server) handleFrame(ctx context.Context, client *wsClient, code string,
 	if err := json.Unmarshal(data, &frame); err != nil {
 		client.Send(protocol.Failure(protocol.ErrBadRequest, "frame is not valid JSON"))
 		if s.frameFailed(client, code, "invalid JSON") {
+			return errTooManyFailures
+		}
+		return nil
+	}
+
+	// The per-connection frame budget bounds what one socket can burn on folds
+	// and broadcasts. HELLO is exempt: it happens once per connection (plus
+	// proof retries), and rate-limiting it would fight the join gate.
+	if frame.Op != protocol.OpHello && !client.takeFrame(time.Now()) {
+		client.Send(protocol.Failure(protocol.ErrRateLimited, "too many frames; slow down"))
+		if s.frameFailed(client, code, "frame rate") {
 			return errTooManyFailures
 		}
 		return nil

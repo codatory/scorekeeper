@@ -1,0 +1,8 @@
+{
+  "name": "pow_vectors",
+  "description": "Cross-language proof-of-work vector: the first decimal nonce whose SHA-256 over challenge||nonce reaches `difficulty` leading zero bits. The Go verifier (internal/server/pow.go) and the TypeScript solver (web/src/sync/pow.ts) are both pinned to it, so a change to either side's hashing fails a suite.",
+  "challenge": "scorekeeper-pow-vector",
+  "difficulty": 16,
+  "nonce": "26874",
+  "digest_hex": "0000054d8b6905eacbeb28f0600ada6f0153cd7336714a8e7ccc9d855d668c32"
+}
