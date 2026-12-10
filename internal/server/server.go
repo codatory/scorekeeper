@@ -3,6 +3,7 @@
 package server
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -12,7 +13,10 @@ import (
 	"net"
 	"net/http"
 	"strings"
+	"sync"
 	"sync/atomic"
+
+	"github.com/coder/websocket"
 
 	"github.com/codatory/scorekeeper/internal/protocol"
 	"github.com/codatory/scorekeeper/internal/room"
@@ -41,9 +45,21 @@ type Server struct {
 	limiter  *ipLimiter
 	maxFrame int64
 	origins  []string
+	// hasIndex is settled once in New: without an index.html there is no SPA to
+	// fall back to, and every static request would otherwise re-open the embed to
+	// find that out.
+	hasIndex bool
 	// connSeq numbers WebSocket connections so each one is a distinct hub
 	// subscriber even when several come from the same device.
 	connSeq atomic.Uint64
+
+	// liveMu guards the accepted sockets still being served. http.Server.Shutdown
+	// never touches a hijacked connection, so draining the server means closing
+	// these by hand before the store underneath them closes.
+	liveMu  sync.Mutex
+	live    map[*websocket.Conn]struct{}
+	closing bool
+	liveWG  sync.WaitGroup
 }
 
 func New(mgr *room.Manager, opts Options) *Server {
@@ -56,14 +72,21 @@ func New(mgr *room.Manager, opts Options) *Server {
 	if opts.RoomsPerHourPerIP <= 0 {
 		opts.RoomsPerHourPerIP = 10
 	}
-	return &Server{
+	s := &Server{
 		mgr:      mgr,
 		log:      opts.Logger,
 		static:   opts.Static,
 		limiter:  newIPLimiter(opts.RoomsPerHourPerIP),
 		maxFrame: opts.MaxFrameBytes,
 		origins:  opts.OriginPatterns,
+		live:     map[*websocket.Conn]struct{}{},
 	}
+	if opts.Static != nil {
+		if info, err := fs.Stat(opts.Static, "index.html"); err == nil && !info.IsDir() {
+			s.hasIndex = true
+		}
+	}
+	return s
 }
 
 // Handler returns the routed handler.
@@ -72,8 +95,16 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/health", s.handleHealth)
 	mux.HandleFunc("POST /api/rooms", s.handleCreateRoom)
 	mux.HandleFunc("GET /ws", s.handleWS)
+	// Ahead of the catch-all, so a typo under /api/ gets a JSON 404 instead of
+	// index.html with a 200 -- which is what makes a broken client look healthy
+	// to a monitor. The mux already answers 405 for a known path and wrong method.
+	mux.HandleFunc("/api/", s.handleAPINotFound)
 	mux.HandleFunc("/", s.handleStatic)
 	return mux
+}
+
+func (s *Server) handleAPINotFound(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusNotFound, protocol.Failure(protocol.ErrBadRequest, "no such API endpoint"))
 }
 
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
@@ -130,14 +161,7 @@ var extraMimeTypes = map[string]string{
 // file extension resolves to index.html so client-side routes like /tv/K7M9
 // survive a hard refresh.
 func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
-	if s.static == nil {
-		s.notBuilt(w)
-		return
-	}
-	// Without an index.html there is no SPA to fall back to, so every static path
-	// gets the build hint rather than a confusing 404 on / and a blank shell on
-	// a client-side route.
-	if !s.exists("index.html") {
+	if s.static == nil || !s.hasIndex {
 		s.notBuilt(w)
 		return
 	}
@@ -145,7 +169,15 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 	if upath == "" {
 		upath = "index.html"
 	}
-	if s.exists(upath) {
+	info, err := fs.Stat(s.static, upath)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		// An asset that is merely unreadable must not be answered with the shell
+		// and a 200: that turns an asset regression into a silent one.
+		s.log.Error("static asset unreadable", "path", upath, "err", err)
+		http.Error(w, "asset unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	if err == nil && !info.IsDir() {
 		if strings.HasPrefix(upath, "assets/") {
 			// Vite fingerprints these, so a phone on a ship's Wi-Fi never refetches one.
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
@@ -162,6 +194,8 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	// A client-side route like /tv/K7M9 has no file behind it, so the shell answers
+	// and the router takes it from there.
 	w.Header().Set("Cache-Control", "no-cache")
 	http.ServeFileFS(w, r, s.static, "index.html")
 }
@@ -172,19 +206,6 @@ func (s *Server) notBuilt(w http.ResponseWriter) {
 	fmt.Fprintln(w, "Scorekeeper is running, but no frontend has been built.")
 	fmt.Fprintln(w, "Build it with:  cd web && bun install && bun run build")
 	fmt.Fprintln(w, "The API and WebSocket endpoints are live meanwhile: /api/health, /api/rooms, /ws")
-}
-
-func (s *Server) exists(upath string) bool {
-	f, err := s.static.Open(upath)
-	if err != nil {
-		return false
-	}
-	info, err := f.Stat()
-	closeErr := f.Close()
-	if err != nil || info.IsDir() {
-		return false
-	}
-	return closeErr == nil
 }
 
 func pathExt(p string) string {
@@ -207,18 +228,93 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 	w.Write(raw)
 }
 
-// clientIP prefers the first X-Forwarded-For hop, which is what Caddy sets. The
-// rate limit is a nuisance guard, not a security boundary, so a spoofed header
-// buys an attacker nothing but their own throttling.
-func clientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		if first, _, ok := strings.Cut(xff, ","); ok {
-			return strings.TrimSpace(first)
+// track adds a freshly accepted socket to the drain set and returns the function
+// that removes it. The second result is false once a drain is under way, so a
+// connection accepted during shutdown is refused rather than added to the set
+// being closed.
+func (s *Server) track(conn *websocket.Conn) (func(), bool) {
+	s.liveMu.Lock()
+	defer s.liveMu.Unlock()
+	if s.closing {
+		return nil, false
+	}
+	s.live[conn] = struct{}{}
+	s.liveWG.Add(1)
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			s.liveMu.Lock()
+			delete(s.live, conn)
+			s.liveMu.Unlock()
+			s.liveWG.Done()
+		})
+	}, true
+}
+
+// Drain closes the WebSocket connections still being served and waits for their
+// handlers to unwind. http.Server.Shutdown deliberately leaves hijacked
+// connections alone, so without this the handlers outlive the store they write
+// to and race the flush on exit.
+func (s *Server) Drain(ctx context.Context) error {
+	s.liveMu.Lock()
+	s.closing = true
+	conns := make([]*websocket.Conn, 0, len(s.live))
+	for conn := range s.live {
+		conns = append(conns, conn)
+	}
+	s.liveMu.Unlock()
+
+	for _, conn := range conns {
+		// In a goroutine: Close waits for the peer's half of the close handshake,
+		// and a peer that never replies must not stall the drain. The handler
+		// unwinds on its own once the close lands, and the deadline below catches
+		// the ones that do not.
+		go func(conn *websocket.Conn) {
+			_ = conn.Close(websocket.StatusServiceRestart, "server shutting down")
+		}(conn)
+	}
+
+	done := make(chan struct{})
+	go func() {
+		s.liveWG.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		// A handler wedged somewhere other than a read would otherwise hold the
+		// store open past the grace period.
+		s.liveMu.Lock()
+		for conn := range s.live {
+			_ = conn.CloseNow()
 		}
-		return strings.TrimSpace(xff)
+		s.liveMu.Unlock()
+		s.liveWG.Wait()
+		return ctx.Err()
 	}
+}
+
+// clientIP is the address the rate limiter keys on. X-Forwarded-For is only
+// believed when the request really did arrive through a proxy: the header is
+// client-supplied, and honouring it from anywhere lets every client pick its own
+// bucket and opt out of the limit entirely.
+func clientIP(r *http.Request) string {
+	source := r.RemoteAddr
 	if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
-		return host
+		source = host
 	}
-	return r.RemoteAddr
+	if xff := r.Header.Get("X-Forwarded-For"); xff != "" && fromProxy(source) {
+		first, _, _ := strings.Cut(xff, ",")
+		return strings.TrimSpace(first)
+	}
+	return source
+}
+
+// fromProxy reports whether a request that arrived from ip can be carrying a
+// genuine proxy header: loopback and the private ranges a reverse proxy plausibly
+// sits on, and nothing else.
+func fromProxy(ip string) bool {
+	addr := net.ParseIP(ip)
+	return addr != nil && (addr.IsLoopback() || addr.IsPrivate())
 }

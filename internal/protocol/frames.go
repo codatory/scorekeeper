@@ -151,6 +151,11 @@ func ValidateEvent(roomCode string, ev domain.ScoreEvent) error {
 		if err := json.Unmarshal(ev.Payload, &probe); err != nil {
 			return fmt.Errorf("%w: payload must be a JSON object: %v", ErrBadEvent, err)
 		}
+		if probe == nil {
+			// Unmarshal accepts the literal null by leaving the map nil, so the
+			// error above alone does not make this the object check it claims.
+			return fmt.Errorf("%w: payload must be a JSON object", ErrBadEvent)
+		}
 	}
 	return nil
 }

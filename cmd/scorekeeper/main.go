@@ -65,7 +65,9 @@ func run() error {
 
 	mgr, err := room.NewManager(st, cfg, log)
 	if err != nil {
-		st.Close()
+		if cerr := st.Close(); cerr != nil {
+			log.Error("store close", "err", cerr)
+		}
 		return err
 	}
 
@@ -83,7 +85,9 @@ func run() error {
 	}
 	listener, err := net.Listen("tcp", *listen)
 	if err != nil {
-		st.Close()
+		if cerr := st.Close(); cerr != nil {
+			log.Error("store close", "err", cerr)
+		}
 		return fmt.Errorf("listen %s: %w", *listen, err)
 	}
 
@@ -101,11 +105,11 @@ func run() error {
 		printLANQR(listener.Addr(), log)
 	}
 
+	var serveFailure error
 	select {
-	case err := <-serveErr:
-		if err != nil {
-			mgr.Close()
-			return err
+	case serveFailure = <-serveErr:
+		if serveFailure != nil {
+			log.Error("serve", "err", serveFailure)
 		}
 	case <-ctx.Done():
 		log.Info("shutting down")
@@ -116,13 +120,24 @@ func run() error {
 	// seq, which is the point of the snapshot-plus-tail handshake.
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	_ = httpServer.Shutdown(shutdownCtx)
+	if err := httpServer.Shutdown(shutdownCtx); err != nil {
+		log.Warn("http shutdown", "err", err)
+	}
+
+	// Shutdown only waits on connections it still owns: an upgraded WebSocket was
+	// hijacked and survives it, so those handlers are still appending to the store
+	// that mgr.Close is about to flush and close.
+	drainCtx, drainCancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer drainCancel()
+	if err := srv.Drain(drainCtx); err != nil {
+		log.Warn("websocket drain", "err", err)
+	}
 
 	if err := mgr.Close(); err != nil {
 		log.Error("manager close", "err", err)
 	}
 	log.Info("bye")
-	return nil
+	return serveFailure
 }
 
 func splitPatterns(raw string) []string {

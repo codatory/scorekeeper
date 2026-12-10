@@ -27,6 +27,8 @@ import (
 type testEnv struct {
 	srv *httptest.Server
 	mgr *room.Manager
+	// app is the Server under test, for the tests that drive its lifecycle.
+	app *Server
 }
 
 func (e *testEnv) wsURL(code string) string {
@@ -52,6 +54,10 @@ func newEnv(t *testing.T, static fs.FS, roomsPerHour int) *testEnv {
 }
 
 func newEnvWithPeers(t *testing.T, static fs.FS, roomsPerHour, maxPeers int) *testEnv {
+	return newEnvWithLogger(t, static, roomsPerHour, maxPeers, quiet)
+}
+
+func newEnvWithLogger(t *testing.T, static fs.FS, roomsPerHour, maxPeers int, log *slog.Logger) *testEnv {
 	t.Helper()
 	st, err := store.Open(filepath.Join(t.TempDir(), "scorekeeper.db"))
 	if err != nil {
@@ -62,17 +68,17 @@ func newEnvWithPeers(t *testing.T, static fs.FS, roomsPerHour, maxPeers int) *te
 	if maxPeers > 0 {
 		cfg.MaxPeers = maxPeers
 	}
-	mgr, err := room.NewManager(st, cfg, quiet)
+	mgr, err := room.NewManager(st, cfg, log)
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := New(mgr, Options{Logger: quiet, Static: static, RoomsPerHourPerIP: roomsPerHour})
+	srv := New(mgr, Options{Logger: log, Static: static, RoomsPerHourPerIP: roomsPerHour})
 	hs := httptest.NewServer(srv.Handler())
 	t.Cleanup(func() {
 		hs.Close()
 		mgr.Close()
 	})
-	return &testEnv{srv: hs, mgr: mgr}
+	return &testEnv{srv: hs, mgr: mgr, app: srv}
 }
 
 func ev(id, typ string, payload any) domain.ScoreEvent {

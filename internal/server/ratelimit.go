@@ -14,6 +14,7 @@ type ipLimiter struct {
 	burst   float64
 	buckets map[string]*bucket
 	now     func() time.Time
+	lastGC  time.Time
 }
 
 type bucket struct {
@@ -34,11 +35,21 @@ func newIPLimiter(perHour int) *ipLimiter {
 	}
 }
 
+// bucketCap bounds how many keys the limiter holds. Keys come from the request,
+// so without a ceiling a flood of spoofed addresses is an unbounded allocation.
+const bucketCap = 1024
+
+// gcEvery bounds how often the map is swept. Sweeping per request turns a key
+// flood into an O(n) scan on every request, which amplifies the attack.
+const gcEvery = time.Minute
+
 func (l *ipLimiter) allow(key string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
 	now := l.now()
+	defer l.gcLocked(now)
+
 	b, ok := l.buckets[key]
 	if !ok {
 		b = &bucket{tokens: l.burst, updated: now}
@@ -51,23 +62,41 @@ func (l *ipLimiter) allow(key string) bool {
 	b.updated = now
 
 	if b.tokens < 1 {
-		l.gcLocked(now)
 		return false
 	}
 	b.tokens--
-	l.gcLocked(now)
 	return true
 }
 
-// gcLocked drops buckets that have refilled to the top, so a long-lived process
-// does not accumulate one entry per visitor.
+// gcLocked has two jobs. Idle buckets -- ones that have been quiet long enough to
+// have refilled -- are swept at most once a minute, so a key flood does not turn
+// every request into an O(n) scan of the map. Idle time is the test, not the
+// token count: a bucket that was ever throttled sits below burst forever unless
+// traffic refills it, so evicting on `tokens >= burst` leaks every key that was
+// ever rate-limited, and keys here are client-controlled. The ceiling is held on
+// every call, because a flood can reach it inside one sweep interval.
 func (l *ipLimiter) gcLocked(now time.Time) {
-	if len(l.buckets) < 1024 {
+	if len(l.buckets) < bucketCap {
+		if now.Sub(l.lastGC) < gcEvery {
+			return
+		}
+		l.lastGC = now
+		refill := time.Duration(l.burst/l.rate) * time.Second
+		for key, b := range l.buckets {
+			if now.Sub(b.updated) >= refill {
+				delete(l.buckets, key)
+			}
+		}
 		return
 	}
-	for key, b := range l.buckets {
-		if b.tokens >= l.burst {
-			delete(l.buckets, key)
+	// Every key is hot. Evict arbitrarily to hold the line: a bounded
+	// over-allowance beats an out-of-memory process.
+	// shortcut: eviction is map order, not LRU; upgrade to a list if a flood is
+	// ever shown to be picking on real addresses.
+	for key := range l.buckets {
+		if len(l.buckets) <= bucketCap/2 {
+			break
 		}
+		delete(l.buckets, key)
 	}
 }
