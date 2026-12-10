@@ -158,7 +158,7 @@ function roundCountOption(defaultRounds: number, min: number, max: number, hint?
     min,
     max,
   }
-  if (hint != null) option.hint = hint
+  if (hint !== undefined) option.hint = hint
   return option
 }
 

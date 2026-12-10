@@ -1,11 +1,10 @@
-import { useRoute } from './lib/router'
+import { navigate, useRoute } from './lib/router'
 import { localRoom } from './lib/device'
 import { Home } from './pages/Home'
 import { RoomPage } from './pages/Room'
 import { RecapPage } from './pages/Recap'
 import { TvPage } from './pages/Tv'
 import { Button } from './components/ui'
-import { navigate } from './lib/router'
 
 export default function App() {
   const route = useRoute()

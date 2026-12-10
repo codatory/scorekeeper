@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ActiveGame, Engines, Phases, RoomState } from '../domain/types'
+import { ActiveGame, Engines, LIFE_TRACK, Phases, RoomState } from '../domain/types'
 import { useRoom } from '../state/useRoom'
 import { useTheme } from '../state/useTheme'
 import { useWakeLock } from '../lib/wakeLock'
@@ -268,42 +268,19 @@ export function OhHellTv({ state, game }: { state: RoomState; game: ActiveGame }
 export function LedgerTv({ state, game }: { state: RoomState; game: ActiveGame }) {
   const view = roundLedgerView(game)
   const rounds = view.rounds.slice(-9)
-  const size = sizeFor(game.participants.length)
+  const visible = new Set(rounds)
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full border-collapse">
-        <thead>
-          <tr className="text-left text-xl uppercase tracking-wide text-muted">
-            <th className="py-2 pr-4 font-medium">Player</th>
-            {rounds.map((round) => (
-              <th key={round} className="px-3 text-right font-medium">
-                {round}
-              </th>
-            ))}
-            <th className="pl-4 text-right font-medium">Total</th>
-          </tr>
-        </thead>
-        <tbody>
-          {view.rows.map((row) => (
-            <tr key={row.player_id} className="border-t border-rule">
-              <td className="py-3 pr-4">
-                <TvPlayer state={state} id={row.player_id} size={size} />
-              </td>
-              {row.cells
-                .filter((cell) => rounds.includes(cell.round))
-                .map((cell) => (
-                  <td key={cell.round} className={cx('num px-3 text-right', size)}>
-                    <Flash value={cell.value}>{cell.value === null ? '\u00b7' : formatScore(cell.value)}</Flash>
-                  </td>
-                ))}
-              <td className={cx('num pl-4 text-right font-semibold', view.leader?.player_ids.includes(row.player_id) && 'text-brass', size)}>
-                <Flash value={row.total}>{formatScore(row.total)}</Flash>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <TvScoreTable
+      state={state}
+      size={sizeFor(game.participants.length)}
+      headers={rounds.map((round) => ({ key: String(round), label: String(round) }))}
+      rows={view.rows.map((row) => ({
+        player_id: row.player_id,
+        cells: row.cells.filter((cell) => visible.has(cell.round)).map((cell) => cell.value),
+        total: row.total,
+      }))}
+      leaderIds={view.leader?.player_ids}
+    />
   )
 }
 
@@ -312,12 +289,17 @@ export function CounterTv({ state, game }: { state: RoomState; game: ActiveGame 
   return (
     <div className={cx('grid gap-4', columnsFor(view.rows.length))}>
       {view.rows.map((row) => {
-        const life = row.tracks.find((cell) => cell.name === 'life')
-        const others = row.tracks.filter((cell) => cell.name !== 'life')
+        const life = row.tracks.find((cell) => cell.name === LIFE_TRACK)
+        const others = row.tracks.filter((cell) => cell.name !== LIFE_TRACK)
         return (
           <div key={row.player_id} className="card flex flex-col items-center gap-2 p-5">
             <TvPlayer state={state} id={row.player_id} />
-            <Flash value={life?.value ?? null} className={cx('num text-8xl font-semibold', (life?.value ?? 0) <= 0 && 'text-crimson')}>
+            {/* Crimson only when a life track exists and is at zero: a game
+                without one shows a plain dash, never a dead-red "at zero". */}
+            <Flash
+              value={life?.value ?? null}
+              className={cx('num text-8xl font-semibold', life != null && life.value <= 0 && 'text-crimson')}
+            >
               {life ? formatScore(life.value) : '\u2014'}
             </Flash>
             {others.length > 0 ? (
@@ -338,33 +320,76 @@ export function CounterTv({ state, game }: { state: RoomState; game: ActiveGame 
 
 export function CategoryTv({ state, game }: { state: RoomState; game: ActiveGame }) {
   const view = categoryTallyView(game)
-  const size = sizeFor(game.participants.length)
+  return (
+    <TvScoreTable
+      state={state}
+      size={sizeFor(game.participants.length)}
+      headers={view.categories.map((category) => ({
+        key: category,
+        label: category.replace(/_/g, ' '),
+        capitalize: true,
+      }))}
+      rows={view.rows.map((row) => ({
+        player_id: row.player_id,
+        cells: view.categories.map((category) => row.values[category] ?? 0),
+        total: row.total,
+      }))}
+      leaderIds={view.leader?.player_ids}
+    />
+  )
+}
+
+/**
+ * The players x columns x total table the ledger and category television views
+ * share: one skeleton, so the two boards cannot drift apart in class names or
+ * column handling. Cells may be null (a ledger round nobody scored) and print
+ * as a middot; category tables always carry a number.
+ */
+function TvScoreTable({
+  state,
+  size,
+  headers,
+  rows,
+  leaderIds,
+}: {
+  state: RoomState
+  size: string
+  headers: { key: string; label: string; capitalize?: boolean }[]
+  rows: { player_id: string; cells: (number | null)[]; total: number }[]
+  leaderIds: string[] | undefined
+}) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full border-collapse">
         <thead>
           <tr className="text-left text-xl uppercase tracking-wide text-muted">
             <th className="py-2 pr-4 font-medium">Player</th>
-            {view.categories.map((category) => (
-              <th key={category} className="px-3 text-right font-medium capitalize">
-                {category.replace(/_/g, ' ')}
+            {headers.map((header) => (
+              <th key={header.key} className={cx('px-3 text-right font-medium', header.capitalize && 'capitalize')}>
+                {header.label}
               </th>
             ))}
             <th className="pl-4 text-right font-medium">Total</th>
           </tr>
         </thead>
         <tbody>
-          {view.rows.map((row) => (
+          {rows.map((row) => (
             <tr key={row.player_id} className="border-t border-rule">
               <td className="py-3 pr-4">
                 <TvPlayer state={state} id={row.player_id} size={size} />
               </td>
-              {view.categories.map((category) => (
-                <td key={category} className={cx('num px-3 text-right', size)}>
-                  <Flash value={row.values[category]}>{formatScore(row.values[category] ?? 0)}</Flash>
+              {row.cells.map((value, index) => (
+                <td key={headers[index]?.key ?? index} className={cx('num px-3 text-right', size)}>
+                  <Flash value={value}>{value === null ? '\u00b7' : formatScore(value)}</Flash>
                 </td>
               ))}
-              <td className={cx('num pl-4 text-right font-semibold', view.leader?.player_ids.includes(row.player_id) && 'text-brass', size)}>
+              <td
+                className={cx(
+                  'num pl-4 text-right font-semibold',
+                  leaderIds?.includes(row.player_id) && 'text-brass',
+                  size,
+                )}
+              >
                 <Flash value={row.total}>{formatScore(row.total)}</Flash>
               </td>
             </tr>

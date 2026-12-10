@@ -15,7 +15,10 @@ import {
   Engines,
   EventType,
   EventTypes,
+  LIFE_TRACK,
   Phases,
+  POISON_LETHAL,
+  POISON_TRACK,
   RoundPhase,
   RoomState,
   ScoreEvent,
@@ -128,15 +131,10 @@ export function startGame(
 }
 
 /**
- * The Commander elimination rule, named rather than inlined.
- * shortcut: these belong in domain/derive.ts next to liveCounterView, which owns
- * which tracks a live-counter game shows; they stay here until the Go reducer
- * grows the same named rule so both languages can be changed in one place.
+ * The Commander elimination rule reads LIFE_TRACK/POISON_TRACK/POISON_LETHAL
+ * from domain/types -- the same constants the boards and the television use, so
+ * a view can never disagree with the ledger about what "out" means.
  */
-const LIFE_TRACK = 'life'
-const POISON_TRACK = 'poison'
-/** Magic: the Gathering's own rule -- ten poison counters finishes you at any life total. */
-const POISON_LETHAL = 10
 
 /**
  * Who won, by engine. The derived selectors already know each engine's win rule,

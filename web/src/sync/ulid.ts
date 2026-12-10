@@ -12,6 +12,9 @@ let lastMs = -1
 /** Low 80 bits of the last id, incremented when the clock has not moved. */
 let suffix: Uint8Array = new Uint8Array(10)
 
+/** Highest timestamp a ULID carries: 48 bits of milliseconds. */
+const MAX_MS = 2 ** 48 - 1
+
 /**
  * 26-character ULID: 48-bit millisecond timestamp plus 80 bits of randomness,
  * Crockford-base32 encoded so plain string comparison matches creation order.
@@ -19,8 +22,12 @@ let suffix: Uint8Array = new Uint8Array(10)
 export function ulid(now: number = Date.now()): string {
   // A non-finite `now` would poison the generator for good: `NaN > lastMs` is
   // false forever, so every later id would carry a zero timestamp and lose every
-  // last-write-wins tie-break it is compared in.
-  const ms = Number.isFinite(now) ? Math.max(0, Math.floor(now)) : Math.max(0, lastMs, Date.now())
+  // last-write-wins tie-break it is compared in. The upper clamp matters for the
+  // same reason in mirror image: a bogus huge clock (or the year 10896) would
+  // wrap through the 48-bit field and emit ids that sort *before* earlier ones.
+  const ms = Number.isFinite(now)
+    ? Math.min(MAX_MS, Math.max(0, Math.floor(now)))
+    : Math.min(MAX_MS, Math.max(0, lastMs, Date.now()))
   if (ms > lastMs) {
     lastMs = ms
     suffix = randomSuffix()
@@ -44,8 +51,16 @@ export function resetUlid(): void {
 }
 
 function randomSuffix(): Uint8Array {
+  // The bare `crypto` global does not exist everywhere this module could be
+  // imported (an SSR pass, an old embedded WebView). Event ids are dedup keys
+  // and tie-breakers, so a missing generator fails loudly here rather than
+  // degrading to a weaker source of randomness.
+  const webCrypto = globalThis.crypto
+  if (!webCrypto?.getRandomValues) {
+    throw new Error('ulid: no Web Crypto getRandomValues; cannot generate event ids here')
+  }
   const bytes = new Uint8Array(10)
-  crypto.getRandomValues(bytes)
+  webCrypto.getRandomValues(bytes)
   return bytes
 }
 

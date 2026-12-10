@@ -5,7 +5,7 @@ import { formatScore } from '../../lib/format'
 import { Button, PlayerToken } from '../ui'
 import { cx } from '../../lib/cx'
 import { NumberSheet } from '../NumberSheet'
-import type { BoardProps } from './types'
+import { rosterName, type BoardProps } from './types'
 
 /**
  * Players x rounds grid with running totals: the generic ledger, and the same
@@ -21,7 +21,7 @@ export function LedgerBoard({ state, game, dispatch, readOnly }: BoardProps) {
   const deltaEntry = game.config.delta_entry === true
   const [editing, setEditing] = useState<{ player: string; round: number } | null>(null)
   const highest = view.rounds.length > 0 ? Math.max(...view.rounds) : 0
-  const name = (id: string) => state.roster[id]?.name || id
+  const name = (id: string) => rosterName(state, id)
   const valueOf = (player: string, round: number) =>
     game.rounds.find((r) => r.round === round)?.scores[player] ?? null
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { generateRoomCode, validRoomCode } from '../domain/types'
 import { lastRoom, localRoom, setLocalRoom } from '../lib/device'
 import { navigate, roomPath } from '../lib/router'
@@ -15,8 +15,17 @@ export function Home() {
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const recent = lastRoom()
-  const offline = localRoom()
+  // The router swaps this component in and out per route, so a mount-time read
+  // is always fresh -- and typing a name or a code does not re-read localStorage
+  // on every keystroke.
+  const [recent] = useState(() => lastRoom())
+  const [offline] = useState(() => localRoom())
+  // create() outlives its own button: a successful fetch navigates away, and
+  // the finally block would then set state on an unmounted component.
+  const alive = useRef(true)
+  useEffect(() => () => {
+    alive.current = false
+  }, [])
 
   const create = async () => {
     setBusy(true)
@@ -38,13 +47,14 @@ export function Home() {
       // server; anything thrown above is the server answering -- a 429 or a
       // 500 dressed up as "not answering" would send the player to check a
       // network that is working fine.
+      if (!alive.current) return
       if (err instanceof TypeError) {
         setError('That server is not answering. Check the address, or play offline and go live later.')
       } else {
         setError(err instanceof Error ? err.message : 'Could not open a room.')
       }
     } finally {
-      setBusy(false)
+      if (alive.current) setBusy(false)
     }
   }
 

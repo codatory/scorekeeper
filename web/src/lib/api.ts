@@ -5,3 +5,5 @@
  */
 export const CREATE_ROOM_ENDPOINT = '/api/rooms'
 export const HEALTH_ENDPOINT = '/api/health'
+/** The websocket upgrade path; the room code rides as a query parameter. */
+export const WS_ENDPOINT = '/ws'

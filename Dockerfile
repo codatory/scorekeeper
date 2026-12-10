@@ -11,7 +11,10 @@ RUN bun install --frozen-lockfile
 COPY web/ ./
 RUN bun run build
 
-FROM golang:1.27-alpine AS build
+# Pinned to the same patch go.mod requires: 1.27-alpine drifts to whatever the
+# latest 1.27 patch is at build time, which is how an image can compile with a
+# different toolchain than a fresh clone.
+FROM golang:1.27.4-alpine AS build
 WORKDIR /src
 # embed.go's `all:web/dist` has to match at compile time, so the built frontend
 # lands before the build rather than being copied in after it.

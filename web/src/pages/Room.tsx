@@ -33,7 +33,6 @@ const ROOM_RETENTION_HOURS = 18
 export function RoomPage({ code, local }: { code: string; local: boolean }) {
   const room = useRoom(code, { local })
   const [sheet, setSheet] = useState<Sheet>('none')
-  const [notice, setNotice] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   // React state is not a synchronous latch: two clicks in the same tick both
   // see busy === false. The ref is the guard; the state only drives the render.
@@ -79,11 +78,11 @@ export function RoomPage({ code, local }: { code: string; local: boolean }) {
     if (busyRef.current) return
     busyRef.current = true
     setBusy(true)
-    setNotice(null)
     try {
       navigate(roomPath(await room.goLive(state.name || DEFAULT_ROOM_NAME)))
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Could not reach the server.')
+    } catch {
+      // useRoom.goLive already records the failure as the page error, which is
+      // the banner below; a second copy here would show the same message twice.
     } finally {
       busyRef.current = false
       setBusy(false)
@@ -191,7 +190,6 @@ export function RoomPage({ code, local }: { code: string; local: boolean }) {
             </Button>
           </Card>
         ) : null}
-        {notice ? <p className="text-sm text-crimson">{notice}</p> : null}
 
         {body}
       </main>
@@ -278,9 +276,11 @@ function FinishSheet({
   // A participant whose roster row went away is still credited, but the sheet
   // must not show a raw id where a name belongs -- this writes to the ledger.
   const playerName = (id: string) => state.roster[id]?.name || 'Player removed'
+  // A missing score stays missing: coercing it to 0 would put a number on the
+  // sheet the engine never stated, and the sheet decides what gets credited.
   const rows = game.participants
-    .map((id) => ({ id, score: result.final_scores[id] ?? 0 }))
-    .sort((a, b) => b.score - a.score)
+    .map((id) => ({ id, score: result.final_scores[id] ?? null }))
+    .sort((a, b) => (b.score ?? -Infinity) - (a.score ?? -Infinity))
 
   return (
     <Modal
@@ -308,7 +308,7 @@ function FinishSheet({
             <PlayerToken name={playerName(row.id)} color={state.roster[row.id]?.color} ring={winners.has(row.id)} />
             <span className="min-w-0 flex-1 truncate">{playerName(row.id)}</span>
             {winners.has(row.id) ? <span className="chip text-brass">winner</span> : null}
-            <span className="num text-xl font-semibold">{formatScore(row.score)}</span>
+            <span className="num text-xl font-semibold">{row.score === null ? '\u2014' : formatScore(row.score)}</span>
           </li>
         ))}
       </ul>

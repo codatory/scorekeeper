@@ -47,7 +47,12 @@ function apply(theme: Theme): void {
 
 function subscribe(onChange: () => void): () => void {
   subscribers.add(onChange)
-  return () => subscribers.delete(onChange)
+  // Braces, not an expression body: the cleanup's type is () => void, which is
+  // what useSyncExternalStore asks for -- returning Set#delete's boolean is a
+  // typing trap even though TypeScript happens to allow it.
+  return () => {
+    subscribers.delete(onChange)
+  }
 }
 
 export function setTheme(theme: Theme): void {
@@ -60,6 +65,9 @@ if (typeof window !== 'undefined') {
   // equality test is what stops the two tabs echoing each other forever, since
   // apply() writes the key straight back.
   window.addEventListener('storage', (event) => {
+    // A synthetic event, or one from another storage area, is not this
+    // preference: only a real localStorage event for our key counts.
+    if (event.storageArea && event.storageArea !== localStorage) return
     if (event.key !== KEY || event.newValue === null || event.newValue === current) return
     setTheme(event.newValue === 'felt' ? 'felt' : 'light')
   })

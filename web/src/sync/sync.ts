@@ -23,6 +23,7 @@ import { RoomState, ScoreEvent, newRoomState } from '../domain/types'
 import { Persistence } from './persistence'
 import { chunkForSend, coalesce, isBarrier } from './coalesce'
 import { solveProof } from './pow'
+import { WS_ENDPOINT } from '../lib/api'
 
 export type SyncStatus = 'idle' | 'connecting' | 'online' | 'offline'
 
@@ -89,7 +90,7 @@ const defaultUrl = (roomCode: string): string => {
   // Encoded even though a validated room code is alphanumeric: a code that ever
   // carries '&', '#' or whitespace must not alter the query of the connection
   // target.
-  return `${scheme}//${location.host}/ws?room=${encodeURIComponent(roomCode)}`
+  return `${scheme}//${location.host}${WS_ENDPOINT}?room=${encodeURIComponent(roomCode)}`
 }
 
 export class SyncClient {

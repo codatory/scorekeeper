@@ -129,8 +129,11 @@ export function Stepper({
   label: string
 }) {
   // A counter can be handed a non-finite value by synced config, and NaN makes
-  // every comparison below false: both arrows stay live and emit NaN.
-  const safe = Number.isFinite(value) ? value : min
+  // every comparison below false: both arrows stay live and emit NaN. The
+  // fallback is 0, not min: MIN_SAFE_INTEGER would print an absurd number as
+  // the player's score, while 0 reads as "nothing recorded yet" and the arrows
+  // recover from a sane base.
+  const safe = Number.isFinite(value) ? value : 0
   const amount = Number.isFinite(step) && step > 0 ? step : 1
   const clamp = (next: number) => Math.min(max, Math.max(min, next))
   return (

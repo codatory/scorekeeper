@@ -70,6 +70,10 @@ export function useRoom(code: string, options: { mode?: 'player' | 'tv'; local?:
     setStack([])
     setReady(false)
     setError(null)
+    // The previous room's pending count must not render in the new room while
+    // its client hydrates: the old client is torn down and the new one has not
+    // reported yet, so zero is the honest number until it speaks.
+    setPending(0)
     rememberRoom(code)
 
     void SyncClient.hydrate({

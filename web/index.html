@@ -31,7 +31,10 @@
         } catch (e) {
           /* private mode: fall through to the path default */
         }
-        var fallback = location.pathname.indexOf('/tv/') === 0 ? 'felt' : 'light'
+        // Any TV shape gets the felt default: /tv, /tv/ and /tv/CODE alike,
+        // so a hand-typed or bookmarked path never flashes cream at a dim
+        // living room.
+        var fallback = /^\/tv(\/|$)/.test(location.pathname) ? 'felt' : 'light'
         // Anything else in storage -- an older build, a hand edit -- is not a
         // theme this CSS knows, so it gets the path default.
         var theme = stored === 'felt' || stored === 'light' ? stored : fallback

@@ -1,7 +1,9 @@
 [tools]
 # Exact patch versions: go.mod pins `go 1.27.4`, and the Makefile drives bun for
-# every frontend target, so both have to be resolvable from a fresh clone.
+# every frontend target, so both have to be resolvable from a fresh clone. node
+# is pinned too -- a bare major would let two developers (or CI vs. local)
+# silently end up on different patch releases.
 go = "1.27.4"
-node = "24"
+node = "24.24.0"
 bun = "1.4.5"
 "npm:@alibaba-group/open-code-review" = "1.14.9"

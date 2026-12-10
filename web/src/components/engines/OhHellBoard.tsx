@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Phases, RoundPhase } from '../../domain/types'
 import {
   ohHellRoundView,
@@ -14,7 +14,7 @@ import { goToRound, nextRound, previousRound, setBid, setPhase, setTricks } from
 import { formatScore } from '../../lib/format'
 import { Button, DealerChip, Modal, PlayerToken } from '../ui'
 import { cx } from '../../lib/cx'
-import type { BoardProps } from './types'
+import { rosterColor, rosterName, type BoardProps } from './types'
 import { upTo } from './types'
 
 type Sheet = { player: string; field: 'bid' | 'tricks'; round: number; phase: RoundPhase }
@@ -25,9 +25,12 @@ type Sheet = { player: string; field: 'bid' | 'tricks'; round: number; phase: Ro
  * the Hook enforced at the moment it matters -- the dealer's bid.
  */
 export function OhHellBoard({ state, game, dispatch, readOnly }: BoardProps) {
-  const config = parseOhHellConfig(game.config)
+  // The config and the derived views are memoised on their inputs: a render
+  // caused by anything else (an unrelated tap, a status change) must not
+  // rebuild the progression and the round view from scratch each time.
+  const config = useMemo(() => parseOhHellConfig(game.config), [game.config])
   const round = game.current_round
-  const view = ohHellRoundView(game, round, config)
+  const view = useMemo(() => ohHellRoundView(game, round, config), [game, round, config])
   const standings = ohHellStandings(game, config)
   const leader = pickLeader(standings.map((row) => ({ player_id: row.player_id, value: row.total })))
   const bidding = game.round_phase === Phases.Bidding
@@ -46,8 +49,8 @@ export function OhHellBoard({ state, game, dispatch, readOnly }: BoardProps) {
     setArmed(null)
   }, [round, game.round_phase])
 
-  const name = (id: string) => state.roster[id]?.name || id
-  const color = (id: string) => state.roster[id]?.color
+  const name = (id: string) => rosterName(state, id)
+  const color = (id: string) => rosterColor(state, id)
 
   const sheetEntry = sheet ? view.entries.find((entry) => entry.player_id === sheet.player) : undefined
   const sheetValue = sheet ? (sheet.field === 'bid' ? sheetEntry?.bid : sheetEntry?.tricks) : null
@@ -118,7 +121,7 @@ export function OhHellBoard({ state, game, dispatch, readOnly }: BoardProps) {
           </span>
         </div>
 
-        {view.hook.enabled && view.hook.forbidden_bid != null ? (
+        {view.hook.enabled && view.hook.forbidden_bid != null && !view.hook.violated ? (
           <p className="mt-2 text-sm text-brass">
             The Hook: {view.dealer_id ? name(view.dealer_id) : 'the dealer'} may not bid{' '}
             <strong className="num">{view.hook.forbidden_bid}</strong> &mdash; it would tie the table exactly.
@@ -169,12 +172,7 @@ export function OhHellBoard({ state, game, dispatch, readOnly }: BoardProps) {
                 </span>
               </span>
               <span
-                className={cx(
-                  'num text-3xl font-semibold',
-                  // Mutually exclusive: a flagged bid that was also made shows
-                  // the warning colour, never a cascade-order coin flip.
-                  flagged ? 'text-crimson' : entry.made ? 'text-green' : undefined,
-                )}
+                className={cx('num text-3xl font-semibold', valueClass(flagged, entry.made))}
               >
                 {value == null ? '\u2014' : value}
               </span>
@@ -279,6 +277,13 @@ function checksumDetail(checksum: Checksum, bidding: boolean, cards: number | nu
   if (bidding) return ` \u00b7 ${checksum.sum} of ${cards}`
   if (remaining === null) return ` \u00b7 ${checksum.sum} taken`
   return ` \u00b7 ${checksum.sum} taken, ${remaining} left`
+}
+
+/** A flagged bid that was also made shows the warning colour, never both. */
+function valueClass(flagged: boolean, made: boolean): string | undefined {
+  if (flagged) return 'text-crimson'
+  if (made) return 'text-green'
+  return undefined
 }
 
 function PhaseTabs({

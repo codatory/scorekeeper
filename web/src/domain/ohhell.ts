@@ -118,7 +118,7 @@ export function cardProgression(config: OhHellConfig): number[] {
 }
 
 export function roundCount(config: OhHellConfig): number {
-  return cardProgression(config).length
+  return cachedProgression(config).length
 }
 
 /**
@@ -128,7 +128,24 @@ export function roundCount(config: OhHellConfig): number {
 export function cardsForRound(game: ActiveGame, roundNumber: number, config: OhHellConfig): number | null {
   const round = findRound(game, roundNumber)
   if (round?.cards != null) return round.cards
-  return cardProgression(config)[roundNumber - 1] ?? null
+  return cachedProgression(config)[roundNumber - 1] ?? null
+}
+
+/**
+ * cardProgression is rebuilt on every cardsForRound/hookReport/roundCount
+ * call, and one render touches several of them; the progression is a pure
+ * function of the config, so memoising it by config identity computes it once
+ * per parse. The WeakMap keeps the cache from outliving the config it keys on.
+ */
+const progressionCache = new WeakMap<OhHellConfig, number[]>()
+
+function cachedProgression(config: OhHellConfig): number[] {
+  let cached = progressionCache.get(config)
+  if (!cached) {
+    cached = cardProgression(config)
+    progressionCache.set(config, cached)
+  }
+  return cached
 }
 
 export function findRound(game: ActiveGame, roundNumber: number): RoundData | undefined {

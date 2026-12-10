@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
@@ -7,6 +7,11 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 const backend = process.env.SCOREKEEPER_BACKEND ?? 'http://localhost:8080'
+// The websocket target through URL parsing rather than a bare string replace:
+// a bare host:port or a typo'd scheme would silently misproxy, while this fails
+// loudly at config load.
+const backendUrl = new URL(backend)
+backendUrl.protocol = backendUrl.protocol === 'https:' ? 'wss:' : 'ws:'
 
 // The Go binary embeds web/dist, and go:embed needs the directory to be
 // non-empty even in a fresh clone where the frontend has never been built. Vite
@@ -15,6 +20,9 @@ const distDir = fileURLToPath(new URL('./dist', import.meta.url))
 const keepEmbedSeed = {
   name: 'keep-embed-seed',
   closeBundle() {
+    // recursive: a build that produced no outDir at all must still leave the
+    // embed seed behind, not throw on the missing directory.
+    mkdirSync(distDir, { recursive: true })
     writeFileSync(join(distDir, '.gitkeep'), '')
   },
 }
@@ -60,7 +68,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': backend,
-      '/ws': { target: backend.replace(/^http/, 'ws'), ws: true },
+      '/ws': { target: backendUrl.toString(), ws: true },
     },
   },
   test: {

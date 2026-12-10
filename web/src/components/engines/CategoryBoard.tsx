@@ -1,11 +1,11 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { categoryTallyView } from '../../domain/derive'
 import { bumpTrack } from '../../state/actions'
 import { formatScore } from '../../lib/format'
 import { PlayerToken } from '../ui'
 import { cx } from '../../lib/cx'
 import { NumberSheet } from '../NumberSheet'
-import type { BoardProps } from './types'
+import { rosterName, type BoardProps } from './types'
 
 /**
  * End-of-game sheet for the engine-building games: categories down the side,
@@ -14,10 +14,19 @@ import type { BoardProps } from './types'
 export function CategoryBoard({ state, game, dispatch, readOnly }: BoardProps) {
   const view = categoryTallyView(game)
   const [editing, setEditing] = useState<{ player: string; category: string } | null>(null)
-  const name = (id: string) => state.roster[id]?.name || id
+  const name = (id: string) => rosterName(state, id)
   const label = (category: string) => category.replace(/_/g, ' ')
+  // One index per render instead of a find per cell: the grid is players x
+  // categories, and a lookup each way was quadratic in the table size.
+  const rowByPlayer = new Map(view.rows.map((row) => [row.player_id, row]))
   const valueOf = (player: string, category: string) =>
-    view.rows.find((row) => row.player_id === player)?.values[category] ?? 0
+    rowByPlayer.get(player)?.values[category] ?? 0
+
+  // A board that turns read-only under an open editor (the game moved on, a
+  // phone became a spectator) must not keep a sheet that can still dispatch.
+  useEffect(() => {
+    if (readOnly) setEditing(null)
+  }, [readOnly])
 
   if (view.categories.length === 0) {
     return <p className="text-sm text-muted">This template has no categories. Start it again with a category list.</p>

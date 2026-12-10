@@ -19,6 +19,7 @@ import { MemoryPersistence } from '../src/sync/persistence'
 import { SyncClient } from '../src/sync/sync'
 import { RoomState, generateRoomCode } from '../src/domain/types'
 import { OHHELL, MTG_COMMANDER } from '../src/templates'
+import { CREATE_ROOM_ENDPOINT, HEALTH_ENDPOINT, WS_ENDPOINT } from '../src/lib/api'
 import * as A from '../src/state/actions'
 import type { Action } from '../src/state/actions'
 
@@ -81,7 +82,7 @@ function until(what: string, predicate: () => boolean, ms = POLL_TIMEOUT_MS): Pr
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function createRoom(name: string): Promise<string> {
-  const response = await fetch(`${BASE}/api/rooms`, {
+  const response = await fetch(`${BASE}${CREATE_ROOM_ENDPOINT}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ name }),
@@ -109,7 +110,7 @@ async function peer(code: string, id: string, mode: 'player' | 'tv' = 'player', 
     roomCode: code,
     clientId: id,
     mode,
-    url: `${WS}/ws?room=${code}`,
+    url: `${WS}${WS_ENDPOINT}?room=${code}`,
     persistence,
     // Short backoff so the restart leg of the test does not wait out 15s.
     backoffMinMs: 100,
@@ -171,7 +172,7 @@ async function wrongDoorClient(id: string, errors: string[]): Promise<SyncClient
   const client = await SyncClient.hydrate({
     roomCode: 'ZZZZ',
     clientId: id,
-    url: `${WS}/ws?room=ZZZZ`,
+    url: `${WS}${WS_ENDPOINT}?room=ZZZZ`,
     persistence: new MemoryPersistence(),
     backoffMinMs: 50,
     backoffMaxMs: 200,
@@ -223,13 +224,13 @@ class Server {
     try {
       await spawned
     } catch (err) {
-      this.dispose()
+      await this.dispose()
       throw err
     }
     const deadline = Date.now() + STARTUP_TIMEOUT_MS
     for (;;) {
       try {
-        const response = await fetch(`${BASE}/api/health`)
+        const response = await fetch(`${BASE}${HEALTH_ENDPOINT}`)
         if (response.ok) return
       } catch {
         /* not up yet */
@@ -251,8 +252,20 @@ class Server {
     if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
   }
 
-  dispose(): void {
-    void this.child?.kill('SIGKILL')
+  async dispose(): Promise<void> {
+    const child = this.child
+    this.child = null
+    if (child && child.exitCode === null && child.signalCode === null) {
+      child.kill('SIGKILL')
+      // SIGKILL is asynchronous: the kernel may still be letting the process
+      // finish in-flight bbolt writes. Deleting the database directory under a
+      // dying process is a race this script does not need; the wait is bounded
+      // so a wedged process cannot hang the run.
+      await Promise.race([
+        new Promise<void>((resolve) => child.once('exit', () => resolve())),
+        sleep(SHUTDOWN_TIMEOUT_MS),
+      ])
+    }
     rmSync(this.dir, { recursive: true, force: true })
   }
 }
@@ -440,7 +453,7 @@ async function main(): Promise<void> {
       roomCode: localCode,
       clientId: 'cli_offline',
       persistence: offlineStore,
-      url: `${WS}/ws?room=${localCode}`,
+      url: `${WS}${WS_ENDPOINT}?room=${localCode}`,
     })
     // Track it alongside the peers: a failure between here and the explicit
     // stop below would otherwise leave its timers running while the process
@@ -516,7 +529,7 @@ async function main(): Promise<void> {
     )
   } finally {
     for (const p of peers) p.client.stop()
-    server.dispose()
+    await server.dispose()
   }
 
   console.log(failures === 0 ? '\nALL PASS' : `\n${failures} FAILURE(S)`)

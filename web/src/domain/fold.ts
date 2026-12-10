@@ -18,6 +18,13 @@ export function sortEvents(events: ScoreEvent[]): void {
   })
 }
 
+/**
+ * Folds a batch of events into `state`, in place, and returns the same object
+ * -- a mirror of Go's Fold, which also mutates. Callers that need the original
+ * preserved must fold into a clone (sync.ts does, with `fold(cloneState(...))`),
+ * and a throw part-way through the batch leaves the state partially applied,
+ * so never hand `state` to two folds at once.
+ */
 export function fold(state: RoomState, events: ScoreEvent[]): RoomState {
   const sorted = [...events]
   sortEvents(sorted)
@@ -84,6 +91,9 @@ export function normalizeState(state: RoomState): RoomState {
         rd = newRoundData(i + 1)
         active.rounds[i] = rd
       }
+      // Not a no-op: a snapshot written before `cards` was typed number|null
+      // can carry undefined, and JSON round-trips preserve the difference. Go
+      // needs no equivalent (*int has no undefined), so this stays here alone.
       rd.cards ??= null
       rd.scores ??= {}
       rd.bids ??= {}

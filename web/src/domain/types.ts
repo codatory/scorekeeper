@@ -27,6 +27,16 @@ export const Phases = {
   Scoring: 'scoring',
 } as const satisfies Record<string, RoundPhase>
 
+/**
+ * Commander-table vocabulary shared by the reducer (gameResult), the boards
+ * and the television: the tracks the elimination rule reads, and the poison
+ * count that is lethal. One definition, so a view can never disagree with
+ * the ledger about what "out" means.
+ */
+export const LIFE_TRACK = 'life'
+export const POISON_TRACK = 'poison'
+export const POISON_LETHAL = 10
+
 export const EventTypes = {
   PlayerUpsert: 'PLAYER_UPSERT',
   GameStarted: 'GAME_STARTED',

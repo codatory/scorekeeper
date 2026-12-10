@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { liveCounterView } from '../../domain/derive'
+import { LIFE_TRACK, POISON_LETHAL, POISON_TRACK } from '../../domain/types'
 import { bumpTrack, setTrack } from '../../state/actions'
 import { formatScore } from '../../lib/format'
 import { Button, PlayerToken } from '../ui'
 import { NumberSheet } from '../NumberSheet'
-import type { BoardProps } from './types'
+import { rosterColor, rosterName, type BoardProps } from './types'
 
 const TRACK_LABEL: Record<string, string> = {
   life: 'Life',
@@ -31,7 +32,7 @@ function trackLabel(track: string): string {
 export function CounterBoard({ state, game, dispatch, readOnly }: BoardProps) {
   const view = liveCounterView(game)
   const [editing, setEditing] = useState<{ player: string; track: string } | null>(null)
-  const name = (id: string) => state.roster[id]?.name || id
+  const name = (id: string) => rosterName(state, id)
   const valueOf = (player: string, track: string) =>
     view.rows.find((row) => row.player_id === player)?.tracks.find((cell) => cell.name === track)?.value ?? 0
 
@@ -59,16 +60,16 @@ export function CounterBoard({ state, game, dispatch, readOnly }: BoardProps) {
   return (
     <div className="flex flex-col gap-3">
       {view.rows.map((row) => {
-        const life = row.tracks.find((cell) => cell.name === 'life')
-        const poison = row.tracks.find((cell) => cell.name === 'poison')
-        const others = row.tracks.filter((cell) => cell.name !== 'life')
+        const life = row.tracks.find((cell) => cell.name === LIFE_TRACK)
+        const poison = row.tracks.find((cell) => cell.name === POISON_TRACK)
+        const others = row.tracks.filter((cell) => cell.name !== LIFE_TRACK)
         // The same lethality gameResult applies: life at zero, or the ten-
         // poison Commander rule. A poisoned-out player must not wear the crown.
-        const out = (life != null && life.value <= 0) || (poison != null && poison.value >= 10)
+        const out = (life != null && life.value <= 0) || (poison != null && poison.value >= POISON_LETHAL)
         return (
           <div key={row.player_id} className="card p-3">
             <div className="flex items-center gap-3">
-              <PlayerToken name={name(row.player_id)} color={state.roster[row.player_id]?.color} />
+              <PlayerToken name={name(row.player_id)} color={rosterColor(state, row.player_id)} />
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{name(row.player_id)}</div>
                 {out ? <div className="text-xs text-crimson">out</div> : null}
@@ -77,7 +78,7 @@ export function CounterBoard({ state, game, dispatch, readOnly }: BoardProps) {
                 <button
                   type="button"
                   disabled={readOnly}
-                  onClick={() => setEditing({ player: row.player_id, track: 'life' })}
+                  onClick={() => setEditing({ player: row.player_id, track: LIFE_TRACK })}
                   className="num px-2 text-4xl font-semibold"
                   aria-label={`${name(row.player_id)} life`}
                 >
@@ -94,7 +95,7 @@ export function CounterBoard({ state, game, dispatch, readOnly }: BoardProps) {
                     size="sm"
                     className="num min-w-12"
                     disabled={readOnly}
-                    onClick={() => bump(row.player_id, 'life', delta)}
+                    onClick={() => bump(row.player_id, LIFE_TRACK, delta)}
                   >
                     {delta > 0 ? `+${delta}` : `\u2212${Math.abs(delta)}`}
                   </Button>
