@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Engines, RoomState } from '../domain/types'
-import { TEMPLATES, configDefaults, templateById } from '../templates'
+import { TEMPLATES, configDefaults, templateById, type TemplateOption } from '../templates'
 import { cardProgression, parseOhHellConfig, roundCount } from '../domain/ohhell'
 import { startGame, type Action } from '../state/actions'
 import { Button, Field, PlayerToken, Select, TextInput } from './ui'
@@ -27,14 +27,21 @@ export function GameSetup({
   dispatch: (action: Action) => void
   onStarted?: () => void
 }) {
-  const seated = state.player_order.filter((id) => state.roster[id]?.active !== false)
+  const seated = state.player_order.filter((id) => state.roster[id] && state.roster[id].active !== false)
   const [templateId, setTemplateId] = useState(TEMPLATES[0].id)
   // Stored as an exclusion set so a player added while this form is open is
   // seated by default rather than silently left out.
   const [out, setOut] = useState<string[]>([])
   const participants = seated.filter((id) => !out.includes(id))
   const template = templateById(templateId) ?? TEMPLATES[0]
-  const [config, setConfig] = useState<Record<string, unknown>>(() => configDefaults(template, participants.length))
+  // Only the edits are state. Everything else follows the template and the seat
+  // count, so a late arrival changes the hand size under an option nobody touched.
+  const [edits, setEdits] = useState<Record<string, unknown>>({})
+  const config = useMemo(
+    () => ({ ...configDefaults(template, participants.length), ...edits }),
+    [template, participants.length, edits],
+  )
+  const setOption = (key: string, value: unknown) => setEdits((current) => ({ ...current, [key]: value }))
 
   const preview = useMemo(() => {
     if (template.engine !== Engines.BidAndTrick) return null
@@ -62,7 +69,7 @@ export function GameSetup({
               aria-pressed={selected}
               onClick={() => {
                 setTemplateId(option.id)
-                setConfig(configDefaults(option, participants.length))
+                setEdits({})
               }}
               className={cx(
                 'card p-3 text-left transition',
@@ -87,34 +94,7 @@ export function GameSetup({
         <div className="grid gap-3 sm:grid-cols-2">
           {template.options.map((option) => (
             <Field key={option.key} label={option.label} hint={option.hint}>
-              {option.kind === 'select' ? (
-                <Select
-                  value={String(config[option.key] ?? option.default)}
-                  onChange={(event) => setConfig({ ...config, [option.key]: event.target.value })}
-                >
-                  {option.choices.map((choice) => (
-                    <option key={choice.value} value={choice.value}>
-                      {choice.label}
-                    </option>
-                  ))}
-                </Select>
-              ) : option.kind === 'toggle' ? (
-                <button
-                  type="button"
-                  aria-pressed={config[option.key] !== false}
-                  onClick={() => setConfig({ ...config, [option.key]: !(config[option.key] ?? option.default) })}
-                  className={cx('field flex items-center justify-between', config[option.key] !== false && 'bg-accent text-accent-ink')}
-                >
-                  <span>{config[option.key] !== false ? 'On' : 'Off'}</span>
-                  <span aria-hidden="true">{config[option.key] !== false ? '\u2713' : '\u2014'}</span>
-                </button>
-              ) : (
-                <TextInput
-                  inputMode={option.kind === 'number' ? 'numeric' : undefined}
-                  value={String(config[option.key] ?? option.default)}
-                  onChange={(event) => setConfig({ ...config, [option.key]: event.target.value })}
-                />
-              )}
+              <OptionControl option={option} value={config[option.key]} onChange={setOption} />
             </Field>
           ))}
         </div>
@@ -163,5 +143,49 @@ export function GameSetup({
         </p>
       ) : null}
     </div>
+  )
+}
+
+/** The control for one declared option, so the form stays driven by the template. */
+function OptionControl({
+  option,
+  value,
+  onChange,
+}: {
+  option: TemplateOption
+  value: unknown
+  onChange: (key: string, value: unknown) => void
+}) {
+  if (option.kind === 'select') {
+    return (
+      <Select value={String(value ?? option.default)} onChange={(event) => onChange(option.key, event.target.value)}>
+        {option.choices.map((choice) => (
+          <option key={choice.value} value={choice.value}>
+            {choice.label}
+          </option>
+        ))}
+      </Select>
+    )
+  }
+  if (option.kind === 'toggle') {
+    const on = value !== false
+    return (
+      <button
+        type="button"
+        aria-pressed={on}
+        onClick={() => onChange(option.key, !on)}
+        className={cx('field flex items-center justify-between', on && 'bg-accent text-accent-ink')}
+      >
+        <span>{on ? 'On' : 'Off'}</span>
+        <span aria-hidden="true">{on ? '\u2713' : '\u2014'}</span>
+      </button>
+    )
+  }
+  return (
+    <TextInput
+      inputMode={option.kind === 'number' ? 'numeric' : undefined}
+      value={String(value ?? option.default)}
+      onChange={(event) => onChange(option.key, event.target.value)}
+    />
   )
 }

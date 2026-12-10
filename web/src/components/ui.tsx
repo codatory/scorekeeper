@@ -6,10 +6,12 @@ import {
   ButtonHTMLAttributes,
   CSSProperties,
   InputHTMLAttributes,
+  ReactElement,
   ReactNode,
   SelectHTMLAttributes,
   useEffect,
   useMemo,
+  useRef,
 } from 'react'
 import { create } from 'qrcode'
 import { PLAYER_COLORS } from '../templates'
@@ -27,6 +29,9 @@ export function Button({
 }) {
   return (
     <button
+      // A bare <button> inside a <form> submits it, so the default is explicit.
+      // Callers still override (the roster's Add button wants type="submit").
+      type="button"
       className={cx(
         'btn',
         variant === 'primary' && 'btn-primary',
@@ -124,14 +129,18 @@ export function Stepper({
   disabled?: boolean
   label: string
 }) {
+  // A counter can be handed a non-finite value by synced config, and NaN makes
+  // every comparison below false: both arrows stay live and emit NaN.
+  const safe = Number.isFinite(value) ? value : min
+  const amount = Number.isFinite(step) && step > 0 ? step : 1
   const clamp = (next: number) => Math.min(max, Math.max(min, next))
   return (
     <div className="flex items-center gap-2">
-      <Button className="tap" disabled={disabled || value <= min} onClick={() => onChange(clamp(value - step))} aria-label={`Decrease ${label}`}>
+      <Button className="tap" disabled={disabled || safe <= min} onClick={() => onChange(clamp(safe - amount))} aria-label={`Decrease ${label}`}>
         &#8722;
       </Button>
-      <output className="num min-w-14 text-center text-2xl font-semibold">{value}</output>
-      <Button className="tap" disabled={disabled || value >= max} onClick={() => onChange(clamp(value + step))} aria-label={`Increase ${label}`}>
+      <output className="num min-w-14 text-center text-2xl font-semibold">{safe}</output>
+      <Button className="tap" disabled={disabled || safe >= max} onClick={() => onChange(clamp(safe + amount))} aria-label={`Increase ${label}`}>
         +
       </Button>
     </div>
@@ -147,7 +156,7 @@ export function NumberGrid({
   value,
   onPick,
   disabled,
-  columns = 7,
+  columns: requested = 7,
 }: {
   max: number
   value: number | null
@@ -155,7 +164,10 @@ export function NumberGrid({
   disabled?: boolean
   columns?: number
 }) {
-  const cells = []
+  // A template could ask for a silly column count; repeat(0, ...) is invalid CSS
+  // and the grid collapses, so keep it a whole number that fits the cells.
+  const columns = Math.max(1, Math.min(Number.isFinite(requested) ? Math.trunc(requested) : 7, max + 1))
+  const cells: ReactElement[] = []
   for (let n = 0; n <= max; n++) {
     const selected = value === n
     cells.push(
@@ -175,7 +187,7 @@ export function NumberGrid({
     )
   }
   return (
-    <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.min(columns, max + 1)}, minmax(0, 1fr))` }}>
+    <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
       {cells}
     </div>
   )
@@ -198,6 +210,9 @@ export function PlayerToken({
   large?: boolean
   ring?: boolean
 }) {
+  // The initials are a printed disc, not a label: every call site puts the
+  // player's name beside the token, so announcing both would read the name
+  // twice. A token that ever stands alone needs a label instead of this.
   return (
     <span className={cx('token', large && 'token-lg', ring && 'leader-ring')} style={tokenStyle(color)} aria-hidden="true">
       {initials(name)}
@@ -222,24 +237,32 @@ export function Qr({ value, className, dark = 'currentColor' }: { value: string;
     try {
       return create(value, { errorCorrectionLevel: 'M' })
     } catch {
+      // A value too long to encode leaves the QR out and the printed code next
+      // to it still works; the page must not go down with the picture.
       return null
     }
   }, [value])
-  if (!qr) return null
-  const size = qr.modules.size
-  let path = ''
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      if (qr.modules.data[y * size + x]) path += `M${x} ${y}h1v1h-1z`
+  // The dense path is thousands of concatenations, so it is built once per code
+  // rather than once per parent render.
+  const { size, path } = useMemo(() => {
+    if (!qr) return { size: 0, path: '' }
+    const modules = qr.modules
+    let out = ''
+    for (let y = 0; y < modules.size; y++) {
+      for (let x = 0; x < modules.size; x++) {
+        if (modules.data[y * modules.size + x]) out += `M${x} ${y}h1v1h-1z`
+      }
     }
-  }
+    return { size: modules.size, path: out }
+  }, [qr])
+  if (!qr || size === 0) return null
   return (
     <svg
       viewBox={`-1 -1 ${size + 2} ${size + 2}`}
       className={className}
       shapeRendering="crispEdges"
       role="img"
-      aria-label={`QR code for ${value}`}
+      aria-label="QR code"
     >
       <path d={path} fill={dark} />
     </svg>
@@ -262,23 +285,39 @@ export function Modal({
   children: ReactNode
   footer?: ReactNode
 }) {
+  const box = useRef<HTMLDivElement>(null)
+  // onClose is nearly always an inline arrow, so the effect reads it through a
+  // ref and runs once. Re-running it would re-read body.overflow, find it already
+  // 'hidden', and leave the page locked after the last sheet closed.
+  const close = useRef(onClose)
+  close.current = onClose
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') close.current()
     }
     const previous = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
+    // Only the first sheet locks the page, so a nested one cannot restore 'hidden'.
+    const locks = previous !== 'hidden'
+    if (locks) document.body.style.overflow = 'hidden'
     document.addEventListener('keydown', onKey)
+    // Focus moves into the dialog, so a keyboard user is not left on the page the
+    // scrim just covered, and back out to whatever opened it.
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    box.current?.focus()
     return () => {
-      document.body.style.overflow = previous
+      if (locks) document.body.style.overflow = previous
       document.removeEventListener('keydown', onKey)
+      opener?.focus()
     }
-  }, [onClose])
+    // shortcut: Tab can still walk out of the dialog; add a focus trap here if a
+    // sheet ever grows past a couple of controls.
+  }, [])
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
       <button type="button" className="scrim absolute inset-0 w-full cursor-default" aria-label="Close" onClick={onClose} />
-      <div className="card relative max-h-[88dvh] w-full overflow-y-auto rounded-b-none rounded-t-2xl p-4 sm:max-w-lg sm:rounded-2xl">
+      <div ref={box} tabIndex={-1} className="card relative max-h-[88dvh] w-full overflow-y-auto rounded-b-none rounded-t-2xl p-4 outline-none sm:max-w-lg sm:rounded-2xl">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="display text-xl">{title}</h2>
           <Button variant="quiet" size="sm" onClick={onClose}>

@@ -44,26 +44,40 @@ function pick<T extends string>(value: unknown, allowed: readonly T[], fallback:
 }
 
 function intIn(value: unknown, min: number, max: number, fallback: number): number {
-  // Config arrives from JSON and from setup forms, so numeric strings are legal.
+  // Config arrives from JSON and from setup forms, so numeric strings are legal -- but
+  // Number(null), Number('') and Number([]) are all 0, so an absent value must not be
+  // read as a deliberate zero.
+  if (value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0)) {
+    return fallback
+  }
   const n = Number(value)
   if (!Number.isFinite(n)) return fallback
   const truncated = Math.trunc(n)
   return Math.min(max, Math.max(min, truncated))
 }
 
+/** Hook defaults on, so only an explicit false -- in any shape JSON or a form emits -- turns it off. */
+function boolOff(value: unknown): boolean {
+  return value === false || value === 'false' || value === '0' || value === 0
+}
+
 /** Reads a template config defensively: unknown or missing values fall back. */
 export function parseOhHellConfig(config: Record<string, unknown> | undefined): OhHellConfig {
   const raw = config ?? {}
   const counts = Array.isArray(raw.card_counts) ? raw.card_counts : []
+  const cardCounts = counts
+    .map((n) => Number(n))
+    .filter((n) => Number.isFinite(n) && n > 0)
+    .map((n) => Math.trunc(n))
+  const progression = pick(raw.round_progression, PROGRESSIONS, 'pyramid_up_down')
   return {
-    round_progression: pick(raw.round_progression, PROGRESSIONS, 'pyramid_up_down'),
+    // A custom list with nothing left in it would deal zero cards forever, so fall back
+    // to the default pyramid rather than a game nothing can score.
+    round_progression: progression === 'custom' && cardCounts.length === 0 ? 'pyramid_up_down' : progression,
     max_cards: intIn(raw.max_cards, 1, 13, 10),
-    card_counts: counts
-      .map((n) => Number(n))
-      .filter((n) => Number.isFinite(n) && n > 0)
-      .map((n) => Math.trunc(n)),
+    card_counts: cardCounts,
     scoring_preset: pick(raw.scoring_preset, PRESETS, 'classic_10_plus_bid'),
-    hook: raw.hook !== false,
+    hook: !boolOff(raw.hook),
     zero_bid_bonus: intIn(raw.zero_bid_bonus, 0, 25, 0),
   }
 }
@@ -130,7 +144,11 @@ export function roundPoints(
   config: OhHellConfig,
 ): number | null {
   if (bid == null || tricks == null) return null
-  const preset = PRESET_TABLE[config.scoring_preset]
+  // config may come from an API payload or stale storage rather than
+  // parseOhHellConfig, and the table is a plain object, so guard the lookup.
+  const preset = Object.hasOwn(PRESET_TABLE, config.scoring_preset)
+    ? PRESET_TABLE[config.scoring_preset]
+    : PRESET_TABLE.classic_10_plus_bid
   if (bid === tricks) {
     return preset.make(bid) + (bid === 0 ? config.zero_bid_bonus : 0)
   }
@@ -146,7 +164,7 @@ export interface Checksum {
   matches: boolean
 }
 
-/** Live "Bids: 5 / 7" badge; for tricks it is the taken-tricks checksum. */
+/** What has been entered so far, against what the round needs. */
 function checksum(values: number[], cards: number | null, expected: number): Checksum {
   const sum = values.reduce((a, b) => a + b, 0)
   return {
@@ -159,16 +177,27 @@ function checksum(values: number[], cards: number | null, expected: number): Che
   }
 }
 
-export function bidChecksum(game: ActiveGame, roundNumber: number, cards: number | null): Checksum {
+function fieldChecksum(
+  game: ActiveGame,
+  roundNumber: number,
+  cards: number | null,
+  field: 'bids' | 'tricks',
+): Checksum {
   const round = findRound(game, roundNumber)
-  const bids = game.participants.map((p) => round?.bids[p]).filter((v): v is number => v != null)
-  return checksum(bids, cards, game.participants.length)
+  const values = game.participants
+    .map((p) => round?.[field][p])
+    .filter((v): v is number => v != null)
+  return checksum(values, cards, game.participants.length)
 }
 
+/** Live "Bids: 5 / 7" badge. */
+export function bidChecksum(game: ActiveGame, roundNumber: number, cards: number | null): Checksum {
+  return fieldChecksum(game, roundNumber, cards, 'bids')
+}
+
+/** The taken-tricks counterpart of the bids badge. */
 export function trickChecksum(game: ActiveGame, roundNumber: number, cards: number | null): Checksum {
-  const round = findRound(game, roundNumber)
-  const tricks = game.participants.map((p) => round?.tricks[p]).filter((v): v is number => v != null)
-  return checksum(tricks, cards, game.participants.length)
+  return fieldChecksum(game, roundNumber, cards, 'tricks')
 }
 
 export interface HookReport {
@@ -184,6 +213,11 @@ export interface HookReport {
   all_bid: boolean
   /** The dealer has already bid the forbidden number. */
   violated: boolean
+}
+
+/** A bid the hand could actually hold, or null when the number is out of range. */
+function bidInHand(bid: number, cards: number): number | null {
+  return bid >= 0 && bid <= cards ? bid : null
 }
 
 /**
@@ -210,8 +244,9 @@ export function hookReport(
   const awaitingDealer = dealer != null && dealerBid == null && others.every((p) => bids[p] != null)
 
   const enabled = config.hook && options.waived !== true
-  const forbidden = cards == null ? null : cards - otherBids
-  const inRange = forbidden != null && cards != null && forbidden >= 0 && forbidden <= cards
+  // The forbidden bid only exists once the cards are known, and only means anything
+  // when it is a bid the hand could actually hold.
+  const forbidden = cards == null ? null : bidInHand(cards - otherBids, cards)
   const relevant = awaitingDealer || allBid
   const violated =
     enabled && dealerBid != null && allBid && cards != null && otherBids + dealerBid === cards
@@ -221,7 +256,7 @@ export function hookReport(
     dealer_id: dealer,
     cards,
     other_bids: otherBids,
-    forbidden_bid: enabled && inRange && relevant ? forbidden : null,
+    forbidden_bid: enabled && relevant ? forbidden : null,
     awaiting_dealer: awaitingDealer,
     all_bid: allBid,
     violated,
@@ -319,11 +354,13 @@ export function pickLeader(
   entries: { player_id: string; value: number }[],
   direction: 'highest' | 'lowest' = 'highest',
 ): Leader | null {
-  if (entries.length === 0) return null
-  const best = entries.reduce(
+  // A non-finite total would make every comparison false and silently crown nobody.
+  const scored = entries.filter((e) => Number.isFinite(e.value))
+  if (scored.length === 0) return null
+  const best = scored.reduce(
     (acc, e) => (direction === 'lowest' ? Math.min(acc, e.value) : Math.max(acc, e.value)),
-    entries[0].value,
+    scored[0].value,
   )
-  const winners = entries.filter((e) => e.value === best).map((e) => e.player_id)
+  const winners = scored.filter((e) => e.value === best).map((e) => e.player_id)
   return { player_ids: winners, tied: winners.length > 1, value: best }
 }

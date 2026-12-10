@@ -11,8 +11,17 @@ import {
   roundCount,
   roundPoints,
   type OhHellConfig,
+  type ScoringPreset,
 } from '../ohhell'
-import { defaultMaxCards, OHHELL, configDefaults } from '../../templates'
+import {
+  colorForIndex,
+  defaultMaxCards,
+  OHHELL,
+  PLAYER_COLORS,
+  TEMPLATES,
+  configDefaults,
+  type GameTemplate,
+} from '../../templates'
 import { foldFixture } from './helpers'
 import { Phases, newRoundData, type ActiveGame } from '../types'
 
@@ -127,6 +136,12 @@ describe('scoring presets', () => {
     expect(roundPoints(null, 2, c)).toBeNull()
     expect(roundPoints(undefined, undefined, c)).toBeNull()
   })
+
+  it('scores with the classic preset when the config names an unknown one', () => {
+    // roundPoints is exported, so config can arrive from an API payload or stale storage.
+    expect(roundPoints(2, 2, cfg({ scoring_preset: 'no_such_preset' as ScoringPreset }))).toBe(12)
+    expect(roundPoints(2, 2, cfg({ scoring_preset: 'constructor' as ScoringPreset }))).toBe(12)
+  })
 })
 
 describe('the Hook rule', () => {
@@ -220,6 +235,15 @@ describe('the *Oh Hell* fixture, derived', () => {
     })
     expect(pickLeader([])).toBeNull()
   })
+
+  it('ignores a non-finite total instead of crowning nobody', () => {
+    expect(pickLeader([{ player_id: 'a', value: NaN }, { player_id: 'b', value: 5 }])).toEqual({
+      player_ids: ['b'],
+      tied: false,
+      value: 5,
+    })
+    expect(pickLeader([{ player_id: 'a', value: NaN }])).toBeNull()
+  })
 })
 
 describe('parseOhHellConfig', () => {
@@ -239,5 +263,50 @@ describe('parseOhHellConfig', () => {
 
   it('drops non-positive custom card counts', () => {
     expect(parseOhHellConfig({ card_counts: [1, 0, -3, 2.7, 'x'] }).card_counts).toEqual([1, 2])
+  })
+
+  it('falls back instead of reading an absent number as a deliberate zero', () => {
+    expect(parseOhHellConfig({ max_cards: null }).max_cards).toBe(10)
+    expect(parseOhHellConfig({ max_cards: '' }).max_cards).toBe(10)
+    expect(parseOhHellConfig({ max_cards: [] }).max_cards).toBe(10)
+  })
+
+  it('only turns the hook off on an explicit false', () => {
+    expect(parseOhHellConfig({ hook: false }).hook).toBe(false)
+    expect(parseOhHellConfig({ hook: 'false' }).hook).toBe(false)
+    expect(parseOhHellConfig({ hook: 0 }).hook).toBe(false)
+    expect(parseOhHellConfig({}).hook).toBe(true)
+  })
+
+  it('refuses a custom progression with no cards left in it', () => {
+    const parsed = parseOhHellConfig({ round_progression: 'custom', card_counts: [] })
+    expect(parsed.round_progression).toBe('pyramid_up_down')
+    expect(roundCount(parsed)).toBeGreaterThan(0)
+  })
+})
+
+describe('template defaults', () => {
+  it('keeps a player-count default only for a declared option', () => {
+    const template: GameTemplate = { ...OHHELL, defaultsFor: () => ({ max_cards: 7, typo_key: 3 }) }
+    const config = configDefaults(template, 4)
+    expect(config.max_cards).toBe(7)
+    expect(Object.hasOwn(config, 'typo_key')).toBe(false)
+  })
+
+  it('shares one round_count label across the templates that ask for one', () => {
+    const labels = TEMPLATES.flatMap((t) => t.options.filter((o) => o.key === 'round_count').map((o) => o.label))
+    expect(labels).toHaveLength(3)
+    expect(new Set(labels).size).toBe(1)
+  })
+
+  it('hands out a colour for any index', () => {
+    expect(colorForIndex(0)).toBe('burgundy')
+    expect(colorForIndex(-1)).toBe(PLAYER_COLORS[PLAYER_COLORS.length - 1])
+    expect(colorForIndex(2.5)).toBe(colorForIndex(2))
+    expect(colorForIndex(NaN)).toBe('burgundy')
+  })
+
+  it('sizes the largest hand for a nonsense player count', () => {
+    expect(defaultMaxCards(NaN)).toBe(10)
   })
 })

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { ActiveGame, RoomState } from '../domain/types'
 import { useRoom } from '../state/useRoom'
 import { useWakeLock } from '../lib/wakeLock'
@@ -16,6 +16,14 @@ import { formatScore } from '../lib/format'
 
 type Sheet = 'none' | 'roster' | 'setup' | 'share' | 'finish'
 
+/** An unnamed table still needs a name for the go-live POST and the header. */
+const DEFAULT_ROOM_NAME = 'Game night'
+/**
+ * shortcut: mirrors the server's room TTL (internal/room/room.go); the API does
+ * not report it, so the copy has to. Read it from the server if it ever does.
+ */
+const ROOM_RETENTION_HOURS = 18
+
 /**
  * The table itself. Everything below the header is driven by canonical state:
  * before a game the roster and the game picker share the screen, and once one is
@@ -31,19 +39,27 @@ export function RoomPage({ code, local }: { code: string; local: boolean }) {
   const state = room.state
   const game = state.active_game
   const seated = state.player_order.filter((id) => state.roster[id]?.active !== false)
-  const gone = room.error?.code === 'ROOM_NOT_FOUND'
+  const error = room.error
+  const gone = error?.code === 'ROOM_NOT_FOUND'
 
   useEffect(() => {
-    if (!room.error) return
-    const timer = setTimeout(room.dismissError, 8000)
+    // A fatal error drives the whole page layout (see `gone`), so it must not
+    // quietly dismiss itself and flash the empty state away. dismissError is a
+    // fresh closure every render, so it is called through the render it came in,
+    // not listed as a dependency that would restart the timer on every keystroke.
+    if (!error || gone) return
+    const timer = setTimeout(() => room.dismissError(), 8000)
     return () => clearTimeout(timer)
-  }, [room.error, room.dismissError])
+  }, [error, gone])
 
   const goLive = async () => {
+    // The button is disabled while busy, but the share sheet hands out the same
+    // callback and a second call would open a second room.
+    if (busy) return
     setBusy(true)
     setNotice(null)
     try {
-      navigate(roomPath(await room.goLive(state.name || 'Game night')))
+      navigate(roomPath(await room.goLive(state.name || DEFAULT_ROOM_NAME)))
     } catch (err) {
       setNotice(err instanceof Error ? err.message : 'Could not reach the server.')
     } finally {
@@ -56,8 +72,8 @@ export function RoomPage({ code, local }: { code: string; local: boolean }) {
       <main className="mx-auto flex w-full max-w-lg flex-col gap-3 p-4">
         <EmptyState title={`Room ${code} is not open`}>
           <p>
-            Rooms live for eighteen hours after their last tap, then the server forgets them. Start a new table,
-            or ask for the code again.
+            Rooms live for {ROOM_RETENTION_HOURS} hours after their last tap, then the server forgets them. Start a
+            new table, or ask for the code again.
           </p>
           <Button className="mt-3" onClick={() => navigate('/')}>
             Back to the start
@@ -67,12 +83,53 @@ export function RoomPage({ code, local }: { code: string; local: boolean }) {
     )
   }
 
+  let body: ReactNode
+  if (!room.ready) {
+    body = <Card className="p-6 text-center text-muted">Setting the table&hellip;</Card>
+  } else if (!game) {
+    body = (
+      <>
+        <Card className="flex flex-col gap-2 p-4">
+          <h2 className="display text-xl">{seated.length === 0 ? 'Who is playing?' : 'The roster'}</h2>
+          <p className="text-sm text-muted">
+            {seated.length === 0
+              ? 'Add everyone at the table. Names and colours carry across every game you play tonight.'
+              : 'Add anyone who arrives late. Names and colours carry across every game you play tonight.'}
+          </p>
+          <RosterPanel state={state} dispatch={room.dispatch} autoFocus={seated.length === 0} />
+        </Card>
+        {seated.length > 0 ? (
+          <GameSetup
+            state={state}
+            dispatch={room.dispatch}
+            onStarted={() => {
+              setSheet('none')
+              window.scrollTo(0, 0)
+            }}
+          />
+        ) : null}
+      </>
+    )
+  } else {
+    body = (
+      <>
+        <EngineView state={state} game={game} dispatch={room.dispatch} />
+        <div className="flex flex-wrap gap-2">
+          <Button variant="danger" onClick={() => setSheet('finish')}>
+            Finish game
+          </Button>
+          <Button onClick={() => setSheet('setup')}>New game</Button>
+        </div>
+      </>
+    )
+  }
+
   return (
     <div className="min-h-dvh">
       <header className="sticky top-0 z-30 border-b border-rule bg-paper">
         <div className="mx-auto flex max-w-3xl items-center gap-2 px-3 pt-2">
           <div className="min-w-0 flex-1">
-            <h1 className="display truncate text-xl">{state.name || 'Game night'}</h1>
+            <h1 className="display truncate text-xl">{state.name || DEFAULT_ROOM_NAME}</h1>
             <div className="flex items-center gap-2 text-xs text-muted">
               <span className="num tracking-[0.2em]">{code}</span>
               {game ? <span className="truncate">&middot; {game.title}</span> : null}
@@ -113,41 +170,7 @@ export function RoomPage({ code, local }: { code: string; local: boolean }) {
         ) : null}
         {notice ? <p className="text-sm text-crimson">{notice}</p> : null}
 
-        {!room.ready ? (
-          <Card className="p-6 text-center text-muted">Setting the table&hellip;</Card>
-        ) : !game ? (
-          <>
-            <Card className="flex flex-col gap-2 p-4">
-              <h2 className="display text-xl">{seated.length === 0 ? 'Who is playing?' : 'The roster'}</h2>
-              <p className="text-sm text-muted">
-                {seated.length === 0
-                  ? 'Add everyone at the table. Names and colours carry across every game you play tonight.'
-                  : 'Add anyone who arrives late. Names and colours carry across every game you play tonight.'}
-              </p>
-              <RosterPanel state={state} dispatch={room.dispatch} autoFocus={seated.length === 0} />
-            </Card>
-            {seated.length > 0 ? (
-              <GameSetup
-                state={state}
-                dispatch={room.dispatch}
-                onStarted={() => {
-                  setSheet('none')
-                  window.scrollTo(0, 0)
-                }}
-              />
-            ) : null}
-          </>
-        ) : (
-          <>
-            <EngineView state={state} game={game} dispatch={room.dispatch} />
-            <div className="flex flex-wrap gap-2">
-              <Button variant="danger" onClick={() => setSheet('finish')}>
-                Finish game
-              </Button>
-              <Button onClick={() => setSheet('setup')}>New game</Button>
-            </div>
-          </>
-        )}
+        {body}
       </main>
 
       <UndoBar label={room.undoLabel} onUndo={room.undo} />
@@ -196,10 +219,10 @@ export function RoomPage({ code, local }: { code: string; local: boolean }) {
         />
       ) : null}
 
-      {room.error ? (
+      {error ? (
         <div className="pointer-events-none fixed inset-x-0 top-0 z-50 flex justify-center p-3">
           <div className="card pointer-events-auto flex max-w-md items-center gap-3 border-crimson px-3 py-2 text-sm">
-            <span>{room.error.message}</span>
+            <span>{error.message}</span>
             <Button size="sm" variant="quiet" onClick={room.dismissError}>
               Dismiss
             </Button>
@@ -227,6 +250,9 @@ function FinishSheet({
 }) {
   const result = gameResult(game)
   const winners = new Set(result.winners)
+  // A participant whose roster row went away is still credited, but the sheet
+  // must not show a raw id where a name belongs -- this writes to the ledger.
+  const playerName = (id: string) => state.roster[id]?.name || 'Player removed'
   const rows = game.participants
     .map((id) => ({ id, score: result.final_scores[id] ?? 0 }))
     .sort((a, b) => b.score - a.score)
@@ -248,14 +274,14 @@ function FinishSheet({
     >
       <p className="mb-3 text-sm text-muted">
         {result.winners.length > 0
-          ? `A win goes to ${[...winners].map((id) => state.roster[id]?.name || id).join(' and ')}, and everyone who played is credited with a game.`
+          ? `A win goes to ${[...winners].map(playerName).join(' and ')}, and everyone who played is credited with a game.`
           : 'Nobody won outright, so the evening ledger records a draw.'}
       </p>
       <ul>
         {rows.map((row) => (
           <li key={row.id} className="ruled flex items-center gap-3 py-2 last:border-b-0">
-            <PlayerToken name={state.roster[row.id]?.name || row.id} color={state.roster[row.id]?.color} ring={winners.has(row.id)} />
-            <span className="min-w-0 flex-1 truncate">{state.roster[row.id]?.name || row.id}</span>
+            <PlayerToken name={playerName(row.id)} color={state.roster[row.id]?.color} ring={winners.has(row.id)} />
+            <span className="min-w-0 flex-1 truncate">{playerName(row.id)}</span>
             {winners.has(row.id) ? <span className="chip text-brass">winner</span> : null}
             <span className="num text-xl font-semibold">{formatScore(row.score)}</span>
           </li>

@@ -46,7 +46,13 @@ export interface GameTemplate {
 export function configDefaults(template: GameTemplate, playerCount: number): Record<string, unknown> {
   const base: Record<string, unknown> = {}
   for (const option of template.options) base[option.key] = option.default
-  return { ...base, ...template.defaultsFor?.(playerCount) }
+  // A player-count default only counts when the template actually declares the option;
+  // otherwise a typo would inject a key no engine was written to read.
+  const perCount = template.defaultsFor?.(playerCount) ?? {}
+  for (const key of Object.keys(perCount)) {
+    if (Object.hasOwn(base, key)) base[key] = perCount[key]
+  }
+  return base
 }
 
 export const ROUND_PROGRESSIONS = [
@@ -85,8 +91,11 @@ export const OHHELL: GameTemplate = {
       kind: 'number',
       key: 'max_cards',
       label: 'Largest hand',
+      // Fallback only: defaultsFor always overwrites this with the player-count default.
       default: 10,
       min: 1,
+      // 13 is only dealable up to four hands (13 × 4 = 52); defaultMaxCards keeps the
+      // default inside the deck, but the form's ceiling is static and cannot see the count.
       max: 13,
       hint: 'Default keeps every player holding a full deck’s worth of cards.',
     },
@@ -121,6 +130,23 @@ export const OHHELL: GameTemplate = {
   },
 }
 
+/**
+ * Three templates ask for a round count; keeping the key and label in one place
+ * stops them drifting apart. Bounds stay per-game, and 0 means play it by ear.
+ */
+function roundCountOption(defaultRounds: number, min: number, max: number, hint?: string): TemplateOption {
+  const option: Extract<TemplateOption, { kind: 'number' }> = {
+    kind: 'number',
+    key: 'round_count',
+    label: 'Rounds',
+    default: defaultRounds,
+    min,
+    max,
+  }
+  if (hint != null) option.hint = hint
+  return option
+}
+
 export const GENERIC_ROUND_LEDGER: GameTemplate = {
   id: 'generic_round_ledger',
   title: 'Round Ledger',
@@ -139,7 +165,7 @@ export const GENERIC_ROUND_LEDGER: GameTemplate = {
       ],
     },
     { kind: 'number', key: 'target_score', label: 'Target score', default: 500, min: 1, max: 100000 },
-    { kind: 'number', key: 'round_count', label: 'Rounds to play', default: 0, min: 0, max: 99, hint: '0 means play it by ear.' },
+    roundCountOption(0, 0, 99, '0 means play it by ear.'),
     { kind: 'toggle', key: 'delta_entry', label: 'Enter round deltas', default: true },
   ],
 }
@@ -163,7 +189,7 @@ export const YAHTZEE: GameTemplate = {
   engine: 'round_ledger',
   blurb: 'Thirteen upper and lower sections, one total per player.',
   options: [
-    { kind: 'number', key: 'round_count', label: 'Rounds', default: 13, min: 1, max: 13 },
+    roundCountOption(13, 1, 13),
     { kind: 'toggle', key: 'bonus_above_63', label: 'Upper-section bonus above 63', default: true },
   ],
 }
@@ -187,7 +213,7 @@ export const WINGSPAN: GameTemplate = {
   blurb: 'End-of-game sheet: food, eggs, birds and round bonuses.',
   options: [
     { kind: 'text', key: 'categories', label: 'Categories', default: 'food,eggs,birds,end_round' },
-    { kind: 'number', key: 'round_count', label: 'Rounds', default: 4, min: 1, max: 10 },
+    roundCountOption(4, 1, 10),
   ],
 }
 
@@ -234,7 +260,7 @@ export function templateById(id: string): GameTemplate | undefined {
  * so the pyramid stays a playable length.
  */
 export function defaultMaxCards(playerCount: number): number {
-  if (playerCount < 2) return 10
+  if (!Number.isFinite(playerCount) || playerCount < 2) return 10
   return Math.min(10, Math.floor(52 / playerCount))
 }
 
@@ -254,5 +280,9 @@ export const PLAYER_COLORS = [
 ] as const
 
 export function colorForIndex(index: number): string {
-  return PLAYER_COLORS[index % PLAYER_COLORS.length]
+  // JS % keeps the sign of the dividend, so a negative or fractional index would
+  // read out of range and hand back undefined.
+  const len = PLAYER_COLORS.length
+  const normalized = Number.isFinite(index) ? ((Math.trunc(index) % len) + len) % len : 0
+  return PLAYER_COLORS[normalized]
 }

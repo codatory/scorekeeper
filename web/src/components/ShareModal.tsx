@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { roomPath, tvPath } from '../lib/router'
 import { copyText } from '../lib/clipboard'
 import { Button, Modal, Qr } from './ui'
@@ -24,13 +24,24 @@ export function ShareModal({
   onClose: () => void
 }) {
   const [copied, setCopied] = useState<string | null>(null)
+  const fade = useRef<ReturnType<typeof setTimeout> | null>(null)
   const playerUrl = absolute(roomPath(code))
   const tvUrl = absolute(tvPath(code))
 
+  // The sheet closes as soon as the link is copied, so the timer has to be
+  // cancelled with it rather than firing setCopied into an unmounted tree.
+  useEffect(
+    () => () => {
+      if (fade.current) clearTimeout(fade.current)
+    },
+    [],
+  )
+
   const copy = async (label: string, value: string) => {
     if (await copyText(value)) {
+      if (fade.current) clearTimeout(fade.current)
       setCopied(label)
-      setTimeout(() => setCopied(null), 2000)
+      fade.current = setTimeout(() => setCopied(null), 2000)
     }
   }
 

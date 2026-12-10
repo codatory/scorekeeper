@@ -7,6 +7,7 @@ import {
   pickLeader,
   roundCount,
   roundPoints,
+  type Checksum,
   type OhHellConfig,
 } from '../../domain/ohhell'
 import { goToRound, nextRound, previousRound, setBid, setPhase, setTricks } from '../../state/actions'
@@ -45,7 +46,12 @@ export function OhHellBoard({ state, game, dispatch, readOnly }: BoardProps) {
   const sheetValue = sheet ? (sheet.field === 'bid' ? sheetEntry?.bid : sheetEntry?.tricks) : null
 
   const isForbidden = (target: Sheet, value: number) =>
-    target.field === 'bid' && view.hook.forbidden_bid === value && armed !== value
+    target.field === 'bid' &&
+    // The Hook binds the dealer alone, so a non-dealer bidding the same number
+    // as the table's remainder is just a normal bid.
+    target.player === view.dealer_id &&
+    view.hook.forbidden_bid === value &&
+    armed !== value
 
   const commit = (player: string, field: 'bid' | 'tricks', value: number | null) => {
     dispatch(field === 'bid' ? setBid(state, game, player, value) : setTricks(state, game, player, value))
@@ -85,12 +91,15 @@ export function OhHellBoard({ state, game, dispatch, readOnly }: BoardProps) {
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <PhaseTabs game={game} readOnly={!!readOnly} onPick={(phase) => dispatch(setPhase(game, phase))} />
+          <PhaseTabs
+            game={game}
+            readOnly={!!readOnly}
+            lockScoring={!view.bids.complete}
+            onPick={(phase) => dispatch(setPhase(game, phase))}
+          />
           <span className={cx('chip num', checksum.matches ? 'text-green' : checksum.complete && 'text-crimson')}>
             {bidding ? 'Bids' : 'Tricks'} {checksum.entered}/{checksum.expected}
-            {view.cards != null
-              ? ` \u00b7 ${checksum.sum}${bidding ? ` of ${view.cards}` : ` taken${remaining != null ? `, ${remaining} left` : ''}`}`
-              : ''}
+            {checksumDetail(checksum, bidding, view.cards, remaining)}
           </span>
         </div>
 
@@ -202,7 +211,10 @@ export function OhHellBoard({ state, game, dispatch, readOnly }: BoardProps) {
               {sheet.field === 'tricks' && remaining != null ? ` \u00b7 ${remaining} still unaccounted for` : ''}
             </p>
             <div className="grid grid-cols-7 gap-1.5">
-              {upTo(view.cards ?? 13).map((n) => {
+              {/* A round past the configured progression has no card count of its
+                  own; the largest hand the table agreed to is the next best ceiling,
+                  and parseOhHellConfig already caps it at what a deck can deal. */}
+              {upTo(view.cards ?? config.max_cards).map((n) => {
                 const selected = sheetValue === n
                 return (
                   <button
@@ -234,14 +246,25 @@ export function OhHellBoard({ state, game, dispatch, readOnly }: BoardProps) {
   )
 }
 
+/** The tail of the checksum chip: how the entered numbers relate to the deal. */
+function checksumDetail(checksum: Checksum, bidding: boolean, cards: number | null, remaining: number | null): string {
+  if (cards === null) return ''
+  if (bidding) return ` \u00b7 ${checksum.sum} of ${cards}`
+  if (remaining === null) return ` \u00b7 ${checksum.sum} taken`
+  return ` \u00b7 ${checksum.sum} taken, ${remaining} left`
+}
+
 function PhaseTabs({
   game,
   onPick,
   readOnly,
+  lockScoring,
 }: {
   game: BoardProps['game']
   onPick: (phase: RoundPhase) => void
   readOnly: boolean
+  /** Tricks stay out of reach until every bid is in, same gate as the main button. */
+  lockScoring: boolean
 }) {
   return (
     <div className="inline-flex rounded-xl border border-rule bg-surface p-1" role="group" aria-label="Round phase">
@@ -249,7 +272,7 @@ function PhaseTabs({
         <button
           key={phase}
           type="button"
-          disabled={readOnly}
+          disabled={readOnly || (phase === Phases.Scoring && lockScoring)}
           aria-pressed={game.round_phase === phase}
           onClick={() => onPick(phase)}
           className={cx(

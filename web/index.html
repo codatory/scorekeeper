@@ -8,6 +8,9 @@
       name="description"
       content="Offline-first, real-time scoreboard for game nights. Oh Hell, round ledgers, live counters and category tallies, synced across every phone at the table."
     />
+    <!-- The theme colour and the storage key below are duplicated in
+         web/src/state/useTheme.ts, which cannot be imported this early. Keep the
+         two in step or the boot-time theme drifts from the store. -->
     <meta name="theme-color" content="#FBF8F1" />
     <meta name="color-scheme" content="light dark" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -28,7 +31,10 @@
         } catch (e) {
           /* private mode: fall through to the path default */
         }
-        var theme = stored || (location.pathname.indexOf('/tv/') === 0 ? 'felt' : 'light')
+        var fallback = location.pathname.indexOf('/tv/') === 0 ? 'felt' : 'light'
+        // Anything else in storage -- an older build, a hand edit -- is not a
+        // theme this CSS knows, so it gets the path default.
+        var theme = stored === 'felt' || stored === 'light' ? stored : fallback
         document.documentElement.dataset.theme = theme
         var meta = document.querySelector('meta[name=theme-color]')
         if (meta && theme === 'felt') meta.setAttribute('content', '#132A1E')

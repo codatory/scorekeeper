@@ -150,6 +150,10 @@ const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
 /**
  * Crockford Base32 alphabet: no I, L, O or U, so a code survives being read
  * aloud across a table or copied off a TV.
+ *
+ * shortcut: four characters is ~2^20 codes and the code is the only join secret,
+ * so this stays safe only while the server rate-limits join attempts; lengthen it
+ * if that protection is ever relaxed.
  */
 export function generateRoomCode(): string {
   const bytes = new Uint8Array(4)
@@ -160,5 +164,6 @@ export function generateRoomCode(): string {
 }
 
 export function validRoomCode(code: string): boolean {
-  return code.length === 4 && [...code].every((c) => CROCKFORD.includes(c))
+  // Callers hand this a router segment or a server field, which is not typed.
+  return typeof code === 'string' && code.length === 4 && [...code].every((c) => CROCKFORD.includes(c))
 }

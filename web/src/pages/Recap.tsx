@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRoom } from '../state/useRoom'
 import { nightRecap } from '../domain/derive'
 import { formatDate, formatClock } from '../lib/format'
@@ -14,10 +14,20 @@ import { cx } from '../lib/cx'
 export function RecapPage({ code }: { code: string }) {
   const room = useRoom(code, { mode: 'player' })
   const [copied, setCopied] = useState(false)
+  const fade = useRef<ReturnType<typeof setTimeout> | null>(null)
   const recap = nightRecap(room.state)
   const ranked = [...recap.standings].sort((a, b) => b.wins - a.wins || b.games_played - a.games_played)
   const played = ranked.filter((row) => row.games_played > 0)
   const date = recap.finished_at || new Date().toISOString()
+
+  // Leaving the recap mid-flash must not leave a timer behind to fire into a
+  // tree that is gone, and a second copy restarts rather than shortens the first.
+  useEffect(
+    () => () => {
+      if (fade.current) clearTimeout(fade.current)
+    },
+    [],
+  )
 
   const summary = [
     `${recap.name || 'Game night'} (${recap.room_code}) \u2014 ${formatDate(date)}`,
@@ -35,8 +45,9 @@ export function RecapPage({ code }: { code: string }) {
           size="sm"
           onClick={async () => {
             if (await copyText(summary)) {
+              if (fade.current) clearTimeout(fade.current)
               setCopied(true)
-              setTimeout(() => setCopied(false), 2000)
+              fade.current = setTimeout(() => setCopied(false), 2000)
             }
           }}
         >
@@ -63,7 +74,7 @@ export function RecapPage({ code }: { code: string }) {
             <ol>
               {ranked.map((row, index) => (
                 <li key={row.player_id} className="ruled flex items-center gap-3 py-2 last:border-b-0">
-                  <span className={cx('num w-6 text-lg text-muted', index === 0 && played.length > 0 && 'text-brass')}>
+                  <span className={cx('num w-6 text-lg text-muted', index === 0 && 'text-brass')}>
                     {index + 1}
                   </span>
                   <PlayerToken name={row.name} color={room.state.roster[row.player_id]?.color} ring={index === 0 && row.wins > 0} />
@@ -98,7 +109,7 @@ export function RecapPage({ code }: { code: string }) {
                   <span className="min-w-0 flex-1">
                     <span className="display text-base">{game.title}</span>
                     <span className="block text-muted">
-                      {game.winners.length > 0 ? game.winners.join(' &amp; ') : 'drawn'}
+                      {game.winners.length > 0 ? game.winners.join(' & ') : 'drawn'}
                       {game.top_score != null ? ` \u00b7 top score ${game.top_score}` : ''}
                     </span>
                   </span>

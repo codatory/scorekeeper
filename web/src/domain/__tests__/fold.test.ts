@@ -74,4 +74,9 @@ describe('room codes', () => {
   it.each(['K7M9', '0000', 'WXYZ'])('accepts %j', (code) => {
     expect(validRoomCode(code)).toBe(true)
   })
+
+  it('rejects a missing code instead of throwing on it', () => {
+    expect(validRoomCode(null as unknown as string)).toBe(false)
+    expect(validRoomCode(undefined as unknown as string)).toBe(false)
+  })
 })

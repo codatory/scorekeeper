@@ -16,7 +16,12 @@ const TRACK_LABEL: Record<string, string> = {
 const DAMAGE = [-10, -5, -3, -1, 1, 5]
 
 function trackLabel(track: string): string {
-  return TRACK_LABEL[track] ?? track.charAt(0).toUpperCase() + track.slice(1)
+  // Track names come from template config, so the lookup must not walk the
+  // prototype: a track called "constructor" has to fall through to its own
+  // capitalised name rather than to Object.prototype.constructor.
+  return Object.hasOwn(TRACK_LABEL, track)
+    ? TRACK_LABEL[track]
+    : track.charAt(0).toUpperCase() + track.slice(1)
 }
 
 /**
@@ -100,6 +105,7 @@ export function CounterBoard({ state, game, dispatch, readOnly }: BoardProps) {
                       disabled={readOnly}
                       onClick={() => setEditing({ player: row.player_id, track: cell.name })}
                       className="num w-12 text-center text-xl font-semibold"
+                      aria-label={`${name(row.player_id)} ${trackLabel(cell.name)}`}
                     >
                       {formatScore(cell.value)}
                     </button>

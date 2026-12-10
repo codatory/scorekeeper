@@ -68,6 +68,14 @@ describe('roster', () => {
     expect(state.roster[ana].name).toBe('Ana')
   })
 
+  it('has nothing to undo about a player who was never seated', () => {
+    // Defaulting the previous value to '' would make the inverse a real write of
+    // a blank name, which append-only undo cannot take back.
+    const state = table('Ana')
+    expect(A.renamePlayer(state, 'p_ghost', 'Nobody').undo).toBeNull()
+    expect(A.setPlayerColor(state, 'p_ghost', 'navy').undo).toBeNull()
+  })
+
   it('removing a player only deactivates them', () => {
     const state = table('Ana')
     const [ana] = state.player_order
@@ -218,6 +226,33 @@ describe('undo', () => {
     expect(A.setCards(state.active_game!, 5).undo).toBeNull()
   })
 
+  it('names the round in the inverse of a card count', () => {
+    // Without the round the compensating write lands on whatever round is
+    // current by the time it is applied, which may be a later one.
+    const state = table('Ana')
+    run(state, A.startGame(state, OHHELL, state.player_order, OHHELL_CONFIG))
+    const game = () => state.active_game!
+    run(state, A.setCards(game(), 5))
+    expect(game().rounds[0].cards).toBe(5)
+    const again = A.setCards(game(), 3)
+    expect(again.undo!.payload).toEqual({ round: 1, cards: 5 })
+    run(state, again)
+    expect(game().rounds[0].cards).toBe(3)
+    run(state, again.undo!)
+    expect(game().rounds[0].cards).toBe(5)
+  })
+
+  it('keeps the round pointer and the card count inside the representable range', () => {
+    const state = table('Ana')
+    run(state, A.startGame(state, OHHELL, state.player_order, OHHELL_CONFIG))
+    const game = () => state.active_game!
+    expect(A.goToRound(game(), -4).payload).toEqual({ current_round: 1 })
+    expect(A.goToRound(game(), 2.7).payload).toEqual({ current_round: 2 })
+    expect(A.setCards(game(), -3).payload.cards).toBe(0)
+    run(state, A.goToRound(game(), -1))
+    expect(game().current_round).toBe(1)
+  })
+
   it('leaves structural actions unundoable', () => {
     const state = table('Ana', 'Bram')
     expect(A.startGame(state, OHHELL, state.player_order).undo).toBeNull()
@@ -248,5 +283,24 @@ describe('wire shape', () => {
     run(state, A.startGame(state, MTG_COMMANDER, state.player_order))
     const [ana] = state.player_order
     expect(A.bumpTrack(state, ana, 'life', -3).payload).toEqual({ player_id: ana, track: 'life', delta: -3 })
+  })
+
+  it('builds every score inverse from the forward payload', () => {
+    // The reducer routes by engine, not by payload key: a cell write names the
+    // round, a track write names the track and no round. Both share one helper,
+    // so this is what stops the two shapes drifting apart.
+    const state = table('Ana')
+    const [ana] = state.player_order
+    run(state, A.startGame(state, MTG_COMMANDER, state.player_order))
+    const game = () => state.active_game!
+    expect(A.bumpCell(state, ana, 2, 4).undo!.payload).toEqual({ round: 2, player_id: ana, delta: -4 })
+    expect(A.bumpTrack(state, ana, 'life', -3).undo!.payload).toEqual({ player_id: ana, track: 'life', delta: 3 })
+    expect(A.setCell(state, game(), ana, 2, 9).undo!.payload).toEqual({ round: 2, player_id: ana, value: 0 })
+    run(state, A.setTrack(state, game(), ana, 'life', 7))
+    expect(A.setTrack(state, game(), ana, 'life', 3).undo!.payload).toEqual({
+      player_id: ana,
+      track: 'life',
+      value: 7,
+    })
   })
 })

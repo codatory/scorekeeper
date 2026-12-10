@@ -13,28 +13,34 @@ export type Route =
   | { name: 'recap'; code: string }
   | { name: 'unknown'; path: string }
 
+// The two literal segments the URL shape is built from, so parsePath and the
+// path builders below cannot drift apart.
+const TV_SEGMENT = 'tv'
+const RECAP_SEGMENT = 'recap'
+
 export function parsePath(path: string): Route {
   const parts = path.split('/').filter((p) => p.length > 0)
   if (parts.length === 0) return { name: 'home' }
   // Codes are read aloud and typed on a phone, so lower case is accepted and
   // normalised rather than rejected.
+  const head = parts[0].toLowerCase()
   const [first, second] = [parts[0].toUpperCase(), parts[1] ?? '']
   if (parts.length === 1) {
-    if (first === 'TV') return { name: 'unknown', path }
+    if (head === TV_SEGMENT) return { name: 'unknown', path }
     return validRoomCode(first) ? { name: 'room', code: first } : { name: 'unknown', path }
   }
-  if (parts.length === 2 && first === 'TV' && validRoomCode(second.toUpperCase())) {
+  if (parts.length === 2 && head === TV_SEGMENT && validRoomCode(second.toUpperCase())) {
     return { name: 'tv', code: second.toUpperCase() }
   }
-  if (parts.length === 2 && second.toLowerCase() === 'recap' && validRoomCode(first)) {
+  if (parts.length === 2 && second.toLowerCase() === RECAP_SEGMENT && validRoomCode(first)) {
     return { name: 'recap', code: first }
   }
   return { name: 'unknown', path }
 }
 
 export const roomPath = (code: string): string => `/${code.toUpperCase()}`
-export const tvPath = (code: string): string => `/tv/${code.toUpperCase()}`
-export const recapPath = (code: string): string => `/${code.toUpperCase()}/recap`
+export const tvPath = (code: string): string => `/${TV_SEGMENT}/${code.toUpperCase()}`
+export const recapPath = (code: string): string => `/${code.toUpperCase()}/${RECAP_SEGMENT}`
 
 const subscribe = (onChange: () => void): (() => void) => {
   if (typeof window === 'undefined') return () => undefined
@@ -50,7 +56,11 @@ export function useRoute(): Route {
 
 export function navigate(path: string): void {
   if (typeof window === 'undefined') return
-  if (window.location.pathname !== path) window.history.pushState({}, '', path)
+  // Only same-origin absolute paths may reach history: a protocol-relative or
+  // schemed value would make pushState throw a cross-origin SecurityError.
+  if (!path.startsWith('/') || path.startsWith('//')) return
+  if (window.location.pathname === path) return
+  window.history.pushState({}, '', path)
   // A new page should start at the top; pushState alone keeps the old scroll.
   window.scrollTo(0, 0)
   window.dispatchEvent(new PopStateEvent('popstate'))

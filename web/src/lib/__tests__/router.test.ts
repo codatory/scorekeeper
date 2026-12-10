@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { parsePath, recapPath, roomPath, tvPath } from '../router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { navigate, parsePath, recapPath, roomPath, tvPath } from '../router'
 
 describe('parsePath', () => {
   it('treats the root as home', () => {
@@ -40,5 +40,49 @@ describe('paths', () => {
     expect(roomPath('k7m9')).toBe('/K7M9')
     expect(tvPath('k7m9')).toBe('/tv/K7M9')
     expect(recapPath('k7m9')).toBe('/K7M9/recap')
+  })
+})
+
+describe('navigate', () => {
+  const seen: { pushed: string[]; events: string[] } = { pushed: [], events: [] }
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  /** The least window that can report what navigate did to the history. */
+  function at(pathname: string): void {
+    seen.pushed = []
+    seen.events = []
+    vi.stubGlobal('window', {
+      location: { pathname },
+      history: { pushState: (_state: unknown, _title: string, url: string) => seen.pushed.push(url) },
+      scrollTo: () => undefined,
+      dispatchEvent: (event: { type: string }) => seen.events.push(event.type),
+    })
+    vi.stubGlobal('PopStateEvent', class {
+      constructor(public type: string) {}
+    })
+  }
+
+  it('pushes a same-origin path and tells the subscribers', () => {
+    at('/')
+    navigate('/K7M9')
+    expect(seen.pushed).toEqual(['/K7M9'])
+    expect(seen.events).toEqual(['popstate'])
+  })
+
+  it('does nothing when the path has not moved', () => {
+    at('/K7M9')
+    navigate('/K7M9')
+    expect(seen.pushed).toEqual([])
+    expect(seen.events).toEqual([])
+  })
+
+  it('refuses a path that would leave this origin', () => {
+    at('/')
+    for (const hostile of ['//evil.example/x', 'https://evil.example/K7M9', 'javascript:alert(1)']) {
+      expect(() => navigate(hostile)).not.toThrow()
+    }
+    expect(seen.pushed).toEqual([])
+    expect(seen.events).toEqual([])
   })
 })

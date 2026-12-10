@@ -70,14 +70,21 @@ export function addPlayer(state: RoomState, name: string, color?: string): Actio
   return upsert(id, { name, color: token, active: true }, `Added ${name}`, null)
 }
 
+/**
+ * The inverse of a roster write is the previous value, and only when there was
+ * one: defaulting an unknown id to `''` would undo into a blanked name rather
+ * than into nothing.
+ */
 export function renamePlayer(state: RoomState, id: string, name: string): Action {
-  const previous = state.roster[id]?.name ?? ''
-  return upsert(id, { name }, `Renamed to ${name}`, upsert(id, { name: previous }, '', null))
+  const previous = state.roster[id]?.name
+  const undo = previous === undefined ? null : upsert(id, { name: previous }, '', null)
+  return upsert(id, { name }, `Renamed to ${name}`, undo)
 }
 
 export function setPlayerColor(state: RoomState, id: string, color: string): Action {
-  const previous = state.roster[id]?.color ?? ''
-  return upsert(id, { color }, 'Changed colour', upsert(id, { color: previous }, '', null))
+  const previous = state.roster[id]?.color
+  const undo = previous === undefined ? null : upsert(id, { color: previous }, '', null)
+  return upsert(id, { color }, 'Changed colour', undo)
 }
 
 /** A removed player keeps their evening ledger, so removal only deactivates. */
@@ -121,6 +128,17 @@ export function startGame(
 }
 
 /**
+ * The Commander elimination rule, named rather than inlined.
+ * shortcut: these belong in domain/derive.ts next to liveCounterView, which owns
+ * which tracks a live-counter game shows; they stay here until the Go reducer
+ * grows the same named rule so both languages can be changed in one place.
+ */
+const LIFE_TRACK = 'life'
+const POISON_TRACK = 'poison'
+/** Magic: the Gathering's own rule -- ten poison counters finishes you at any life total. */
+const POISON_LETHAL = 10
+
+/**
  * Who won, by engine. The derived selectors already know each engine's win rule,
  * so the finish event only records the answer -- crediting the evening ledger is
  * the reducer's job, in both languages.
@@ -140,10 +158,12 @@ export function gameResult(game: ActiveGame): { winners: string[]; final_scores:
       const view = liveCounterView(game)
       const track = (row: (typeof view.rows)[number], name: string) =>
         row.tracks.find((t) => t.name === name)?.value ?? 0
-      for (const row of view.rows) finalScores[row.player_id] = track(row, 'life')
+      for (const row of view.rows) finalScores[row.player_id] = track(row, LIFE_TRACK)
       // In a life game the survivors win; if everyone is out, whoever lasted
       // with the most life did the least dying.
-      const alive = view.rows.filter((row) => track(row, 'life') > 0 && track(row, 'poison') < 10)
+      const alive = view.rows.filter(
+        (row) => track(row, LIFE_TRACK) > 0 && track(row, POISON_TRACK) < POISON_LETHAL,
+      )
       winners =
         alive.length > 0 && alive.length < view.rows.length
           ? alive.map((row) => row.player_id)
@@ -201,7 +221,12 @@ function roundState(game: ActiveGame, fields: Record<string, unknown>, label: st
     const previous = game.rounds.find((r) => r.round === game.current_round)?.cards ?? null
     // There is no unset for a round's card count in the canonical model, so a
     // round that had none cannot be stepped back to having none.
-    if (previous != null) inverse.cards = previous
+    if (previous !== null) {
+      // The inverse must name the same round the forward write did, or undoing a
+      // card count lands on whatever round is current by the time it is applied.
+      if (fields.round !== undefined) inverse.round = fields.round
+      inverse.cards = previous
+    }
   }
   const undo = Object.keys(inverse).length > 0 ? action(EventTypes.RoundStateSet, inverse, '', null) : null
   return action(EventTypes.RoundStateSet, { ...fields }, label, undo)
@@ -226,7 +251,10 @@ export function previousRound(game: ActiveGame): Action {
 
 /** Jumping the round pointer is how a table fixes an earlier round. */
 export function goToRound(game: ActiveGame, round: number): Action {
-  return roundState(game, { current_round: round }, `Round ${round}`)
+  // The only entry point that takes a round from outside the state, so it is the
+  // only one that can put a negative or fractional pointer in the log.
+  const target = Math.max(1, Math.trunc(round))
+  return roundState(game, { current_round: target }, `Round ${target}`)
 }
 
 export function rotateDealer(game: ActiveGame): Action {
@@ -235,7 +263,10 @@ export function rotateDealer(game: ActiveGame): Action {
 }
 
 export function setCards(game: ActiveGame, cards: number): Action {
-  return roundState(game, { cards, round: game.current_round }, `${cards} cards`)
+  // A round cannot hold a negative or fractional number of cards. The ceiling is
+  // the template's business and the entry sheet clamps to it.
+  const count = Math.max(0, Math.trunc(cards))
+  return roundState(game, { cards: count, round: game.current_round }, `${count} cards`)
 }
 
 // --- bids, tricks, notes --------------------------------------------------
@@ -264,13 +295,13 @@ function roundField(
 
 export function setBid(state: RoomState, game: ActiveGame, playerID: string, bid: number | null): Action {
   const previous = game.rounds.find((r) => r.round === game.current_round)?.bids[playerID] ?? null
-  const label = bid == null ? 'Cleared bid' : `${nameOf(state, playerID)} bid ${bid}`
+  const label = bid === null ? 'Cleared bid' : `${nameOf(state, playerID)} bid ${bid}`
   return roundField(game, playerID, 'bid', bid, previous, label)
 }
 
 export function setTricks(state: RoomState, game: ActiveGame, playerID: string, tricks: number | null): Action {
   const previous = game.rounds.find((r) => r.round === game.current_round)?.tricks[playerID] ?? null
-  const label = tricks == null ? 'Cleared tricks' : `${nameOf(state, playerID)} took ${tricks}`
+  const label = tricks === null ? 'Cleared tricks' : `${nameOf(state, playerID)} took ${tricks}`
   return roundField(game, playerID, 'tricks', tricks, previous, label)
 }
 
@@ -284,17 +315,35 @@ export function setNote(state: RoomState, game: ActiveGame, playerID: string, no
 // --- scores, counters, categories -----------------------------------------
 
 /**
+ * A score write plus its inverse: the same payload with one number put back.
+ *
+ * The two payload shapes are deliberate and must not be merged -- the reducer
+ * routes by engine, not by payload key, so a round-cell write carries `round`
+ * while a track write carries `track` and no round (applyScoreWrite falls back
+ * to current_round, which the track engines ignore).
+ */
+function scoreWrite(
+  type: EventType,
+  payload: Record<string, unknown>,
+  field: 'delta' | 'value',
+  undoTo: number,
+  label: string,
+): Action {
+  return action(type, payload, label, action(type, { ...payload, [field]: undoTo }, '', null))
+}
+
+/**
  * Adds to a round's score, which is how a delta-entry ledger is filled in. The
  * inverse is the opposite delta, so a burst of mis-taps unwinds one tap at a
  * time exactly as it was entered.
  */
 export function bumpCell(state: RoomState, playerID: string, round: number, delta: number): Action {
-  const payload = { round, player_id: playerID, delta }
-  return action(
+  return scoreWrite(
     EventTypes.ScoreDelta,
-    payload,
+    { round, player_id: playerID, delta },
+    'delta',
+    -delta,
     `${nameOf(state, playerID)} ${formatDelta(delta)}`,
-    action(EventTypes.ScoreDelta, { ...payload, delta: -delta }, '', null),
   )
 }
 
@@ -305,12 +354,12 @@ export function bumpCell(state: RoomState, playerID: string, round: number, delt
  */
 export function setCell(state: RoomState, game: ActiveGame, playerID: string, round: number, value: number): Action {
   const previous = game.rounds.find((r) => r.round === round)?.scores[playerID] ?? 0
-  const payload = { round, player_id: playerID, value }
-  return action(
+  return scoreWrite(
     EventTypes.ScoreSet,
-    payload,
+    { round, player_id: playerID, value },
+    'value',
+    previous,
     `${nameOf(state, playerID)} round ${round}`,
-    action(EventTypes.ScoreSet, { ...payload, value: previous }, '', null),
   )
 }
 
@@ -319,23 +368,23 @@ export function setCell(state: RoomState, game: ActiveGame, playerID: string, ro
  * so a Commander life total and a Wingspan egg count are the same wire event.
  */
 export function bumpTrack(state: RoomState, playerID: string, track: string, delta: number): Action {
-  const payload = { player_id: playerID, track, delta }
-  return action(
+  return scoreWrite(
     EventTypes.ScoreDelta,
-    payload,
+    { player_id: playerID, track, delta },
+    'delta',
+    -delta,
     `${nameOf(state, playerID)} ${track} ${formatDelta(delta)}`,
-    action(EventTypes.ScoreDelta, { ...payload, delta: -delta }, '', null),
   )
 }
 
 export function setTrack(state: RoomState, game: ActiveGame, playerID: string, track: string, value: number): Action {
   const table = game.engine === Engines.CategoryTally ? game.categories : game.counters
   const previous = table[playerID]?.[track] ?? 0
-  const payload = { player_id: playerID, track, value }
-  return action(
+  return scoreWrite(
     EventTypes.ScoreSet,
-    payload,
+    { player_id: playerID, track, value },
+    'value',
+    previous,
     `${nameOf(state, playerID)} ${track}`,
-    action(EventTypes.ScoreSet, { ...payload, value: previous }, '', null),
   )
 }

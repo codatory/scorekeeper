@@ -32,10 +32,32 @@ function winConditionOf(config: Record<string, unknown>): WinCondition {
   return raw === 'lowest' || raw === 'target_score' ? raw : 'highest'
 }
 
+/**
+ * Synced payloads are plain objects, so an id or track name shaped like
+ * `constructor` or `toString` would otherwise resolve through the prototype.
+ */
+function own<T>(map: Record<string, T>, key: string): T | undefined {
+  return Object.hasOwn(map, key) ? map[key] : undefined
+}
+
+/** A synced cell only counts when it really holds a finite number. */
+function ownNumber(map: Record<string, number>, key: string): number | null {
+  const value = own(map, key)
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+/** Absent, empty and unparseable are all "no target set"; only a real 0 is a target of 0. */
+function targetOf(config: Record<string, unknown>): number | null {
+  const raw = config.target_score
+  if (raw === undefined || raw === null || String(raw).trim() === '') return null
+  const parsed = Number(raw)
+  return Number.isFinite(parsed) ? parsed : null
+}
+
 /** Players × rounds grid with running totals. Also backs the freeform engine. */
 export function roundLedgerView(game: ActiveGame): LedgerView {
   const condition = winConditionOf(game.config)
-  const target = Number.isFinite(Number(game.config.target_score)) ? Number(game.config.target_score) : null
+  const target = targetOf(game.config)
 
   const rounds = new Set<number>(game.rounds.map((r) => r.round))
   rounds.add(game.current_round)
@@ -44,7 +66,7 @@ export function roundLedgerView(game: ActiveGame): LedgerView {
   const rows = game.participants.map((playerID) => {
     const cells = ordered.map((round) => {
       const entry = game.rounds.find((r) => r.round === round)
-      const value = entry && playerID in entry.scores ? entry.scores[playerID] : null
+      const value = entry ? ownNumber(entry.scores, playerID) : null
       return { round, value }
     })
     const total = cells.reduce((sum, cell) => sum + (cell.value ?? 0), 0)
@@ -67,8 +89,9 @@ export function roundLedgerView(game: ActiveGame): LedgerView {
 function closestToTarget(rows: { player_id: string; total: number }[], target: number): Leader | null {
   if (rows.length === 0) return null
   const best = Math.min(...rows.map((row) => Math.abs(row.total - target)))
-  const winners = rows.filter((row) => Math.abs(row.total - target) === best).map((row) => row.player_id)
-  return { player_ids: winners, tied: winners.length > 1, value: best }
+  const winners = rows.filter((row) => Math.abs(row.total - target) === best)
+  // `value` stays the leader's score, as in pickLeader; the gap is derivable from it and target.
+  return { player_ids: winners.map((row) => row.player_id), tied: winners.length > 1, value: winners[0].total }
 }
 
 export interface CounterCell {
@@ -124,9 +147,9 @@ export function liveCounterView(game: ActiveGame): CounterView {
   const rows = game.participants.map((playerID) => {
     const tapped = game.counters[playerID] ?? {}
     const tracksOut: CounterCell[] = ordered.map((name) => {
-      const tappedValue = tapped[name]
+      const tappedValue = ownNumber(tapped, name)
       if (tappedValue != null) return { name, value: tappedValue, from_template: false }
-      const fallback = defaults[name] ?? 0
+      const fallback = own(defaults, name) ?? 0
       return { name, value: fallback, from_template: true }
     })
     return { player_id: playerID, tracks: tracksOut }
@@ -175,7 +198,7 @@ export function categoryTallyView(game: ActiveGame): CategoryView {
     const values: Record<string, number> = {}
     let total = 0
     for (const category of ordered) {
-      const value = tapped[category] ?? 0
+      const value = ownNumber(tapped, category) ?? 0
       values[category] = value
       total += value
     }
@@ -196,21 +219,21 @@ export interface EveningStanding {
   losses: number
   draws: number
   games_played: number
-  /** 0..1; a player who has not finished a game has no rate to report. */
+  /** wins ÷ games_played, so a draw counts against the rate; 0 while no game has finished. */
   win_rate: number
 }
 
 /** The evening ledger in seating order, which is what the TV ticker scrolls. */
 export function eveningStandings(state: RoomState): EveningStanding[] {
   return state.player_order.map((playerID) => {
-    const stats = state.evening_ledger[playerID]
+    const stats = own(state.evening_ledger, playerID)
     const wins = stats?.wins ?? 0
     const losses = stats?.losses ?? 0
     const draws = stats?.draws ?? 0
     const games = stats?.games_played ?? 0
     return {
       player_id: playerID,
-      name: state.roster[playerID]?.name || playerID,
+      name: own(state.roster, playerID)?.name || playerID,
       wins,
       losses,
       draws,
@@ -225,6 +248,10 @@ export interface RecapGame {
   title: string
   template_id: string
   winners: string[]
+  /**
+   * Highest final score in the game, which is the winning score only for a
+   * highest-wins game; CompletedGame carries no win condition to do better.
+   */
   top_score: number | null
   finished_at: string
 }
@@ -246,12 +273,16 @@ export function nightRecap(state: RoomState): NightRecap {
       game_id: game.game_id,
       title: game.title || game.template_id,
       template_id: game.template_id,
-      winners: game.winners.map((id) => state.roster[id]?.name || id),
+      winners: game.winners.map((id) => own(state.roster, id)?.name || id),
       top_score: scores.length > 0 ? Math.max(...scores) : null,
-      finished_at: game.finished_at,
+      finished_at: typeof game.finished_at === 'string' ? game.finished_at : '',
     }
   })
-  const finishes = games.map((g) => g.finished_at).filter((t) => t.length > 0).sort()
+  // Timestamps arrive from two implementations, so compare instants, not strings.
+  const finishes = games
+    .map((g) => g.finished_at)
+    .filter((t) => t.length > 0)
+    .sort((a, b) => Date.parse(a) - Date.parse(b) || (a < b ? -1 : 1))
   return {
     room_code: state.room_code,
     name: state.name,

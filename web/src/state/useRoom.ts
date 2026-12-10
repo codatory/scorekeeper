@@ -40,6 +40,13 @@ export interface RoomHandle {
 /** Deep enough for a mis-tap or two, shallow enough to never be a time machine. */
 const UNDO_DEPTH = 25
 
+/**
+ * The one endpoint this hook needs.
+ * shortcut: Home.tsx hardcodes the same path, lift both into a shared api module
+ * when a third caller appears.
+ */
+const CREATE_ROOM_ENDPOINT = '/api/rooms'
+
 export function useRoom(code: string, options: { mode?: 'player' | 'tv'; local?: boolean } = {}): RoomHandle {
   const mode = options.mode ?? 'player'
   const local = options.local ?? false
@@ -50,13 +57,21 @@ export function useRoom(code: string, options: { mode?: 'player' | 'tv'; local?:
   const [ready, setReady] = useState(false)
   const [error, setError] = useState<RoomError | null>(null)
   const [undoStack, setUndoStack] = useState<Action[]>([])
+  // The same stack read synchronously. React has not re-rendered between two
+  // taps in one tick, so undo() works off this rather than off render state.
+  const undoRef = useRef<Action[]>([])
   const clientRef = useRef<SyncClient | null>(null)
+
+  const setStack = useCallback((next: Action[]) => {
+    undoRef.current = next
+    setUndoStack(next)
+  }, [])
 
   useEffect(() => {
     let cancelled = false
     const persistence = persistenceFor()
     setState(newRoomState(code))
-    setUndoStack([])
+    setStack([])
     setReady(false)
     setError(null)
     rememberRoom(code)
@@ -73,7 +88,7 @@ export function useRoom(code: string, options: { mode?: 'player' | 'tv'; local?:
         if (client) setPending(client.pendingCount)
       },
       onStatus: (next) => {
-        if (!cancelled) setStatus(local ? 'idle' : next)
+        if (!cancelled) setStatus(next)
       },
       onError: (code2, message) => {
         if (!cancelled) setError({ code: code2, message })
@@ -88,8 +103,7 @@ export function useRoom(code: string, options: { mode?: 'player' | 'tv'; local?:
       setReady(true)
       // A local table has no socket to open; the outbox simply keeps growing
       // until someone goes live.
-      if (local) setStatus('idle')
-      else client.start()
+      if (!local) client.start()
     })
 
     const retry = () => clientRef.current?.retryNow()
@@ -107,7 +121,7 @@ export function useRoom(code: string, options: { mode?: 'player' | 'tv'; local?:
       window.removeEventListener('online', retry)
       document.removeEventListener('visibilitychange', onVisible)
     }
-  }, [code, mode, local])
+  }, [code, mode, local, setStack])
 
   const dispatch = useCallback(
     (act: Action) => {
@@ -117,54 +131,69 @@ export function useRoom(code: string, options: { mode?: 'player' | 'tv'; local?:
       setPending(client.pendingCount)
       // A structural action invalidates everything queued behind it, so the
       // stack is cleared rather than left describing a game that no longer runs.
-      setUndoStack((stack) => (act.undo ? [...stack, act.undo].slice(-UNDO_DEPTH) : []))
+      setStack(act.undo ? [...undoRef.current, act.undo].slice(-UNDO_DEPTH) : [])
     },
-    [code],
+    [code, setStack],
   )
 
   const undo = useCallback(() => {
     const client = clientRef.current
-    const last = undoStack[undoStack.length - 1]
+    const last = undoRef.current[undoRef.current.length - 1]
     if (!client || !last) return
+    setStack(undoRef.current.slice(0, -1))
     // Appended directly rather than dispatched: an inverse is not itself
     // undoable, and dispatch would have wiped the rest of the stack.
     client.append(toEvent(code, client.clientId, last))
     setPending(client.pendingCount)
-    setUndoStack((stack) => stack.slice(0, -1))
-  }, [code, undoStack])
+  }, [code, setStack])
 
   const retry = useCallback(() => clientRef.current?.retryNow(), [])
 
   const goLive = useCallback(
     async (name: string): Promise<string> => {
-      const response = await fetch('/api/rooms', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ name }),
-      })
-      if (!response.ok) throw new Error(`could not open a room (HTTP ${response.status})`)
-      const body = (await response.json()) as { room_code?: string }
-      const live = body.room_code
-      if (!live) throw new Error('the server did not name the room')
-
       const client = clientRef.current
-      if (client) {
-        await client.settled()
-        client.stop()
+      // SyncClient uppercases the code it keys IndexedDB by, so reading the
+      // outbox under the raw prop would find nothing and then clear nothing.
+      const offline = (client?.roomCode ?? code).toUpperCase()
+      try {
+        const response = await fetch(CREATE_ROOM_ENDPOINT, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ name }),
+        })
+        if (!response.ok) throw new Error(`could not open a room (HTTP ${response.status})`)
+        const body = (await response.json()) as { room_code?: string }
+        const live = body.room_code
+        if (!live) throw new Error('the server did not name the room')
+
+        if (client) {
+          await client.settled()
+          client.stop()
+        }
+        // The offline outbox is the whole game so far -- nothing was ever
+        // confirmed -- so replaying it into the new room reproduces the table
+        // exactly. Events are re-stamped because the server refuses another
+        // room's events.
+        const persistence = persistenceFor()
+        const queued: ScoreEvent[] = await persistence.loadOutbox(offline)
+        await persistence.replaceOutbox(
+          live,
+          queued.map((event) => ({ ...event, room_code: live })),
+        )
+        await persistence.clearRoom(offline)
+        setLocalRoom(null)
+        return live
+      } catch (err) {
+        // The caller gets the rejection; the handle keeps a copy so a view that
+        // only reads `error` still says something. No restart is needed after a
+        // late failure: a local table never had a socket to lose, and append()
+        // persists whether or not the client is started.
+        setError({
+          code: 'go_live_failed',
+          message: err instanceof Error ? err.message : 'Could not go live.',
+        })
+        throw err
       }
-      // The offline outbox is the whole game so far -- nothing was ever
-      // confirmed -- so replaying it into the new room reproduces the table
-      // exactly. Events are re-stamped because the server refuses another
-      // room's events.
-      const persistence = persistenceFor()
-      const queued: ScoreEvent[] = await persistence.loadOutbox(code)
-      await persistence.replaceOutbox(
-        live,
-        queued.map((event) => ({ ...event, room_code: live })),
-      )
-      await persistence.clearRoom(code)
-      setLocalRoom(null)
-      return live
     },
     [code],
   )
@@ -173,6 +202,8 @@ export function useRoom(code: string, options: { mode?: 'player' | 'tv'; local?:
     code,
     ready,
     state,
+    // The single place a local table is reported as idle; the client underneath
+    // keeps whatever status it happened to emit.
     status: local ? 'idle' : status,
     pending,
     local,

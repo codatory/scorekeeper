@@ -28,12 +28,23 @@ function write(key: string, value: string | null): void {
   }
 }
 
+/**
+ * Cached so the id survives a localStorage that throws. Without it a phone in
+ * private browsing would mint a fresh actor_id for every single event.
+ */
+let sessionDeviceId: string | null = null
+
 /** Stable per device, so every event this phone emits shares one actor_id. */
 export function deviceId(): string {
+  if (sessionDeviceId) return sessionDeviceId
   const existing = read(CLIENT_KEY)
-  if (existing) return existing
+  if (existing) {
+    sessionDeviceId = existing
+    return existing
+  }
   const id = `cli_${ulid()}`
   write(CLIENT_KEY, id)
+  sessionDeviceId = id
   return id
 }
 

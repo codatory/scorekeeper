@@ -17,10 +17,15 @@ export async function copyText(text: string): Promise<boolean> {
     area.style.position = 'fixed'
     area.style.opacity = '0'
     document.body.appendChild(area)
-    area.select()
-    const ok = document.execCommand('copy')
-    document.body.removeChild(area)
-    return ok
+    try {
+      area.select()
+      // execCommand reports whether the command is supported, not whether the
+      // bytes landed, so a false here is a real failure but a true is not a
+      // receipt. It is the only signal the legacy path gives.
+      return document.execCommand('copy')
+    } finally {
+      document.body.removeChild(area)
+    }
   } catch {
     return false
   }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { roundLedgerView } from '../../domain/derive'
+import { roundLedgerView, type LedgerView } from '../../domain/derive'
 import { goToRound, setCell, bumpCell } from '../../state/actions'
 import { formatScore } from '../../lib/format'
 import { Button, PlayerToken } from '../ui'
@@ -68,11 +68,11 @@ export function LedgerBoard({ state, game, dispatch, readOnly }: BoardProps) {
                       onClick={() => setEditing({ player: row.player_id, round: entry.round })}
                       className={cx(
                         'num h-11 w-full min-w-11 rounded-md text-base',
-                        entry.value == null ? 'text-muted' : 'font-semibold',
+                        entry.value === null ? 'text-muted' : 'font-semibold',
                         !readOnly && 'bg-inset',
                       )}
                     >
-                      {entry.value == null ? '\u00b7' : formatScore(entry.value)}
+                      {entry.value === null ? '\u00b7' : formatScore(entry.value)}
                     </button>
                   </td>
                 ))}
@@ -84,13 +84,7 @@ export function LedgerBoard({ state, game, dispatch, readOnly }: BoardProps) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <span className="chip">
-          {view.win_condition === 'target_score' && view.target != null
-            ? `Closest to ${view.target}`
-            : view.win_condition === 'lowest'
-              ? 'Lowest total wins'
-              : 'Highest total wins'}
-        </span>
+        <span className="chip">{winHint(view)}</span>
         {view.leader ? (
           <span className="chip text-brass">
             {view.leader.tied ? 'Tied: ' : 'Leading: '}
@@ -113,4 +107,10 @@ export function LedgerBoard({ state, game, dispatch, readOnly }: BoardProps) {
       ) : null}
     </div>
   )
+}
+
+function winHint(view: LedgerView): string {
+  if (view.win_condition === 'target_score' && view.target !== null) return `Closest to ${view.target}`
+  if (view.win_condition === 'lowest') return 'Lowest total wins'
+  return 'Highest total wins'
 }

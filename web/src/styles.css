@@ -28,6 +28,7 @@
   --color-brass: var(--brass);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
+  --color-token-ink: var(--token-ink);
 }
 
 :root,
@@ -44,6 +45,10 @@
   --accent: #1f5e3b;
   --accent-ink: #fbf8f1;
   --token-ink: #f7f3e9;
+  /* Ink printed on brass, and the overlay behind a modal: both stay dark in
+   * either theme, so they are tokens of their own rather than --ink. */
+  --brass-ink: #1d1a17;
+  --scrim: #1e1b18;
   --shadow: 0 1px 1px rgba(30, 27, 24, 0.05), 0 2px 6px rgba(30, 27, 24, 0.07);
   --weave: none;
   color-scheme: light;
@@ -72,6 +77,8 @@
   --accent: #e0a83b;
   --accent-ink: #1d1a17;
   --token-ink: #1d1a17;
+  --brass-ink: #1d1a17;
+  --scrim: #1e1b18;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 3px 10px rgba(0, 0, 0, 0.25);
   /* Baize weave: two hairline crosshatch passes at a whisper of opacity. */
   --weave: repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.014) 0 2px, transparent 2px 4px),
@@ -87,6 +94,21 @@
   --p-slate: #a8b8c4;
   --p-plum: #c99bc9;
   --p-teal: #63b8b2;
+}
+
+/* A dim room or a low-vision reader wants the rules darker, not the shadows
+ * deeper: --rule and --muted carry every border and quiet label in the app. */
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme='light'] {
+    --rule: #8a7f70;
+    --muted: #4d453c;
+  }
+
+  [data-theme='felt'] {
+    --rule: #74a68b;
+    --muted: #d3e3d8;
+  }
 }
 
 @layer base {
@@ -189,6 +211,9 @@
   }
   .btn-danger {
     color: var(--crimson);
+    /* Every colour-mix below is load-bearing, so each one keeps a plain value for
+     * a UA that drops the function instead of falling back to transparent. */
+    border-color: var(--rule);
     border-color: color-mix(in srgb, var(--crimson) 45%, var(--rule));
   }
   .btn-quiet {
@@ -260,6 +285,7 @@
     font-size: 0.8125rem;
     font-weight: 600;
     letter-spacing: 0.01em;
+    box-shadow: inset 0 0 0 1px var(--rule);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent);
   }
   .token-lg {
@@ -278,12 +304,13 @@
     height: 1.5rem;
     border-radius: 999px;
     background-color: var(--brass);
-    color: #1d1a17;
+    color: var(--brass-ink);
     font-size: 0.75rem;
     font-weight: 700;
+    box-shadow: inset 0 0 0 2px var(--paper), inset 0 0 0 3px var(--brass-ink);
     box-shadow:
-      inset 0 0 0 2px color-mix(in srgb, #ffffff 40%, transparent),
-      inset 0 0 0 3px color-mix(in srgb, #1d1a17 20%, transparent);
+      inset 0 0 0 2px color-mix(in srgb, var(--paper) 40%, transparent),
+      inset 0 0 0 3px color-mix(in srgb, var(--brass-ink) 20%, transparent);
   }
 
   .leader-ring {
@@ -292,7 +319,8 @@
 
   /* Modal scrim: espresso, not black. */
   .scrim {
-    background-color: color-mix(in srgb, #1e1b18 55%, transparent);
+    background-color: var(--scrim);
+    background-color: color-mix(in srgb, var(--scrim) 55%, transparent);
   }
 
   /* The TV's only animation: a made value briefly catches the brass light. */
@@ -309,12 +337,38 @@
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .flash {
-      animation: none;
-    }
-    .btn {
-      transition: none;
-    }
+}
+
+/* Outside the component layer on purpose: unlayered rules outrank the Tailwind
+ * utilities -- the template cards carry `transition` -- that these must switch
+ * off, and a motion or contrast preference outranks a decoration. */
+@media (prefers-reduced-motion: reduce) {
+  .flash {
+    animation: none;
+  }
+
+  .btn,
+  .card {
+    transition: none;
+  }
+}
+
+/* Forced colours drops the palette and the shadows with it, and a shadow is a
+ * card's only edge and a token's only ring. Borders, not depth. */
+@media (forced-colors: active) {
+  .card,
+  .inset,
+  .field,
+  .pill,
+  .chip,
+  .token,
+  .dealer-chip,
+  .leader-ring {
+    border: 1px solid CanvasText;
+  }
+
+  .scrim {
+    background-color: Canvas;
+    opacity: 0.65;
   }
 }

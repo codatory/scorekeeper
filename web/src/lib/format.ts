@@ -13,18 +13,21 @@ export function formatDelta(value: number): string {
   return '0'
 }
 
-export function formatClock(iso: string): string {
-  if (!iso) return ''
+/** An absent or unparseable stamp prints as nothing rather than "Invalid Date". */
+function parseDate(iso: string): Date | null {
+  if (!iso) return null
   const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+export function formatClock(iso: string): string {
+  const date = parseDate(iso)
+  return date ? date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : ''
 }
 
 export function formatDate(iso: string): string {
-  if (!iso) return ''
-  const date = new Date(iso)
-  if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+  const date = parseDate(iso)
+  return date ? date.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) : ''
 }
 
 /** Two letters for a player token; falls back to the id when the name is blank. */

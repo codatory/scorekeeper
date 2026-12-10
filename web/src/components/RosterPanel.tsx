@@ -20,7 +20,9 @@ export function RosterPanel({
 }) {
   const [draft, setDraft] = useState('')
   const players = state.player_order
-  const active = players.filter((id) => state.roster[id]?.active !== false)
+  // A seat with no roster row behind it (partial or stale state) is not seated:
+  // the rows below read name and colour straight off the entry.
+  const active = players.filter((id) => state.roster[id] && state.roster[id].active !== false)
   const retired = players.filter((id) => state.roster[id]?.active === false)
 
   const add = () => {

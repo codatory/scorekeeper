@@ -9,6 +9,9 @@ import { useSyncExternalStore } from 'react'
 
 export type Theme = 'light' | 'felt'
 
+// Keep both of these in step with the inline bootstrap script in web/index.html
+// (it carries the same key and the same two colours and cannot import this file);
+// the PWA manifest in vite.config.ts repeats the light one as its theme colour.
 const KEY = 'scorekeeper:theme'
 const THEME_COLORS: Record<Theme, string> = { light: '#FBF8F1', felt: '#132A1E' }
 
@@ -41,6 +44,16 @@ function subscribe(onChange: () => void): () => void {
 export function setTheme(theme: Theme): void {
   apply(theme)
   for (const listener of subscribers) listener()
+}
+
+if (typeof window !== 'undefined') {
+  // A change made in another tab only reaches us as a storage event. The
+  // equality test is what stops the two tabs echoing each other forever, since
+  // apply() writes the key straight back.
+  window.addEventListener('storage', (event) => {
+    if (event.key !== KEY || event.newValue === null || event.newValue === current) return
+    setTheme(event.newValue === 'felt' ? 'felt' : 'light')
+  })
 }
 
 export function useTheme(): { theme: Theme; toggle: () => void; set: (theme: Theme) => void } {

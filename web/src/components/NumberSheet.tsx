@@ -31,14 +31,18 @@ export function NumberSheet({
   quick?: number[]
   allowClear?: boolean
 }) {
-  const [text, setText] = useState(value == null ? '' : String(value))
-  const parsed = text.trim() === '' ? null : Number(text)
-  const valid = parsed != null && Number.isFinite(parsed) && parsed >= min && parsed <= max
+  const [text, setText] = useState(value === null ? '' : String(value))
+  const trimmed = text.trim()
+  // "Whole number" is the contract, not a hint: Number() would happily take 3.5,
+  // 1e3 or 0x10 and save one of them into a score.
+  const parsed = /^-?\d+$/.test(trimmed) ? Number(trimmed) : null
+  const valid = parsed !== null && parsed >= min && parsed <= max
   const clamp = (n: number) => Math.min(max, Math.max(min, n))
+  // The jumps belong to the caller; dedupe so two equal steps cannot collide on a key.
+  const steps = [...new Set(quick)]
 
   const bump = (delta: number) => {
-    const next = clamp((valid ? (parsed as number) : 0) + delta)
-    setText(String(next))
+    setText(String(clamp((parsed ?? 0) + delta)))
   }
 
   return (
@@ -64,7 +68,7 @@ export function NumberSheet({
             className="flex-1"
             disabled={!valid}
             onClick={() => {
-              if (valid) onSave(parsed as number)
+              if (parsed !== null) onSave(parsed)
               onDismiss()
             }}
           >
@@ -83,15 +87,19 @@ export function NumberSheet({
           onChange={(event) => setText(event.target.value)}
           aria-label={title}
         />
-        {!valid && text.trim() !== '' ? <p className="text-sm text-crimson">Enter a whole number.</p> : null}
-        <div className="grid grid-cols-6 gap-1.5">
-          {[...quick].reverse().map((n) => (
-            <Button key={`p${n}`} className="num" onClick={() => bump(n)}>
+        {!valid && trimmed !== '' ? (
+          <p className="text-sm text-crimson">
+            {parsed === null ? 'Enter a whole number.' : `Enter a whole number between ${min} and ${max}.`}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap gap-1.5">
+          {[...steps].reverse().map((n) => (
+            <Button key={`p${n}`} className="num min-w-12 flex-1" onClick={() => bump(n)}>
               +{n}
             </Button>
           ))}
-          {quick.map((n) => (
-            <Button key={`m${n}`} className="num" onClick={() => bump(-n)}>
+          {steps.map((n) => (
+            <Button key={`m${n}`} className="num min-w-12 flex-1" onClick={() => bump(-n)}>
               &#8722;{n}
             </Button>
           ))}

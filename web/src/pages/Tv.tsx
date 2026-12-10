@@ -8,7 +8,7 @@ import { categoryTallyView, eveningStandings, liveCounterView, roundLedgerView }
 import { formatScore } from '../lib/format'
 import { navigate, roomPath } from '../lib/router'
 import { Button, DealerChip, PlayerToken, Qr } from '../components/ui'
-import { statusView } from '../components/StatusPill'
+import { DOT, statusView } from '../components/StatusPill'
 import { cx } from '../lib/cx'
 
 /**
@@ -34,10 +34,7 @@ export function TvPage({ code }: { code: string }) {
         </button>
         <div className="ml-auto flex items-center gap-3">
           <span className="pill">
-            <span
-              className={cx('h-2.5 w-2.5 rounded-full', view.tone === 'ok' ? 'bg-green' : view.tone === 'warn' ? 'bg-brass' : 'bg-muted')}
-              aria-hidden="true"
-            />
+            <span className={cx('h-2.5 w-2.5 rounded-full', DOT[view.tone])} aria-hidden="true" />
             {view.text}
           </span>
           <Button size="sm" variant="quiet" onClick={toggle}>
@@ -47,17 +44,7 @@ export function TvPage({ code }: { code: string }) {
       </header>
 
       <main className="flex-1">
-        {!game ? (
-          <Waiting state={state} />
-        ) : game.engine === Engines.BidAndTrick ? (
-          <OhHellTv state={state} game={game} />
-        ) : game.engine === Engines.LiveCounter ? (
-          <CounterTv state={state} game={game} />
-        ) : game.engine === Engines.CategoryTally ? (
-          <CategoryTv state={state} game={game} />
-        ) : (
-          <LedgerTv state={state} game={game} />
-        )}
+        {!game ? <Waiting state={state} /> : <TvBoard state={state} game={game} />}
       </main>
 
       <footer className="flex flex-wrap items-end justify-between gap-4">
@@ -77,6 +64,36 @@ export function TvPage({ code }: { code: string }) {
 function joinUrl(code: string): string {
   if (typeof location === 'undefined') return roomPath(code)
   return new URL(roomPath(code), location.href).href
+}
+
+/** One television view per engine, the same split the phone board makes. */
+function TvBoard({ state, game }: { state: RoomState; game: ActiveGame }) {
+  switch (game.engine) {
+    case Engines.BidAndTrick:
+      return <OhHellTv state={state} game={game} />
+    case Engines.LiveCounter:
+      return <CounterTv state={state} game={game} />
+    case Engines.CategoryTally:
+      return <CategoryTv state={state} game={game} />
+    default:
+      return <LedgerTv state={state} game={game} />
+  }
+}
+
+/**
+ * Token and name, the one way, so a roster row that went missing cannot show a
+ * raw id on one view and a name on the next. Anything extra (the dealer chip)
+ * rides along inside the same row.
+ */
+function TvPlayer({ state, id, size = 'text-2xl', children }: { state: RoomState; id: string; size?: string; children?: ReactNode }) {
+  const player = state.roster[id]
+  return (
+    <span className="flex items-center gap-3">
+      <PlayerToken name={player?.name || id} color={player?.color} large />
+      <span className={cx('truncate', size)}>{player?.name || id}</span>
+      {children}
+    </span>
+  )
 }
 
 /** Re-mounts its span when the value changes so the highlight animation replays. */
@@ -105,6 +122,13 @@ function sizeFor(count: number): string {
   return 'text-3xl'
 }
 
+/** ...and so do the counter tiles. */
+function columnsFor(count: number): string {
+  if (count <= 4) return 'grid-cols-2'
+  if (count <= 9) return 'grid-cols-3'
+  return 'grid-cols-4'
+}
+
 function Waiting({ state }: { state: RoomState }) {
   const standings = eveningStandings(state)
   return (
@@ -113,9 +137,8 @@ function Waiting({ state }: { state: RoomState }) {
       {standings.length > 0 ? (
         <ul className="flex flex-wrap gap-3">
           {standings.map((row) => (
-            <li key={row.player_id} className="card flex items-center gap-3 px-4 py-3">
-              <PlayerToken name={row.name} color={state.roster[row.player_id]?.color} large />
-              <span className="text-2xl">{row.name}</span>
+            <li key={row.player_id} className="card px-4 py-3">
+              <TvPlayer state={state} id={row.player_id} />
             </li>
           ))}
         </ul>
@@ -143,14 +166,14 @@ export function OhHellTv({ state, game }: { state: RoomState; game: ActiveGame }
             &#9824;
           </span>
           Round {game.current_round}
-          {cards != null ? <span className="ml-3 text-2xl text-muted">{cards} cards</span> : null}
+          {cards !== null ? <span className="ml-3 text-2xl text-muted">{cards} cards</span> : null}
         </h2>
         <span className="pill">
           <DealerChip />
           {view.dealer_id ? state.roster[view.dealer_id]?.name : '\u2014'}
         </span>
         <span className="pill">{game.round_phase === Phases.Bidding ? `Bidding \u00b7 ${view.bids.sum}/${view.cards ?? '?'}` : `Tricks \u00b7 ${view.tricks.sum}/${view.cards ?? '?'}`}</span>
-        {view.hook.forbidden_bid != null ? (
+        {view.hook.forbidden_bid !== null ? (
           <span className="pill text-crimson">The Hook: no bid of {view.hook.forbidden_bid}</span>
         ) : null}
       </div>
@@ -167,16 +190,13 @@ export function OhHellTv({ state, game }: { state: RoomState; game: ActiveGame }
         </thead>
         <tbody>
           {view.entries.map((entry) => {
-            const player = state.roster[entry.player_id]
             const standing = totals.get(entry.player_id)
             return (
               <tr key={entry.player_id} className="border-t border-rule">
                 <td className="py-3 pr-4">
-                  <span className="flex items-center gap-3">
-                    <PlayerToken name={player?.name || entry.player_id} color={player?.color} large />
-                    <span className={cx('truncate', size)}>{player?.name || entry.player_id}</span>
+                  <TvPlayer state={state} id={entry.player_id} size={size}>
                     {entry.player_id === view.dealer_id ? <DealerChip /> : null}
-                  </span>
+                  </TvPlayer>
                 </td>
                 <td className={cx('num px-4 text-right', size)}>
                   <Flash value={entry.bid}>{entry.bid ?? '\u00b7'}</Flash>
@@ -184,8 +204,8 @@ export function OhHellTv({ state, game }: { state: RoomState; game: ActiveGame }
                 <td className={cx('num px-4 text-right', size)}>
                   <Flash value={entry.tricks}>{entry.tricks ?? '\u00b7'}</Flash>
                 </td>
-                <td className={cx('num px-4 text-right', entry.made ? 'text-green' : entry.points != null && 'text-crimson', size)}>
-                  <Flash value={entry.points}>{entry.points == null ? '\u00b7' : formatScore(entry.points)}</Flash>
+                <td className={cx('num px-4 text-right', entry.made ? 'text-green' : entry.points !== null && 'text-crimson', size)}>
+                  <Flash value={entry.points}>{entry.points === null ? '\u00b7' : formatScore(entry.points)}</Flash>
                 </td>
                 <td className={cx('num pl-4 text-right font-semibold', size)}>
                   <Flash value={standing?.total ?? null}>{formatScore(standing?.total ?? 0)}</Flash>
@@ -219,7 +239,7 @@ export function OhHellTv({ state, game }: { state: RoomState; game: ActiveGame }
                     const points = roundPoints(round.bids[id] ?? null, round.tricks[id] ?? null, config)
                     return (
                       <td key={id} className="num px-3 text-right">
-                        {points == null ? '\u00b7' : formatScore(points)}
+                        {points === null ? '\u00b7' : formatScore(points)}
                       </td>
                     )
                   })}
@@ -255,16 +275,13 @@ export function LedgerTv({ state, game }: { state: RoomState; game: ActiveGame }
           {view.rows.map((row) => (
             <tr key={row.player_id} className="border-t border-rule">
               <td className="py-3 pr-4">
-                <span className="flex items-center gap-3">
-                  <PlayerToken name={state.roster[row.player_id]?.name || row.player_id} color={state.roster[row.player_id]?.color} large />
-                  <span className={cx('truncate', size)}>{state.roster[row.player_id]?.name || row.player_id}</span>
-                </span>
+                <TvPlayer state={state} id={row.player_id} size={size} />
               </td>
               {row.cells
                 .filter((cell) => rounds.includes(cell.round))
                 .map((cell) => (
                   <td key={cell.round} className={cx('num px-3 text-right', size)}>
-                    <Flash value={cell.value}>{cell.value == null ? '\u00b7' : formatScore(cell.value)}</Flash>
+                    <Flash value={cell.value}>{cell.value === null ? '\u00b7' : formatScore(cell.value)}</Flash>
                   </td>
                 ))}
               <td className={cx('num pl-4 text-right font-semibold', view.leader?.player_ids.includes(row.player_id) && 'text-brass', size)}>
@@ -280,19 +297,14 @@ export function LedgerTv({ state, game }: { state: RoomState; game: ActiveGame }
 
 export function CounterTv({ state, game }: { state: RoomState; game: ActiveGame }) {
   const view = liveCounterView(game)
-  const columns = view.rows.length <= 4 ? 'grid-cols-2' : view.rows.length <= 9 ? 'grid-cols-3' : 'grid-cols-4'
   return (
-    <div className={cx('grid gap-4', columns)}>
+    <div className={cx('grid gap-4', columnsFor(view.rows.length))}>
       {view.rows.map((row) => {
         const life = row.tracks.find((cell) => cell.name === 'life')
         const others = row.tracks.filter((cell) => cell.name !== 'life')
-        const player = state.roster[row.player_id]
         return (
           <div key={row.player_id} className="card flex flex-col items-center gap-2 p-5">
-            <span className="flex items-center gap-3">
-              <PlayerToken name={player?.name || row.player_id} color={player?.color} large />
-              <span className="text-2xl truncate">{player?.name || row.player_id}</span>
-            </span>
+            <TvPlayer state={state} id={row.player_id} />
             <Flash value={life?.value ?? null} className={cx('num text-8xl font-semibold', (life?.value ?? 0) <= 0 && 'text-crimson')}>
               {life ? formatScore(life.value) : '\u2014'}
             </Flash>
@@ -333,10 +345,7 @@ export function CategoryTv({ state, game }: { state: RoomState; game: ActiveGame
           {view.rows.map((row) => (
             <tr key={row.player_id} className="border-t border-rule">
               <td className="py-3 pr-4">
-                <span className="flex items-center gap-3">
-                  <PlayerToken name={state.roster[row.player_id]?.name || row.player_id} color={state.roster[row.player_id]?.color} large />
-                  <span className={cx('truncate', size)}>{state.roster[row.player_id]?.name || row.player_id}</span>
-                </span>
+                <TvPlayer state={state} id={row.player_id} size={size} />
               </td>
               {view.categories.map((category) => (
                 <td key={category} className={cx('num px-3 text-right', size)}>

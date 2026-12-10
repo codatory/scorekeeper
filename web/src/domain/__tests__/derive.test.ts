@@ -7,7 +7,7 @@ import {
   nightRecap,
   roundLedgerView,
 } from '../derive'
-import { Phases, newRoundData, type ActiveGame } from '../types'
+import { Phases, newRoomState, newRoundData, type ActiveGame, type CompletedGame } from '../types'
 import { foldFixture } from './helpers'
 
 function game(partial: Partial<ActiveGame> = {}): ActiveGame {
@@ -26,6 +26,17 @@ function game(partial: Partial<ActiveGame> = {}): ActiveGame {
     categories: {},
     started_at: '',
     ...partial,
+  }
+}
+
+function completedGame(game_id: string, finished_at: string): CompletedGame {
+  return {
+    game_id,
+    template_id: 'generic_round_ledger',
+    title: game_id,
+    winners: [],
+    final_scores: { p_ana: 10 },
+    finished_at,
   }
 }
 
@@ -79,7 +90,35 @@ describe('roundLedgerView', () => {
       }),
     )
     expect(view.target).toBe(50)
-    expect(view.leader).toEqual({ player_ids: ['p_ana'], tied: false, value: 2 })
+    // `value` is the leader's score, not the gap, so a podium can render it either way.
+    expect(view.leader).toEqual({ player_ids: ['p_ana'], tied: false, value: 48 })
+  })
+
+  it('treats a missing target as no target rather than a target of zero', () => {
+    const view = roundLedgerView(
+      game({
+        config: { win_condition: 'target_score', target_score: null },
+        rounds: [{ ...newRoundData(1), scores: { p_ana: 48, p_bram: 55 } }],
+      }),
+    )
+    expect(view.target).toBeNull()
+    expect(view.leader).toEqual({ player_ids: ['p_bram'], tied: false, value: 55 })
+  })
+
+  it('keeps a genuine target of zero', () => {
+    const view = roundLedgerView(game({ config: { win_condition: 'target_score', target_score: '0' } }))
+    expect(view.target).toBe(0)
+  })
+
+  it('ignores a score key that resolves through the prototype', () => {
+    const view = roundLedgerView(
+      game({
+        participants: ['constructor'],
+        rounds: [{ ...newRoundData(1), scores: {} }],
+      }),
+    )
+    expect(view.rows[0].cells[0].value).toBeNull()
+    expect(view.rows[0].total).toBe(0)
   })
 })
 
@@ -101,6 +140,21 @@ describe('liveCounterView', () => {
     )
     expect(view.rows[0].tracks).toEqual([{ name: 'life', value: 40, from_template: true }])
   })
+
+  it('refuses a track name that resolves through the prototype', () => {
+    const view = liveCounterView(
+      game({
+        engine: 'live_counter',
+        config: { tracks: ['toString'], starting_life: 40 },
+        counters: { p_ana: {} },
+      }),
+    )
+    expect(view.rows[0].tracks.find((t) => t.name === 'toString')).toEqual({
+      name: 'toString',
+      value: 0,
+      from_template: true,
+    })
+  })
 })
 
 describe('categoryTallyView', () => {
@@ -120,6 +174,13 @@ describe('categoryTallyView', () => {
       game({ engine: 'category_tally', config: { categories: 'habitat, food ,nest' } }),
     )
     expect(view.categories).toEqual(['habitat', 'food', 'nest'])
+  })
+
+  it('refuses a category that resolves through the prototype', () => {
+    const view = categoryTallyView(
+      game({ engine: 'category_tally', config: { categories: 'valueOf' }, categories: { p_ana: {} } }),
+    )
+    expect(view.rows[0]).toEqual({ player_id: 'p_ana', values: { valueOf: 0 }, total: 0 })
   })
 })
 
@@ -176,5 +237,26 @@ describe('the evening ledger', () => {
 
   it('reports no finish time before the first game ends', () => {
     expect(nightRecap(foldFixture('delta_commutativity')).finished_at).toBeNull()
+  })
+
+  it('falls back to the id when the roster key is not an own property', () => {
+    const state = newRoomState('K7M9')
+    state.player_order = ['constructor']
+    expect(eveningStandings(state)[0].name).toBe('constructor')
+  })
+
+  it('survives a completed game that arrived without a finish time', () => {
+    const state = newRoomState('K7M9')
+    state.completed_games = [completedGame('g_a', null as unknown as string)]
+    expect(nightRecap(state).finished_at).toBeNull()
+  })
+
+  it('orders mixed timestamp offsets by instant, not by text', () => {
+    const state = newRoomState('K7M9')
+    state.completed_games = [
+      completedGame('g_a', '2026-12-08T23:00:00+05:00'),
+      completedGame('g_b', '2026-12-08T19:00:00Z'),
+    ]
+    expect(nightRecap(state).finished_at).toBe('2026-12-08T19:00:00Z')
   })
 })

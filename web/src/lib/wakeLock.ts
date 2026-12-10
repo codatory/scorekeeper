@@ -19,10 +19,18 @@ export function useWakeLock(enabled: boolean): void {
     if (!wakeLock) return
 
     let sentinel: WakeLockSentinelLike | null = null
+    let disposed = false
     const request = () => {
       wakeLock
         .request('screen')
         .then((lock) => {
+          if (disposed) {
+            void lock.release().catch(() => undefined)
+            return
+          }
+          // Two visibility flips can both be in flight; the browser holds both
+          // locks and only the last reference is reachable, so drop the stale one.
+          void sentinel?.release().catch(() => undefined)
           sentinel = lock
         })
         .catch(() => {
@@ -37,6 +45,7 @@ export function useWakeLock(enabled: boolean): void {
     request()
     document.addEventListener('visibilitychange', onVisible)
     return () => {
+      disposed = true
       document.removeEventListener('visibilitychange', onVisible)
       void sentinel?.release().catch(() => undefined)
       sentinel = null

@@ -19,12 +19,15 @@ export function statusView(status: SyncStatus, pending: number, local: boolean):
     return pending > 0 ? { text: `Syncing ${pending}`, tone: 'warn' } : { text: 'Synced', tone: 'ok' }
   }
   if (status === 'connecting') return { text: 'Reconnecting\u2026', tone: 'warn' }
+  // Nothing has been attempted yet, which is not the same as a connection lost.
+  if (status === 'idle') return { text: 'Waiting\u2026', tone: 'idle' }
   return pending > 0
     ? { text: `Offline \u00b7 ${pending} queued`, tone: 'warn' }
     : { text: 'Offline', tone: 'idle' }
 }
 
-const DOT: Record<Tone, string> = {
+/** The dot colour behind each tone, shared with the television header. */
+export const DOT: Record<Tone, string> = {
   ok: 'bg-green',
   warn: 'bg-brass',
   idle: 'bg-muted',

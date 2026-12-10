@@ -9,6 +9,10 @@ import { CategoryBoard } from '../engines/CategoryBoard'
 import { CounterBoard } from '../engines/CounterBoard'
 import { LedgerBoard } from '../engines/LedgerBoard'
 import { OhHellBoard } from '../engines/OhHellBoard'
+import { NumberSheet } from '../NumberSheet'
+import { statusView } from '../StatusPill'
+import { RosterPanel } from '../RosterPanel'
+import { GameSetup } from '../GameSetup'
 import { CounterTv, LedgerTv, OhHellTv } from '../../pages/Tv'
 
 // Server-rendering the boards is the cheapest way to prove they neither throw nor
@@ -139,5 +143,43 @@ describe('television boards', () => {
     const html = renderToStaticMarkup(<LedgerTv state={state} game={state.active_game!} />)
     expect(html).toContain('Total')
     expect(html).toContain('Ana')
+  })
+})
+
+describe('the little contracts', () => {
+  it('never calls an unstarted connection offline', () => {
+    expect(statusView('idle', 0, false).text).not.toContain('Offline')
+    expect(statusView('offline', 2, false).text).toContain('queued')
+  })
+
+  it('refuses a fraction the field promised was whole', () => {
+    const html = renderToStaticMarkup(
+      <NumberSheet title="Round score" value={3.5} onSave={() => undefined} onDismiss={() => undefined} min={0} max={10} />,
+    )
+    expect(html).toContain('Enter a whole number')
+    expect(html).toContain('disabled')
+  })
+
+  it('names what a counter value button opens', () => {
+    const state = seated('Ana', 'Bram')
+    run(state, A.startGame(state, MTG_COMMANDER, state.player_order))
+    const html = renderToStaticMarkup(
+      <CounterBoard state={state} game={state.active_game!} dispatch={() => undefined} />,
+    )
+    expect(html).toContain('aria-label="Ana Commander damage"')
+  })
+
+  it('keeps the tricks tab shut until every bid is in', () => {
+    const { state, game } = ohHell()
+    const html = renderToStaticMarkup(<OhHellBoard state={state} game={game} dispatch={() => undefined} />)
+    expect(html).toMatch(/disabled[^>]*>Tricks</)
+  })
+
+  it('ignores a seat with no roster row behind it', () => {
+    const state = seated('Ana', 'Bram')
+    // A partial or stale sync can leave an id in the order with no row to read.
+    state.player_order.push('ghost')
+    expect(() => renderToStaticMarkup(<RosterPanel state={state} dispatch={() => undefined} />)).not.toThrow()
+    expect(() => renderToStaticMarkup(<GameSetup state={state} dispatch={() => undefined} />)).not.toThrow()
   })
 })
