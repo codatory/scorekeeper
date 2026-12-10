@@ -111,9 +111,16 @@ export function chunkForSend(
 
 function estimateBytes(event: ScoreEvent): number {
   try {
-    return JSON.stringify(event).length
+    // Byte length, not character length: a player name with emoji or CJK costs
+    // up to four bytes per character on the wire, and the server enforces a hard
+    // read limit on the frame, so undercounting gets the whole batch refused.
+    return new TextEncoder().encode(JSON.stringify(event)).length
   } catch {
-    return MaxFrameBytes // a payload that will not serialise must not slip through
+    // A payload that will not serialise must not slip through the size guard.
+    // Infinity says that for whatever cap the caller passed; returning the
+    // module default would let a caller with a tighter cap build an oversized
+    // frame anyway.
+    return Infinity
   }
 }
 
@@ -153,5 +160,8 @@ function deltaOf(event: ScoreEvent): number {
 }
 
 function cloneEvent(event: ScoreEvent): ScoreEvent {
-  return { ...event, payload: { ...(event.payload as Record<string, unknown>) } }
+  // A full copy, not a two-level spread: merging rewrites `payload`, and a shallow
+  // clone would leave any nested payload object shared with the caller's event,
+  // so the merge would edit the event still sitting in the caller's array.
+  return structuredClone(event)
 }

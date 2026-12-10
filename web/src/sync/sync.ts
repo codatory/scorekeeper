@@ -97,8 +97,6 @@ export class SyncClient {
 
   private buffer: ScoreEvent[] = []
   private inFlight: ScoreEvent[] = []
-  private applied = new Set<string>()
-  private appliedOrder: string[] = []
 
   private socket: SocketLike | null = null
   private open = false
@@ -140,15 +138,24 @@ export class SyncClient {
   static async hydrate(options: SyncClientOptions): Promise<SyncClient> {
     const client = new SyncClient(options)
     if (client.persistence) {
-      const record = await client.persistence.loadRoom(client.roomCode)
-      if (record?.state) {
-        client.base = normalizeState(cloneState(record.state))
-        client.lastSeq = record.last_seq
-        client.snapSeq = record.snap_seq
+      try {
+        const record = await client.persistence.loadRoom(client.roomCode)
+        if (record?.state) {
+          client.base = normalizeState(cloneState(record.state))
+          client.lastSeq = record.last_seq
+          client.snapSeq = record.snap_seq
+        }
+        client.inFlight = await client.persistence.loadOutbox(client.roomCode)
+      } catch (err) {
+        // Private mode, a quota hit, a corrupt record: a storage outage degrades
+        // to an online-only session rather than bricking it. Starting from
+        // watermark 0 makes the server send a full snapshot, which is the truth.
+        client.base = newRoomState(client.roomCode)
+        client.lastSeq = 0
+        client.snapSeq = 0
+        client.inFlight = []
+        client.fail('PERSISTENCE_FAILED', String(err))
       }
-      const outbox = await client.persistence.loadOutbox(client.roomCode)
-      client.inFlight = outbox
-      for (const event of outbox) client.markApplied(event.event_id)
     }
     client.emit()
     return client
@@ -205,7 +212,6 @@ export class SyncClient {
       actor_id: this.clientId,
       seq: 0,
     }
-    this.markApplied(local.event_id)
     this.buffer.push(local)
     this.emit()
 
@@ -252,6 +258,18 @@ export class SyncClient {
 
   private connect(): void {
     this.setStatus('connecting')
+    // A socket left over from a previous attempt has to go: retryNow() can fire
+    // while one is still CONNECTING, and an orphaned socket would keep talking to
+    // the server until it times the peer out, with nothing on this side attached.
+    const prior = this.socket
+    if (prior) {
+      this.socket = null
+      prior.onopen = null
+      prior.onmessage = null
+      prior.onclose = null
+      prior.onerror = null
+      prior.close()
+    }
     let socket: SocketLike
     try {
       socket = this.socketFactory(this.url)
@@ -354,16 +372,16 @@ export class SyncClient {
     this.base = normalizeState(cloneState(state))
     this.lastSeq = snapSeq
     this.snapSeq = snapSeq
-    // Events already in flight may or may not be inside this snapshot, so they
-    // leave the overlay and wait for the resend; only provably unsent events can
-    // safely be re-applied on top.
-    this.inFlight = []
+    // Unacked events stay queued. A snapshot does not name the events it folded,
+    // so one whose echo was lost cannot be told apart from one the server never
+    // received, and dropping it would leave the whole room permanently short of a
+    // real tap. The price is the mirror-image case: an event the snapshot did
+    // absorb lingers in this device's overlay, because resending a duplicate is
+    // deduped silently and nothing echoes it away.
+    // shortcut: needs the server to ack deduped event_ids to clear the overlay,
+    // which is a protocol change; the outbox is bounded by the echo either way.
     this.emit()
     this.persistState()
-    // The outbox has to be rewritten alongside the state. Left alone, ids the
-    // snapshot already covers would sit in IndexedDB, come back as an overlay on
-    // the next reload, and be counted twice with no echo left to correct it.
-    void this.syncOutbox()
   }
 
   private applyRemote(events: ScoreEvent[]): void {
@@ -377,7 +395,6 @@ export class SyncClient {
     let confirmed = false
     for (const event of events) {
       const seq = typeof event.seq === 'number' ? event.seq : 0
-      if (seq > maxSeq) maxSeq = seq
       // base already covers everything at or below the watermark, which is what
       // makes a duplicate echo -- or a resend after a reload -- a no-op.
       if (seq > 0 && seq <= this.lastSeq) {
@@ -387,11 +404,15 @@ export class SyncClient {
       try {
         applyEvent(this.base, event)
       } catch (err) {
-        // One malformed event from another client must not wedge this one.
+        // One malformed event from another client must not wedge this one. The
+        // watermark deliberately stays behind it so a reconnect asks for it again.
         this.fail('EVENT_REJECTED', `${event.event_id}: ${String(err)}`)
         continue
       }
-      this.markApplied(event.event_id)
+      // The watermark only moves to a seq that is provably folded into base.
+      // Moving it past a rejected event would tell both the snapshot path and the
+      // duplicate-echo skip that the fold happened, losing that event for good.
+      if (seq > maxSeq) maxSeq = seq
       confirmed = this.drop(event.event_id) || confirmed
       folded = true
     }
@@ -480,21 +501,20 @@ export class SyncClient {
     })
   }
 
-  private markApplied(eventId: string): void {
-    if (this.applied.has(eventId)) return
-    this.applied.add(eventId)
-    this.appliedOrder.push(eventId)
-    // Bounded, because a TV left on for a week would otherwise grow a set of
-    // every id it ever saw. Losing the oldest only costs a redundant fold.
-    while (this.appliedOrder.length > 8192) {
-      const oldest = this.appliedOrder.shift()
-      if (oldest !== undefined) this.applied.delete(oldest)
-    }
-  }
-
   private send(frame: Record<string, unknown>): void {
     if (!this.socket || !this.open) return
-    this.socket.send(JSON.stringify(frame))
+    try {
+      this.socket.send(JSON.stringify(frame))
+    } catch (err) {
+      // `open` is this client's own flag and can lag the close frame, so send()
+      // throws right up until onclose lands. The events are still in the outbox,
+      // so treat the link as down and let the reconnect resend them.
+      this.socket = null
+      this.open = false
+      this.setStatus('offline')
+      this.scheduleReconnect()
+      this.fail('SEND_FAILED', String(err))
+    }
   }
 
   private setStatus(status: SyncStatus, detail?: string): void {

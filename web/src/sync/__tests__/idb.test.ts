@@ -112,6 +112,33 @@ describe('IDBPersistence', () => {
   it('is what persistenceFor hands out when IndexedDB exists', () => {
     expect(persistenceFor()).toBeInstanceOf(IDBPersistence)
   })
+
+  it('tries again after an open fails instead of caching the failure', async () => {
+    // A transient open failure -- private mode, a quota blip, an upgrade blocked
+    // by another tab -- must not be remembered. Caching the rejected promise would
+    // fail every later call with the stale error after the database is fine again,
+    // which strands the outbox for the rest of the page session.
+    let attempts = 0
+    const factory = {
+      open(name: string, version?: number) {
+        attempts++
+        if (attempts === 1) {
+          const request: Record<string, unknown> = {}
+          queueMicrotask(() => (request.onerror as (() => void) | undefined)?.())
+          return request as unknown as IDBOpenDBRequest
+        }
+        return globalThis.indexedDB.open(name, version)
+      },
+    } as unknown as IDBFactory
+
+    const flaky = new IDBPersistence(factory)
+    await expect(flaky.loadOutbox('K7M9')).rejects.toBeInstanceOf(Error)
+    expect(attempts).toBe(1)
+
+    await flaky.appendOutbox('K7M9', [event(1, 1)])
+    expect(attempts).toBe(2)
+    expect((await flaky.loadOutbox('K7M9')).map((e) => e.event_id)).toEqual([uid(1)])
+  })
 })
 
 describe('SyncClient over real IndexedDB', () => {

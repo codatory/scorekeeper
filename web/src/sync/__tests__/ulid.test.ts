@@ -36,6 +36,16 @@ describe('ulid', () => {
     expect(after > before).toBe(true)
   })
 
+  it('ignores a non-finite clock instead of poisoning the generator', () => {
+    // A NaN `now` would leave the stored timestamp NaN forever, so every id after
+    // it would carry a zero timestamp and lose every LWW comparison.
+    const before = ulid(1_700_000_000_000)
+    const junk = ulid(Number.NaN)
+    expect(junk).toHaveLength(26)
+    expect(junk > before).toBe(true)
+    expect(ulid(1_700_000_000_500) > junk).toBe(true)
+  })
+
   it('prefixes the client id so it reads as a device, not an event', () => {
     const id = newClientId()
     expect(id).toMatch(/^cli_/)

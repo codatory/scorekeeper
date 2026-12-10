@@ -34,7 +34,10 @@ export class MemoryPersistence implements Persistence {
 
   async loadRoom(roomCode: string): Promise<RoomRecord | null> {
     const rec = this.rooms.get(roomCode)
-    return rec ? { ...rec } : null
+    // Deep copy, like saveRoom's: a shallow spread shares every nested object, so
+    // a caller that touches the hydrated state in place would be editing the
+    // stored record itself.
+    return rec ? structuredClone(rec) : null
   }
 
   async saveRoom(

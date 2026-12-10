@@ -44,7 +44,7 @@ export class IDBPersistence implements Persistence {
 
   private open(): Promise<IDBDatabase> {
     if (!this.opening) {
-      this.opening = new Promise<IDBDatabase>((resolve, reject) => {
+      const opening = new Promise<IDBDatabase>((resolve, reject) => {
         const request = this.factory.open(DB_NAME, DB_VERSION)
         request.onupgradeneeded = () => {
           const db = request.result
@@ -57,8 +57,20 @@ export class IDBPersistence implements Persistence {
             outbox.createIndex('room', 'room_code')
           }
         }
+        // Another tab holding an older version blocks the upgrade forever. Left
+        // unhandled the promise never settles, and every persistence call -- and
+        // with it every tap -- waits on it indefinitely.
+        request.onblocked = () =>
+          reject(new Error('IndexedDB is blocked by another tab holding an older version of this database.'))
         request.onsuccess = () => resolve(request.result)
-        request.onerror = () => reject(request.error)
+        request.onerror = () => reject(request.error ?? new Error('IndexedDB failed to open'))
+      })
+      // A failed open must not be cached: a transient error (private mode, a
+      // quota blip, a blocked upgrade) would otherwise reject every later call
+      // with the stale failure even once the problem is gone.
+      this.opening = opening
+      opening.catch(() => {
+        if (this.opening === opening) this.opening = null
       })
     }
     return this.opening
@@ -115,10 +127,8 @@ export class IDBPersistence implements Persistence {
     if (eventIds.length === 0) return
     const db = await this.open()
     const tx = db.transaction(OUTBOX, 'readwrite')
-    const store = tx.objectStore(OUTBOX)
     const gone = new Set(eventIds)
-    const rows = await indexAll<OutboxRow>(tx.objectStore(OUTBOX), roomCode)
-    for (const row of rows) if (gone.has(row.event_id)) store.delete(row.n!)
+    deleteOutboxWhere(tx.objectStore(OUTBOX), roomCode, (row) => gone.has(row.event_id))
     await completed(tx)
   }
 
@@ -126,9 +136,13 @@ export class IDBPersistence implements Persistence {
     const db = await this.open()
     const tx = db.transaction(OUTBOX, 'readwrite')
     const store = tx.objectStore(OUTBOX)
-    const rows = await indexAll<OutboxRow>(tx.objectStore(OUTBOX), roomCode)
-    for (const row of rows) store.delete(row.n!)
-    for (const event of events) store.add({ room_code: roomCode, event_id: event.event_id, event })
+    // The replacements are queued from inside the cursor callback rather than
+    // after an await: once the read settles the transaction has no pending
+    // request left, and a write issued from a promise continuation can land on an
+    // inactive transaction and throw.
+    deleteOutboxWhere(store, roomCode, () => true, () => {
+      for (const event of events) store.add({ room_code: roomCode, event_id: event.event_id, event })
+    })
     await completed(tx)
   }
 
@@ -137,8 +151,7 @@ export class IDBPersistence implements Persistence {
     const tx = db.transaction([SNAPSHOT, LAST_SEQ, OUTBOX], 'readwrite')
     tx.objectStore(SNAPSHOT).delete(roomCode)
     tx.objectStore(LAST_SEQ).delete(roomCode)
-    const rows = await indexAll<OutboxRow>(tx.objectStore(OUTBOX), roomCode)
-    for (const row of rows) tx.objectStore(OUTBOX).delete(row.n!)
+    deleteOutboxWhere(tx.objectStore(OUTBOX), roomCode, () => true)
     await completed(tx)
   }
 }
@@ -161,6 +174,34 @@ function indexAll<T>(store: IDBObjectStore, roomCode: string): Promise<T[]> {
   return wrap<T[]>(store.index('room').getAll(roomCode))
 }
 
+/**
+ * Delete the room's outbox rows from inside a cursor walk, so every delete is
+ * issued while the transaction still has a pending request of its own. Awaiting a
+ * read and deleting from the continuation only works while the microtask happens
+ * to land before the automatic commit, which the specification does not promise.
+ *
+ * `then` runs from the same callback, once the walk is done, for callers that
+ * need to queue more writes before the transaction may go idle. Errors abort the
+ * transaction, and completed(tx) is what surfaces them.
+ */
+function deleteOutboxWhere(
+  store: IDBObjectStore,
+  roomCode: string,
+  shouldDelete: (row: OutboxRow) => boolean,
+  then?: () => void,
+): void {
+  const request = store.index('room').openCursor(IDBKeyRange.only(roomCode))
+  request.onsuccess = () => {
+    const cursor = request.result
+    if (!cursor) {
+      then?.()
+      return
+    }
+    if (shouldDelete(cursor.value as OutboxRow)) cursor.delete()
+    cursor.continue()
+  }
+}
+
 function wrap<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     request.onsuccess = () => resolve(request.result)
@@ -171,7 +212,10 @@ function wrap<T>(request: IDBRequest<T>): Promise<T> {
 function completed(tx: IDBTransaction): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     tx.oncomplete = () => resolve()
-    tx.onerror = () => reject(tx.error)
-    tx.onabort = () => reject(tx.error)
+    // tx.error is routinely null when a transaction is aborted rather than
+    // refused by the store, and rejecting with null leaves the caller with no
+    // diagnostic at all.
+    tx.onerror = () => reject(tx.error ?? new Error('IndexedDB transaction failed'))
+    tx.onabort = () => reject(tx.error ?? new Error('IndexedDB transaction aborted'))
   })
 }

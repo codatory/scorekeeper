@@ -213,4 +213,39 @@ describe('chunkForSend', () => {
   it('returns nothing for nothing', () => {
     expect(chunkForSend([])).toEqual([])
   })
+
+  it('measures the frame in bytes, not characters', () => {
+    // Emoji cost four bytes per character on the wire. Counting characters would
+    // report a frame well under the limit and the server would refuse the lot.
+    const wide: ScoreEvent = {
+      event_id: uid(1),
+      room_code: 'K7M9',
+      seq: 0,
+      actor_id: 'cli_me',
+      type: EventTypes.ScoreDelta,
+      payload: { player_id: 'p_ana', delta: 1, blob: '\u{1F389}'.repeat(500) },
+    }
+    const events = Array.from({ length: 4 }, (_, i) => ({ ...wide, event_id: uid(i + 1) }))
+    expect(chunkForSend(events, MaxEventsPerFrame, 4 * 1024).length).toBeGreaterThan(1)
+  })
+
+  it('isolates an event that will not serialise', () => {
+    // A payload that cannot be serialised has no measurable size, so it has to
+    // stand alone in its frame rather than be counted as if it fit.
+    const loop: Record<string, unknown> = { player_id: 'p_ana', delta: 1 }
+    loop.self = loop
+    const bad: ScoreEvent = {
+      event_id: uid(9),
+      room_code: 'K7M9',
+      seq: 0,
+      actor_id: 'cli_me',
+      type: EventTypes.ScoreDelta,
+      payload: loop,
+    }
+    const events = [delta(1, 'p_ana', 1), delta(2, 'p_ana', 1), bad, delta(3, 'p_ana', 1)]
+    // A cap this generous groups everything else into one frame; only the
+    // unmeasurable event forces a split.
+    const chunks = chunkForSend(events, MaxEventsPerFrame, 128 * 1024)
+    expect(chunks.map((c) => c.length)).toEqual([2, 1, 1])
+  })
 })

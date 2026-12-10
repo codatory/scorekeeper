@@ -256,6 +256,11 @@ describe('deduplication', () => {
     h.sock().echo([broken])
     expect(h.errors.map((e) => e[0])).toContain('EVENT_REJECTED')
     expect(h.client.state.active_game?.rounds ?? []).toHaveLength(0)
+    // The watermark stays behind the event that failed to fold. Carrying it past
+    // an event base does not contain would break base == fold(seq <= lastSeq):
+    // the duplicate-echo skip and the snapshot path would both assume the fold
+    // happened, and a reload would lose that event for good.
+    expect(h.client.watermark).toBe(1)
   })
 
   it('forgets event_ids the server names as permanently rejected', async () => {
@@ -388,42 +393,50 @@ describe('snapshot', () => {
     // the UI until the next flush.
     h.client.append(tap(10, -2))
     expect(life(h.client)).toBe(-2)
+    // Two, not one: `online()` left the game start unacked, and a snapshot does
+    // not name the events it folded, so that one stays queued and resent too.
+    expect(h.client.pendingCount).toBe(2)
+  })
+
+  it('keeps an in-flight tap whose echo was lost when a snapshot arrives', async () => {
+    const h = await acknowledged(await online())
+    const lost = tap(10, -2)
+    h.client.append(lost)
+    await h.client.flush() // in flight, echo lost
+    h.sock().die()
+
+    await tick(500)
+    h.sock().open()
+    h.sock().welcome(4)
+    // This snapshot does already carry the tap -- but the frame says nothing of
+    // the kind, and the case where the tap never reached the server at all looks
+    // identical from here. Dropping it on the chance would delete a real tap from
+    // every device forever, so it stays queued and gets resent. The resend is
+    // deduped silently, and that silence is the known price (see the shortcut
+    // note in applySnapshot).
+    h.sock().snapshot(4, serverState([{ ...gameStart(1), seq: 1 }, { ...lost, seq: 2 }]))
+
     expect(h.client.pendingCount).toBe(1)
   })
 
-  it('does not double-count an in-flight tap the snapshot already contains', async () => {
+  it('keeps the unacked outbox across a snapshot that may not cover it', async () => {
     const h = await acknowledged(await online())
-    h.client.append(tap(10, -2))
+    const lost = tap(10, -2)
+    h.client.append(lost)
     await h.client.flush() // in flight, echo lost
     h.sock().die()
 
     await tick(500)
     h.sock().open()
     h.sock().welcome(4)
-    // The server did receive the tap, so the snapshot already carries it.
-    h.sock().snapshot(4, serverState([{ ...gameStart(1), seq: 1 }, { ...tap(10, -2), seq: 2 }]))
-
-    expect(life(h.client)).toBe(-2)
-    expect(h.client.pendingCount).toBe(0)
-  })
-
-  it('rewrites the persisted outbox when a snapshot supersedes it', async () => {
-    const h = await acknowledged(await online())
-    h.client.append(tap(10, -2))
-    await h.client.flush() // in flight, echo lost
-    h.sock().die()
-
-    await tick(500)
-    h.sock().open()
-    h.sock().welcome(4)
-    h.sock().snapshot(4, serverState([{ ...gameStart(1), seq: 1 }, { ...tap(10, -2), seq: 2 }]))
+    h.sock().snapshot(4, serverState([{ ...gameStart(1), seq: 1 }]))
     await h.client.settled()
 
-    // The snapshot already covers the tap. Leaving its id in IndexedDB would hand
-    // a reload an overlay on top of a base that contains it, and no echo would
-    // ever arrive to correct the double count.
-    expect(await h.persistence.loadOutbox('K7M9')).toEqual([])
-    expect(h.client.pendingCount).toBe(0)
+    // Rewriting the outbox from an overlay that had the tap removed would drop it
+    // from IndexedDB as well, so a reload could not bring it back and the server
+    // would never be told about it.
+    const outbox = await h.persistence.loadOutbox('K7M9')
+    expect(outbox.map((e) => e.event_id)).toContain(lost.event_id)
   })
 
   it('ignores a snapshot older than the watermark', async () => {

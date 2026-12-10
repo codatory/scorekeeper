@@ -17,7 +17,10 @@ let suffix: Uint8Array = new Uint8Array(10)
  * Crockford-base32 encoded so plain string comparison matches creation order.
  */
 export function ulid(now: number = Date.now()): string {
-  const ms = Math.max(0, Math.floor(now))
+  // A non-finite `now` would poison the generator for good: `NaN > lastMs` is
+  // false forever, so every later id would carry a zero timestamp and lose every
+  // last-write-wins tie-break it is compared in.
+  const ms = Number.isFinite(now) ? Math.max(0, Math.floor(now)) : Math.max(0, lastMs, Date.now())
   if (ms > lastMs) {
     lastMs = ms
     suffix = randomSuffix()
