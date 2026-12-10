@@ -43,6 +43,10 @@ func SortEvents(events []ScoreEvent) {
 }
 
 // Fold applies events in canonical order and returns the resulting state.
+//
+// On error the returned state is partially applied: events before the offender
+// already mutated it. Callers must discard it and reload -- folding further
+// events into it, or publishing it, makes the half-applied state permanent.
 func Fold(state *RoomState, events []ScoreEvent) (*RoomState, error) {
 	sorted := make([]ScoreEvent, len(events))
 	copy(sorted, events)

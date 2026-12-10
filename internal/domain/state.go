@@ -15,6 +15,8 @@ package domain
 import (
 	"crypto/rand"
 	"encoding/json"
+	"math"
+	"reflect"
 )
 
 // Crockford alphabet: excludes I, L, O and U so codes survive being read aloud
@@ -130,7 +132,9 @@ func NewRoomState(roomCode string) *RoomState {
 
 // Normalize fills in maps and slices that an older or hand-authored snapshot may
 // leave null, so the reducer never writes into a nil map and the serialised form
-// stays free of nulls.
+// stays free of nulls. It repairs nulls at every depth the reducer dereferences:
+// a snapshot decoded from bbolt is arbitrary JSON, and a nil it walks past is a
+// panic in room load or in the middle of a fold.
 func Normalize(s *RoomState) *RoomState {
 	if s.Roster == nil {
 		s.Roster = map[string]*Player{}
@@ -147,7 +151,22 @@ func Normalize(s *RoomState) *RoomState {
 	if s.LWW == nil {
 		s.LWW = map[string]string{}
 	}
-	for _, cg := range s.CompletedGames {
+	for id, pl := range s.Roster {
+		if pl == nil {
+			// applyPlayerUpsert reads fields straight off the map value.
+			s.Roster[id] = &Player{ID: id}
+		}
+	}
+	for id, stats := range s.EveningLedger {
+		if stats == nil {
+			s.EveningLedger[id] = &EveningStats{}
+		}
+	}
+	for i, cg := range s.CompletedGames {
+		if cg == nil {
+			cg = &CompletedGame{}
+			s.CompletedGames[i] = cg
+		}
 		if cg.Winners == nil {
 			cg.Winners = []string{}
 		}
@@ -171,7 +190,23 @@ func Normalize(s *RoomState) *RoomState {
 		if g.Categories == nil {
 			g.Categories = map[string]map[string]float64{}
 		}
-		for _, rd := range g.Rounds {
+		for player, tracks := range g.Counters {
+			if tracks == nil {
+				g.Counters[player] = map[string]float64{}
+			}
+		}
+		for player, cats := range g.Categories {
+			if cats == nil {
+				g.Categories[player] = map[string]float64{}
+			}
+		}
+		for i, rd := range g.Rounds {
+			if rd == nil {
+				// ensureRound compares rd.Round on every element, so a null in
+				// this slice panics the first fold that touches the game.
+				rd = newRoundData(i + 1)
+				g.Rounds[i] = rd
+			}
 			normalizeRound(rd)
 		}
 	}
@@ -183,14 +218,64 @@ func Normalize(s *RoomState) *RoomState {
 func (s *RoomState) Clone() *RoomState {
 	raw, err := json.Marshal(s)
 	if err != nil {
-		// RoomState is built only from JSON-safe types, so this cannot fail.
-		panic("domain: unreachable marshal error: " + err.Error())
+		// encoding/json refuses NaN and ±Inf, and accumulated deltas can overflow
+		// to one (1e308 twice is +Inf). Zeroing the unusable values is cheaper
+		// than panicking every read and compaction of the room; the second
+		// failure is the only thing left that is genuinely unreachable.
+		zeroNonFinite(reflect.ValueOf(s))
+		raw, err = json.Marshal(s)
+		if err != nil {
+			panic("domain: unreachable marshal error: " + err.Error())
+		}
 	}
 	var out RoomState
 	if err := json.Unmarshal(raw, &out); err != nil {
 		panic("domain: unreachable unmarshal error: " + err.Error())
 	}
 	return &out
+}
+
+// zeroNonFinite walks a state and replaces the non-finite floats that make
+// encoding/json fail. It mutates in place: the values it touches are already
+// meaningless, and a repair is the only way to keep the room usable.
+func zeroNonFinite(v reflect.Value) {
+	switch v.Kind() {
+	case reflect.Pointer, reflect.Interface:
+		if !v.IsNil() {
+			zeroNonFinite(v.Elem())
+		}
+	case reflect.Struct:
+		for i := 0; i < v.NumField(); i++ {
+			zeroNonFinite(v.Field(i))
+		}
+	case reflect.Slice, reflect.Array:
+		for i := 0; i < v.Len(); i++ {
+			zeroNonFinite(v.Index(i))
+		}
+	case reflect.Map:
+		for _, k := range v.MapKeys() {
+			val := v.MapIndex(k)
+			if !val.CanInterface() {
+				continue
+			}
+			if f, ok := val.Interface().(float64); ok {
+				if math.IsNaN(f) || math.IsInf(f, 0) {
+					v.SetMapIndex(k, reflect.ValueOf(float64(0)))
+				}
+				continue
+			}
+			switch val.Kind() {
+			case reflect.Interface, reflect.Pointer, reflect.Map, reflect.Slice:
+				if !val.IsNil() {
+					zeroNonFinite(val)
+				}
+			}
+		}
+	case reflect.Float32, reflect.Float64:
+		if f := v.Float(); (math.IsNaN(f) || math.IsInf(f, 0)) && v.CanSet() {
+			v.SetFloat(0)
+		}
+	}
 }
 
 // GenerateRoomCode returns a 4-character Crockford Base32 room code.
