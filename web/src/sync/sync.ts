@@ -22,6 +22,7 @@ import { cloneState, fold, normalizeState } from '../domain/fold'
 import { RoomState, ScoreEvent, newRoomState } from '../domain/types'
 import { Persistence } from './persistence'
 import { chunkForSend, coalesce, isBarrier } from './coalesce'
+import { solveProof } from './pow'
 
 export type SyncStatus = 'idle' | 'connecting' | 'online' | 'offline'
 
@@ -35,6 +36,17 @@ export interface SocketLike {
   onerror: (() => void) | null
 }
 
+/** A hashcash challenge the server issues to a suspect address. */
+export interface ProofChallenge {
+  challenge: string
+  difficulty: number
+}
+
+// maxProofAttempts caps how many challenges one wrong-code episode answers
+// before the client stops: a wrong code draws a fresh challenge forever, and
+// a room that does not exist cannot be solved into existence.
+const maxProofAttempts = 3
+
 /** Mirror of protocol.ServerFrame. */
 export interface ServerFrame {
   op: string
@@ -46,6 +58,7 @@ export interface ServerFrame {
   message?: string
   rejected?: string[]
   acknowledged?: string[]
+  proof?: ProofChallenge
 }
 
 export interface SyncClientOptions {
@@ -106,6 +119,15 @@ export class SyncClient {
   private open = false
   private stopped = true
   private attempt = 0
+  // pendingProof is the solved answer the next HELLO carries. proofAttempts
+  // caps how many challenges one wrong-code episode draws before the client
+  // gives up: a wrong code is unanswerable, and solving forever helps no one.
+  private pendingProof: { challenge: string; nonce: string } | null = null
+  private proofAttempts = 0
+  // proofSolving defers the reconnect until a solve is stored: a HELLO that
+  // goes out before the answer does draws a fresh challenge and burns the
+  // attempt cap without ever presenting the proof.
+  private proofSolving = false
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
   private flushTimer: ReturnType<typeof setTimeout> | null = null
   private flushDeadline: number | null = null
@@ -311,6 +333,11 @@ export class SyncClient {
         client_id: this.clientId,
         mode: this.mode,
         last_seq: this.lastSeq,
+        // Advertise proof capability: only clients that can answer a challenge
+        // are challenged, so an older peer never locks itself out.
+        proofs: true,
+        // A solved answer rides the next HELLO after a PROOF_REQUIRED.
+        ...(this.pendingProof ? { proof: this.pendingProof } : {}),
       })
     }
     socket.onmessage = (data) => {
@@ -330,8 +357,26 @@ export class SyncClient {
     }
   }
 
+  /**
+   * Solves a PROOF_REQUIRED challenge and stores the answer for the next
+   * HELLO. The server closes the challenged socket, so the reconnect carries
+   * the answer -- the reconnect waits for the solve, then this reconnects.
+   */
+  private async answerProof(challenge: ProofChallenge): Promise<void> {
+    this.proofSolving = true
+    const solution = await solveProof(challenge.challenge, challenge.difficulty)
+    this.proofSolving = false
+    if (!solution || this.stopped) return
+    this.pendingProof = { challenge: challenge.challenge, nonce: solution.nonce }
+    this.retryNow()
+  }
+
   private scheduleReconnect(): void {
     if (this.stopped || this.reconnectTimer !== null) return
+    // A solve in flight owns the retry: answerProof reconnects when the answer
+    // is ready, and a HELLO that races ahead of it would draw a fresh
+    // challenge without ever presenting the proof.
+    if (this.proofSolving) return
     const capped = Math.min(this.attempt, 16)
     const ceiling = Math.min(this.backoffMaxMs, this.backoffMinMs * 2 ** capped)
     this.attempt += 1
@@ -356,6 +401,9 @@ export class SyncClient {
     switch (frame.op) {
       case 'WELCOME':
         this.attempt = 0
+        // A join that landed is not a guess: the proof episode is over.
+        this.proofAttempts = 0
+        this.pendingProof = null
         this.setStatus('online')
         // Anything left in the outbox is exactly what a blip swallowed.
         void this.flush()
@@ -379,6 +427,19 @@ export class SyncClient {
       case 'ERROR': {
         const code = frame.code ?? 'ERROR'
         if (frame.rejected?.length) this.dropEventIds(frame.rejected)
+        if (code === 'PROOF_REQUIRED' && frame.proof) {
+          // The server wants work before it answers another join from this
+          // address. The challenged socket closes, so the answer rides the
+          // reconnect's HELLO.
+          this.proofAttempts++
+          if (this.proofAttempts > maxProofAttempts) {
+            this.stop()
+            this.fail('PROOF_REQUIRED', 'the room could not be verified; check the code')
+            return
+          }
+          void this.answerProof(frame.proof)
+          return
+        }
         this.fail(code, frame.message ?? code)
         if (code === 'ROOM_NOT_FOUND' || code === 'ROOM_FULL') {
           // Retrying cannot fix either of these, so stop hammering the door.

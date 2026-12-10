@@ -99,6 +99,14 @@ guardrails above bound memory and disk, but anyone who can reach the port can
 join a room if they have the code. Put it behind Caddy or a reverse proxy for
 public use, and keep it on the LAN if that is all you need.
 
+The join gate adds one layer on its own: an address that keeps guessing at
+rooms that do not exist must solve a hashcash challenge before the server
+answers it at all, while a correct code always joins untouched. That is a tax
+on enumeration, not an authentication boundary. `X-Forwarded-For` is trusted
+only from loopback peers, and only its rightmost entry, so a reverse proxy on
+the same host can pass the real client address through without letting LAN
+clients spoof their own.
+
 ## How it works
 
 ```
@@ -147,7 +155,8 @@ make run         # build and serve on :8080
 
 `make e2e` is the interesting one: it starts the compiled binary, scores Oh Hell
 across two phones and a television, enters taps with the server stopped,
-restarts the process, and checks every peer converges with nothing lost.
+restarts the process, walks the join gate with wrong room codes, and checks
+every peer converges with nothing lost.
 
 ## Releases and CI
 

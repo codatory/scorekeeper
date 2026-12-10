@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { IDBPersistence } from '../src/sync/idb'
+import { MemoryPersistence } from '../src/sync/persistence'
 import { SyncClient } from '../src/sync/sync'
 import { RoomState, generateRoomCode } from '../src/domain/types'
 import { OHHELL, MTG_COMMANDER } from '../src/templates'
@@ -160,6 +161,40 @@ async function peer(code: string, id: string, mode: 'player' | 'tv' = 'player', 
 
 function act(peer: Peer, action: Action): void {
   peer.client.append(A.toEvent(peer.client.roomCode, peer.client.clientId, action))
+}
+
+// wrongDoorClient is a minimal SyncClient aimed at a room that does not exist:
+// no frame recording, no persistence to speak of -- the join gate's answers
+// (plain error, then hashcash challenges, then give-up) are what the check
+// reads, via onError and the status.
+async function wrongDoorClient(id: string, errors: string[]): Promise<SyncClient> {
+  const client = await SyncClient.hydrate({
+    roomCode: 'ZZZZ',
+    clientId: id,
+    url: `${WS}/ws?room=ZZZZ`,
+    persistence: new MemoryPersistence(),
+    backoffMinMs: 50,
+    backoffMaxMs: 200,
+    socketFactory: (url) => {
+      const ws = new WebSocket(url)
+      const socket = {
+        send: (data: string) => void ws.send(data),
+        close: () => ws.close(),
+        onopen: null as (() => void) | null,
+        onmessage: null as ((data: string) => void) | null,
+        onclose: null as (() => void) | null,
+        onerror: null as (() => void) | null,
+      }
+      ws.onopen = () => socket.onopen?.()
+      ws.onmessage = (event) => socket.onmessage?.(String(event.data))
+      ws.onclose = () => socket.onclose?.()
+      ws.onerror = () => socket.onerror?.()
+      return socket
+    },
+    onError: (code2, message) => errors.push(`${code2}: ${message}`),
+  })
+  client.start()
+  return client
 }
 
 function state(peer: Peer): RoomState {
@@ -456,6 +491,29 @@ async function main(): Promise<void> {
       state(promoted).active_game?.rounds[0]?.bids[state(promoted).player_order[0]] === 2,
     )
     check('the promoted client left nothing queued', promoted.client.pendingCount === 0)
+
+    // Wrong door: the join gate under enumeration. Two misses get the plain
+    // error; the third draws a hashcash challenge, and a client that keeps
+    // guessing solves three times before giving up -- the tax that makes
+    // code-guessing expensive without ever touching a correct code.
+    for (let i = 0; i < 2; i++) {
+      const errs: string[] = []
+      const guess = await wrongDoorClient(`cli_wrong_${i}`, errs)
+      await until(`wrong door ${i} to stop`, () => guess.status === 'idle', 10_000)
+      check(
+        `wrong door ${i} gets the plain error`,
+        errs.some((e) => e.startsWith('ROOM_NOT_FOUND')),
+        errs.join('; '),
+      )
+    }
+    const gateErrs: string[] = []
+    const guesser = await wrongDoorClient('cli_wrong_2', gateErrs)
+    await until('the guessing client to give up', () => guesser.status === 'idle', 20_000)
+    check(
+      'a third wrong door draws challenges and gives up at the cap',
+      gateErrs.some((e) => e.startsWith('PROOF_REQUIRED')),
+      gateErrs.join('; '),
+    )
   } finally {
     for (const p of peers) p.client.stop()
     server.dispose()
