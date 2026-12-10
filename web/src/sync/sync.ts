@@ -73,7 +73,10 @@ const defaultUrl = (roomCode: string): string => {
     throw new Error('sync: no url configured and no browser location to derive one from')
   }
   const scheme = location.protocol === 'https:' ? 'wss:' : 'ws:'
-  return `${scheme}//${location.host}/ws?room=${roomCode}`
+  // Encoded even though a validated room code is alphanumeric: a code that ever
+  // carries '&', '#' or whitespace must not alter the query of the connection
+  // target.
+  return `${scheme}//${location.host}/ws?room=${encodeURIComponent(roomCode)}`
 }
 
 export class SyncClient {
@@ -146,7 +149,6 @@ export class SyncClient {
           client.lastSeq = record.last_seq
           client.snapSeq = record.snap_seq
         }
-        client.inFlight = await client.persistence.loadOutbox(client.roomCode)
       } catch (err) {
         // Private mode, a quota hit, a corrupt record: a storage outage degrades
         // to an online-only session rather than bricking it. Starting from
@@ -154,6 +156,15 @@ export class SyncClient {
         client.base = newRoomState(client.roomCode)
         client.lastSeq = 0
         client.snapSeq = 0
+        client.fail('PERSISTENCE_FAILED', String(err))
+      }
+      try {
+        client.inFlight = await client.persistence.loadOutbox(client.roomCode)
+      } catch (err) {
+        // Only the outbox read failed. Keep whatever snapshot was restored --
+        // discarding it too would let one transient quota error throw away a
+        // game the device already had. The outbox starts empty; rows that were
+        // merely unreadable this once come back on the next hydrate.
         client.inFlight = []
         client.fail('PERSISTENCE_FAILED', String(err))
       }
@@ -232,8 +243,14 @@ export class SyncClient {
    * buffer. Offline this is a no-op and the events simply stay in the outbox.
    */
   async flush(): Promise<void> {
+    if (this.mode === 'tv' || !this.open) {
+      // Offline (or a TV): nothing can be sent, but the buffered events must
+      // keep their deadline armed -- clearing the timer here and returning
+      // strands them until the next append or WELCOME happens to flush.
+      if (this.buffer.length > 0) this.armFlush()
+      return
+    }
     this.clearFlushTimer()
-    if (this.mode === 'tv' || !this.open) return
     const wire = [...this.inFlight, ...coalesce(this.buffer)]
     if (wire.length === 0) return
     this.inFlight = wire

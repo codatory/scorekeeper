@@ -12,6 +12,7 @@ import { SyncClient, SyncStatus } from '../sync/sync'
 import { persistenceFor } from '../sync/idb'
 import { Action, toEvent } from './actions'
 import { deviceId, rememberRoom, setLocalRoom } from '../lib/device'
+import { CREATE_ROOM_ENDPOINT } from '../lib/api'
 
 export interface RoomError {
   code: string
@@ -29,7 +30,8 @@ export interface RoomHandle {
   local: boolean
   error: RoomError | null
   undoLabel: string | null
-  dispatch(action: Action): void
+  /** False when the tap did not land (client not hydrated); the error says why. */
+  dispatch(action: Action): boolean
   undo(): void
   retry(): void
   dismissError(): void
@@ -39,13 +41,6 @@ export interface RoomHandle {
 
 /** Deep enough for a mis-tap or two, shallow enough to never be a time machine. */
 const UNDO_DEPTH = 25
-
-/**
- * The one endpoint this hook needs.
- * shortcut: Home.tsx hardcodes the same path, lift both into a shared api module
- * when a third caller appears.
- */
-const CREATE_ROOM_ENDPOINT = '/api/rooms'
 
 export function useRoom(code: string, options: { mode?: 'player' | 'tv'; local?: boolean } = {}): RoomHandle {
   const mode = options.mode ?? 'player'
@@ -61,6 +56,7 @@ export function useRoom(code: string, options: { mode?: 'player' | 'tv'; local?:
   // taps in one tick, so undo() works off this rather than off render state.
   const undoRef = useRef<Action[]>([])
   const clientRef = useRef<SyncClient | null>(null)
+  const goLiveInFlight = useRef(false)
 
   const setStack = useCallback((next: Action[]) => {
     undoRef.current = next
@@ -134,14 +130,22 @@ export function useRoom(code: string, options: { mode?: 'player' | 'tv'; local?:
   }, [code, mode, local, setStack])
 
   const dispatch = useCallback(
-    (act: Action) => {
+    (act: Action): boolean => {
       const client = clientRef.current
-      if (!client) return
+      if (!client) {
+        // Taps must not vanish silently while hydration is pending or after it
+        // failed: say so, once per error state rather than once per tap. Room
+        // auto-dismisses the banner, and the ?? only fills an empty slot, so a
+        // hydrate failure keeps its own message.
+        setError((prev) => prev ?? { code: 'not_ready', message: 'Still getting ready — try again in a moment.' })
+        return false
+      }
       client.append(toEvent(code, client.clientId, act))
       setPending(client.pendingCount)
       // A structural action invalidates everything queued behind it, so the
       // stack is cleared rather than left describing a game that no longer runs.
       setStack(act.undo ? [...undoRef.current, act.undo].slice(-UNDO_DEPTH) : [])
+      return true
     },
     [code, setStack],
   )
@@ -159,12 +163,22 @@ export function useRoom(code: string, options: { mode?: 'player' | 'tv'; local?:
 
   const retry = useCallback(() => clientRef.current?.retryNow(), [])
 
+  // Stable identity: Room.tsx lists it in an effect's deps to arm the
+  // auto-dismiss timer, and a fresh closure every render would restart it.
+  const dismissError = useCallback(() => setError(null), [])
+
   const goLive = useCallback(
     async (name: string): Promise<string> => {
       const client = clientRef.current
       // SyncClient uppercases the code it keys IndexedDB by, so reading the
       // outbox under the raw prop would find nothing and then clear nothing.
       const offline = (client?.roomCode ?? code).toUpperCase()
+      // Two quick taps -- or the share sheet handing out the same callback --
+      // must not fire two POST /api/rooms: the second opens a second room and
+      // migrates the outbox twice, and the server's create-rate-limit can fail
+      // the loser. Room.tsx latches its own button; this covers every caller.
+      if (goLiveInFlight.current) throw new Error('already going live')
+      goLiveInFlight.current = true
       try {
         const response = await fetch(CREATE_ROOM_ENDPOINT, {
           method: 'POST',
@@ -195,7 +209,17 @@ export function useRoom(code: string, options: { mode?: 'player' | 'tv'; local?:
           live,
           queued.map((event) => ({ ...event, room_code: live })),
         )
-        await persistence.clearRoom(offline)
+        // The handover is two steps because IndexedDB cannot span the two room
+        // keys in one transaction. The replacement is the load-bearing one; a
+        // clearRoom failure leaves an orphaned offline copy, which the server
+        // dedups by event_id on any replay -- so it must not fail a migration
+        // that already succeeded.
+        try {
+          await persistence.clearRoom(offline)
+        } catch {
+          // Orphaned offline copy: harmless, and cleaned up whenever the store
+          // is next touched for that code.
+        }
         setLocalRoom(null)
         return live
       } catch (err) {
@@ -208,6 +232,8 @@ export function useRoom(code: string, options: { mode?: 'player' | 'tv'; local?:
           message: err instanceof Error ? err.message : 'Could not go live.',
         })
         throw err
+      } finally {
+        goLiveInFlight.current = false
       }
     },
     [code],
@@ -227,7 +253,7 @@ export function useRoom(code: string, options: { mode?: 'player' | 'tv'; local?:
     dispatch,
     undo,
     retry,
-    dismissError: () => setError(null),
+    dismissError,
     goLive,
   }
 }

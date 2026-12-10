@@ -18,8 +18,17 @@ const THEME_COLORS: Record<Theme, string> = { light: '#FBF8F1', felt: '#132A1E' 
 const subscribers = new Set<() => void>()
 
 function read(): Theme {
-  if (typeof document === 'undefined') return 'light'
-  return document.documentElement.dataset.theme === 'felt' ? 'felt' : 'light'
+  if (typeof document !== 'undefined' && document.documentElement.dataset.theme) {
+    return document.documentElement.dataset.theme === 'felt' ? 'felt' : 'light'
+  }
+  // No bootstrap script ran (a unit test importing this module directly, a
+  // non-HTML host): the persisted preference is the truth, not the 'light'
+  // default -- otherwise a felt user flashes light and has to toggle twice.
+  try {
+    return localStorage.getItem(KEY) === 'felt' ? 'felt' : 'light'
+  } catch {
+    return 'light'
+  }
 }
 
 let current: Theme = read()
@@ -61,6 +70,9 @@ export function useTheme(): { theme: Theme; toggle: () => void; set: (theme: The
   return {
     theme,
     set: setTheme,
-    toggle: () => setTheme(theme === 'felt' ? 'light' : 'felt'),
+    // Computed from the store's current value, not the render-scoped one: two
+    // toggles in the same tick (a double-click) would otherwise both compute
+    // from the stale value and the second would silently overwrite the first.
+    toggle: () => setTheme(current === 'felt' ? 'light' : 'felt'),
   }
 }

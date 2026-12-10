@@ -32,7 +32,7 @@ function render(state: RoomState): string {
     local: false,
     error: null,
     undoLabel: null,
-    dispatch: () => undefined,
+    dispatch: () => true,
     undo: () => undefined,
     retry: () => undefined,
     dismissError: () => undefined,

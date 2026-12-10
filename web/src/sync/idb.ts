@@ -100,6 +100,11 @@ export class IDBPersistence implements Persistence {
       last_seq: record.last_seq,
       state: record.state,
     } satisfies SnapshotRow)
+    // LAST_SEQ is a second copy of the watermark the SNAPSHOT row already
+    // carries, and nothing reads it today (loadRoom reads SNAPSHOT only). It
+    // stays because dropping a store means a schema migration, and both rows
+    // are written in one transaction here and deleted together in clearRoom,
+    // so the copy cannot drift from the snapshot row.
     tx.objectStore(LAST_SEQ).put({
       room_code: roomCode,
       last_seq: record.last_seq,
@@ -119,7 +124,21 @@ export class IDBPersistence implements Persistence {
     const db = await this.open()
     const tx = db.transaction(OUTBOX, 'readwrite')
     const store = tx.objectStore(OUTBOX)
-    for (const event of events) store.add({ room_code: roomCode, event_id: event.event_id, event })
+    // A retried append (or a crash between append and ACK) must not persist the
+    // same event twice: a duplicate outbox row folds twice on the next hydrate.
+    // The existence check runs inside the getAll callback rather than a promise
+    // continuation -- a write issued after the read settles can land on a
+    // transaction that has already auto-committed (the rule replaceOutbox
+    // follows too).
+    const request = store.index('room').getAll(roomCode)
+    request.onsuccess = () => {
+      const known = new Set((request.result as OutboxRow[]).map((row) => row.event_id))
+      for (const event of events) {
+        if (known.has(event.event_id)) continue
+        known.add(event.event_id)
+        store.add({ room_code: roomCode, event_id: event.event_id, event })
+      }
+    }
     await completed(tx)
   }
 
@@ -158,7 +177,20 @@ export class IDBPersistence implements Persistence {
 
 /** IndexedDB when the platform offers it, memory when it does not. */
 export function persistenceFor(factory?: IDBFactory | null): Persistence {
-  const idb = factory !== undefined ? factory : globalThis.indexedDB
+  let idb: IDBFactory | null
+  try {
+    // Reading the global can throw rather than return null: a sandboxed iframe
+    // or a restrictive privacy mode raises SecurityError, which would otherwise
+    // crash app startup instead of degrading to memory.
+    idb = factory !== undefined ? factory : globalThis.indexedDB
+  } catch {
+    idb = null
+  }
+  if (!idb) {
+    // Silent degradation would quietly lose the offline outbox on reload; make
+    // it at least visible.
+    console.warn('IndexedDB unavailable; the offline outbox will not survive a reload')
+  }
   return idb ? new IDBPersistence(idb) : new MemoryPersistence()
 }
 
@@ -228,7 +260,9 @@ function abortQuietly(store: IDBObjectStore): void {
 function wrap<T>(request: IDBRequest<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     request.onsuccess = () => resolve(request.result)
-    request.onerror = () => reject(request.error)
+    // A failed read can carry a null error; rejecting with it leaves the caller
+    // with no diagnostic at all (the same rule completed() follows).
+    request.onerror = () => reject(request.error ?? new Error('IndexedDB request failed'))
   })
 }
 
