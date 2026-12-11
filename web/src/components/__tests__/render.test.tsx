@@ -2,18 +2,21 @@ import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { applyEvent } from '../../domain/reduce'
 import { RoomState, newRoomState } from '../../domain/types'
-import { GENERIC_ROUND_LEDGER, MTG_COMMANDER, OHHELL, WINGSPAN } from '../../templates'
+import { GENERIC_ROUND_LEDGER, HEARTS, MTG_COMMANDER, OHHELL, WINGSPAN, YAHTZEE, configDefaults } from '../../templates'
 import * as A from '../../state/actions'
 import { Home } from '../../pages/Home'
 import { CategoryBoard } from '../engines/CategoryBoard'
 import { CounterBoard } from '../engines/CounterBoard'
 import { LedgerBoard } from '../engines/LedgerBoard'
-import { OhHellBoard } from '../engines/OhHellBoard'
+import { WageringBoard } from '../engines/WageringBoard'
 import { NumberSheet } from '../NumberSheet'
 import { statusView } from '../StatusPill'
 import { RosterPanel } from '../RosterPanel'
 import { GameSetup } from '../GameSetup'
-import { CounterTv, LedgerTv, OhHellTv } from '../../pages/Tv'
+import { CategoryTv } from '../elements/Categories'
+import { LedgerTv } from '../elements/Rounds'
+import { TracksTv } from '../elements/Tracks'
+import { WageringTv } from '../elements/Wagering'
 
 // Server-rendering the boards is the cheapest way to prove they neither throw nor
 // reach for a field that canonical state does not have.
@@ -52,7 +55,7 @@ describe('boards', () => {
 
   it('renders the Oh Hell bidding phase', () => {
     const { state, game } = ohHell()
-    const html = renderToStaticMarkup(<OhHellBoard state={state} game={game} dispatch={() => undefined} />)
+    const html = renderToStaticMarkup(<WageringBoard state={state} game={game} dispatch={() => undefined} />)
     expect(html).toContain('Round 1')
     expect(html).toContain('Ana Bo')
     expect(html).toContain('Bidding')
@@ -65,7 +68,7 @@ describe('boards', () => {
     const [, bram] = state.player_order
     // Ana is the dealer, so Bram bidding last-but-one is what arms the rule.
     run(state, A.setBid(state, game, bram, 1))
-    const html = renderToStaticMarkup(<OhHellBoard state={state} game={game} dispatch={() => undefined} />)
+    const html = renderToStaticMarkup(<WageringBoard state={state} game={game} dispatch={() => undefined} />)
     expect(html).toContain('The Hook')
     expect(html).toContain('may not bid')
   })
@@ -76,7 +79,7 @@ describe('boards', () => {
     run(state, A.setBid(state, game, ana, 1))
     run(state, A.setBid(state, game, bram, 2))
     run(state, A.setPhase(game, 'scoring'))
-    const html = renderToStaticMarkup(<OhHellBoard state={state} game={game} dispatch={() => undefined} />)
+    const html = renderToStaticMarkup(<WageringBoard state={state} game={game} dispatch={() => undefined} />)
     expect(html).toContain('next round')
     expect(html).toContain('Tricks')
   })
@@ -112,6 +115,78 @@ describe('boards', () => {
     expect(html).toContain('Total')
     expect(html).toContain('9')
   })
+
+  it('names the Wingspan round-bonus columns', () => {
+    const state = seated('Ana', 'Bram')
+    run(state, A.startGame(state, WINGSPAN, state.player_order))
+    const html = renderToStaticMarkup(<CategoryBoard state={state} game={state.active_game!} dispatch={() => undefined} />)
+    expect(html).toContain('end round 1')
+    expect(html).toContain('end round 4')
+  })
+
+  it('plays Hearts lowest-wins and says when the threshold is reached', () => {
+    const state = seated('Ana', 'Bram')
+    run(state, A.startGame(state, HEARTS, state.player_order))
+    const game = state.active_game!
+    const [ana, bram] = state.player_order
+    run(state, A.setCell(state, game, ana, 1, 100))
+    run(state, A.setCell(state, game, bram, 1, 5))
+    const html = renderToStaticMarkup(<LedgerBoard state={state} game={game} dispatch={() => undefined} />)
+    expect(html).toContain('Lowest total wins')
+    expect(html).toContain('Game over at 100')
+    expect(html).toContain('Ana')
+  })
+
+  it('shows the whole Yahtzee sheet with its named categories and the upper bonus', () => {
+    const state = seated('Ana', 'Bram')
+    run(state, A.startGame(state, YAHTZEE, state.player_order))
+    const game = state.active_game!
+    const [ana] = state.player_order
+    // 11 in each of the six upper rounds is 66, which earns the +35.
+    for (let round = 1; round <= 6; round++) run(state, A.setCell(state, game, ana, round, 11))
+    const html = renderToStaticMarkup(<LedgerBoard state={state} game={game} dispatch={() => undefined} />)
+    expect(html).toContain('Aces')
+    expect(html).toContain('Chance')
+    expect(html).toContain('All 13 rounds are on the sheet.')
+    expect(html).toContain('Upper bonus +35')
+    expect(html).toContain('101')
+  })
+
+  it('offers the moon write in the round entry sheet', () => {
+    const html = renderToStaticMarkup(
+      <NumberSheet
+        title="Ana — round 1"
+        value={0}
+        onSave={() => undefined}
+        onDismiss={() => undefined}
+        action={{ label: 'Shot the moon (−26)', onPick: () => undefined }}
+      />,
+    )
+    expect(html).toContain('Shot the moon (−26)')
+  })
+
+  it('advertises no upper bonus when the host switched it off', () => {
+    const state = seated('Ana', 'Bram')
+    run(
+      state,
+      A.startGame(state, YAHTZEE, state.player_order, {
+        ...configDefaults(YAHTZEE, 2),
+        bonus_above_63: false,
+      }),
+    )
+    const html = renderToStaticMarkup(<LedgerBoard state={state} game={state.active_game!} dispatch={() => undefined} />)
+    expect(html).not.toContain('Upper bonus')
+  })
+
+  it('names a ledger cell for a screen reader', () => {
+    const state = seated('Ana', 'Bram')
+    run(state, A.startGame(state, GENERIC_ROUND_LEDGER, state.player_order))
+    const game = state.active_game!
+    run(state, A.setCell(state, game, state.player_order[0], 1, 120))
+    const html = renderToStaticMarkup(<LedgerBoard state={state} game={game} dispatch={() => undefined} />)
+    expect(html).toContain('aria-label="Ana, 1: 120"')
+    expect(html).toContain('not scored')
+  })
 })
 
 describe('television boards', () => {
@@ -120,7 +195,7 @@ describe('television boards', () => {
     const [ana] = state.player_order
     run(state, A.setBid(state, game, ana, 2))
     run(state, A.setTricks(state, game, ana, 2))
-    const html = renderToStaticMarkup(<OhHellTv state={state} game={game} />)
+    const html = renderToStaticMarkup(<WageringTv state={state} game={game} />)
     for (const heading of ['Player', 'Bid', 'Tricks', 'Round', 'Total']) {
       expect(html).toContain(heading)
     }
@@ -132,9 +207,27 @@ describe('television boards', () => {
   it('scales a life game into tiles', () => {
     const state = seated('Ana', 'Bram')
     run(state, A.startGame(state, MTG_COMMANDER, state.player_order))
-    const html = renderToStaticMarkup(<CounterTv state={state} game={state.active_game!} />)
+    const html = renderToStaticMarkup(<TracksTv state={state} game={state.active_game!} />)
     expect(html).toContain('40')
     expect(html).toContain('Ana')
+  })
+
+  it('reads a track on the television the same way the phone does', () => {
+    const state = seated('Ana', 'Bram')
+    run(state, A.startGame(state, MTG_COMMANDER, state.player_order))
+    const html = renderToStaticMarkup(<TracksTv state={state} game={state.active_game!} />)
+    expect(html).toContain('Commander damage')
+    expect(html).toContain('Poison')
+  })
+
+  it('badges a poison-out player on the television too', () => {
+    const state = seated('Ana', 'Bram')
+    run(state, A.startGame(state, MTG_COMMANDER, state.player_order))
+    const game = state.active_game!
+    run(state, A.setTrack(state, game, state.player_order[1], 'poison', 10))
+    const html = renderToStaticMarkup(<TracksTv state={state} game={game} />)
+    expect(html).toContain('out')
+    expect(html).toContain('text-crimson')
   })
 
   it('keeps a ledger inside the last rounds', () => {
@@ -143,6 +236,15 @@ describe('television boards', () => {
     const html = renderToStaticMarkup(<LedgerTv state={state} game={state.active_game!} />)
     expect(html).toContain('Total')
     expect(html).toContain('Ana')
+  })
+
+  it('prints a category sheet as a television table', () => {
+    const state = seated('Ana', 'Bram')
+    run(state, A.startGame(state, WINGSPAN, state.player_order))
+    const html = renderToStaticMarkup(<CategoryTv state={state} game={state.active_game!} />)
+    expect(html).toContain('Total')
+    expect(html).toContain('Ana')
+    expect(html).toContain('eggs')
   })
 })
 
@@ -171,7 +273,7 @@ describe('the little contracts', () => {
 
   it('keeps the tricks tab shut until every bid is in', () => {
     const { state, game } = ohHell()
-    const html = renderToStaticMarkup(<OhHellBoard state={state} game={game} dispatch={() => undefined} />)
+    const html = renderToStaticMarkup(<WageringBoard state={state} game={game} dispatch={() => undefined} />)
     expect(html).toMatch(/disabled[^>]*>Tricks</)
   })
 

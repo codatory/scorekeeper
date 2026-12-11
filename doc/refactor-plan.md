@@ -1,0 +1,318 @@
+# Refactor: templates as compositions of game elements
+
+Companion to `doc/scorekeeper-roadmap.md`. The roadmap sequences new engines;
+this records the structural refactor that makes those phases cheap, and the
+rules that were implemented along the way.
+
+## What changed and why
+
+Engine knowledge used to be spread across seven places: the canonical types file
+held Commander's lethality constants, `domain/derive.ts` held generic views with
+Commander-specific defaults inside them, `domain/ohhell.ts` held both Oh Hell's
+rules and the generic leader picker, `state/actions.ts` switched on engine to
+decide winners and dealer rotation, and the phone boards and television views
+were two parallel sets of four screens that each recomputed life, poison and
+round points.
+
+Now an **element** is one unit of game behaviour, and a **template** is a
+composition of elements. The setup form, the phone board and the television are
+all assembled from the same declared list.
+
+The Go reducer, the canonical state shape, the event catalog and all 16 parity
+fixtures are **untouched**. Every rule below is derived in TypeScript from the
+opaque `config` the reducer already stores.
+
+## The element contract
+
+`web/src/elements/index.ts`:
+
+```ts
+interface Element {
+  id: string
+  options?: readonly TemplateOption[]        // setup form contribution
+  defaultsFor?(playerCount): Record<string, unknown>
+  minPlayers?: number
+  initialPhase?: RoundPhase
+  preview?(config, playerCount): string | null
+  scores?(game): Record<string, number>      // scoring elements only
+}
+
+interface ElementUse {
+  id: string
+  options?: readonly TemplateOption[]        // omit = the element's own; [] = rule only
+  defaults?: Record<string, unknown>         // pinned values, validated like defaultsFor
+}
+```
+
+Each element module also exports its own config parser, derived selectors and
+widgets. The registry holds the setup face; the rule face is imported directly by
+its consumers, so nothing is typed as `unknown`.
+
+**Dependency direction is fixed:** `templates → elements → domain`, and
+`components → elements`. An element never imports the catalog or the action
+builders at runtime. `state/actions.ts` remains the only place an intent becomes
+a `ScoreEvent`; elements own rules, actions own events. That is what keeps the
+graph acyclic.
+
+**Resolution.** `elementsFor(game)` returns the template's composition, falling
+back to `ENGINE_DEFAULTS[game.engine]` when the `template_id` is not in this
+build's catalog — an older precached shell joining a newer room, or a snapshot
+written by a newer build. Canonical state alone is always enough to interpret a
+game. `ENGINE_SCORING` maps each engine to the element that owns its score
+writes; a template cannot redirect where a number lands, because the reducer
+routes by engine in both languages.
+
+## The registry
+
+| Element | Config keys it owns | Module |
+| --- | --- | --- |
+| `rounds` | `round_count`, `round_labels`, `delta_entry` | `elements/rounds.ts` |
+| `tracks` | `starting_life`, `commander_damage`, `poison`, `tracks`, `initial` | `elements/tracks.ts` |
+| `categories` | `categories`, `ages` | `elements/categories.ts` |
+| `wagering` | two-phase rounds, bids/tricks, checksums | `elements/wagering.ts` |
+| `progression` | `round_progression`, `max_cards`, `card_counts` | `elements/progression.ts` |
+| `formula` | `scoring_preset` | `elements/formula.ts` |
+| `zero_bid` | `zero_bid_bonus` | `elements/formula.ts` |
+| `hook` | `hook` | `elements/hook.ts` |
+| `dealer` | interprets canonical `dealer_index` | `elements/dealer.ts` |
+| `win` | `win_condition`, `target_score`, `game_over_at` | `elements/win.ts` |
+| `elimination` | `all_eliminated`, poison lethality | `elements/elimination.ts` |
+| `moon` | `queen_of_spades`, `shoot_the_moon` | `elements/moon.ts` |
+| `upper_bonus` | `bonus_above_63` | `elements/upperBonus.ts` |
+
+`formula` and `zero_bid` are separate because they are independent house rules
+and the form offers them on either side of the Hook toggle. `rounds` is composed
+into Wingspan (a tally) purely to parameterize its per-round bonus columns —
+round structure is not the exclusive property of one engine.
+
+Room-scope selectors (`eveningStandings`, `nightRecap`) stay in
+`domain/derive.ts`: they outlive any match and read no game config.
+
+## The compositions
+
+| Template | Engine | Elements |
+| --- | --- | --- |
+| Oh Hell! | `bid_and_trick` | wagering, progression, formula, hook, zero_bid, dealer, win |
+| Round Ledger | `round_ledger` | win, rounds |
+| Hearts | `round_ledger` | moon, win, rounds |
+| Yahtzee | `round_ledger` | rounds, upper_bonus, win |
+| Commander | `live_counter` | tracks, elimination, win |
+| Wingspan | `category_tally` | categories, rounds, win |
+| 7 Wonders | `category_tally` | categories, win |
+| Freeform | `freeform` | rounds, win |
+
+`{ id: 'win', options: [] }` composes the ranking rule without showing a win
+condition the game has no choice about.
+
+## The widget layer
+
+`web/src/components/elements/` holds one widget module per element, each with a
+phone and a TV skin over the same derived view:
+
+- `ScoreTable.tsx` — players × columns × total, both skins (ledger phone/TV,
+  category TV). Replaces the old `TvScoreTable` and the ledger's own table.
+- `Rounds.tsx` — ledger columns/rows and `LedgerTv`.
+- `Categories.tsx` — `CategorySheet` (phone, categories down the side) and
+  `CategoryTv` (players down the side).
+- `Tracks.tsx` — `TrackTile` and `TracksTv`; "out" comes from the elimination
+  element, not recomputed per view.
+- `Wagering.tsx` — `useWageringView`, `DealerBadge`, `PhaseTabs`,
+  `ChecksumBadge`, `HookNotice`, `BidTrickRound` (owns the sheet and the armed
+  Hook warning), `RoundNav`, `StandingsPanel`, `RoundHistory`, `BidTrickTable`,
+  `WageringTv`.
+- `Win.tsx` — `WinHint`, `LeaderChip`, `GameOverBanner`.
+- `UpperBonus.tsx` — who earned the +35, or why it is not running.
+
+`components/tv.tsx` holds the TV primitives (`TvPlayer`, `Flash`, `sizeFor`,
+`columnsFor`); `components/roster.ts` holds `rosterName`/`rosterColor`. The four
+boards in `components/engines/` are now 56–84 line shells (from 116–414), and
+`pages/Tv.tsx` is a 138 line page shell (from 421). `EngineView` and `TvBoard`
+keep their engine switch — the engine is canonical — but hold no rules.
+
+`OhHellBoard` became `WageringBoard`, and `OhHellTv` became `WageringTv`: the
+machinery is the wagering engine's, not one game's.
+
+## Rules implemented in this pass
+
+Seven setup options were declared, rendered and stored but read by nothing.
+Each is now consumed by the element that owns it. All are derived or config-level:
+no new event types, no canonical state change, no fixture migration.
+
+- **`round_count`** — a declared count shows the whole sheet from the start
+  (Yahtzee's 13 columns). Rounds outside it are still listed: a score already
+  entered is never hidden by a config. `Add round` stops at the count. 0 means
+  play it by ear, as before.
+- **`round_labels`** — comma-separated column labels, blank falls back to the
+  round number. The canonical column key stays the round number; labels are
+  display only. Yahtzee names its thirteen categories by default.
+- **`game_over_at`** — derived threshold detection raises a banner naming who
+  reached it. **No event is emitted automatically**: finishing stays an explicit
+  tap, so two offline phones can never race to credit the evening ledger twice.
+  Reaching the threshold ends play; it does not pick the winner (in Hearts the
+  player who crossed it is the one who lost).
+- **`queen_of_spades` / `shoot_the_moon`** — the queen joins the round entry's
+  quick jumps, and a made moon is one tap writing `−(13 + queen_of_spades)` for
+  the shooter, everybody else untouched. This is the convention the template
+  blurb already documented. The write goes through the existing `setCell` /
+  `bumpCell` path, so undo is the normal compensating event.
+- **`bonus_above_63`** — rounds 1–6 are the upper section; at 63 or more the
+  derived total adds 35 and a chip names who earned it. Off unless the template
+  explicitly turned it on, so no other ledger inherits a bonus. When the sheet
+  declares fewer than six rounds it reports the reason in plain language instead
+  of silently computing nothing.
+- **`ages`** — the military category's entry sheet offers one conflict token per
+  age (`+(2i−1)`, rendered both ways, so ±1/±3/±5 for three ages). The cell still
+  holds the net military sum.
+- **Wingspan's `round_count`** — expands `end_round` into `end_round_1…N` in the
+  derived category list. The stored config and canonical state are unchanged, and
+  a bonus recorded under the old single `end_round` key still shows.
+
+**Hearts bug fixed.** Hearts declared no `win_condition`, so `roundLedgerView`
+fell back to `'highest'` and crowned the *highest* total, contradicting its own
+blurb and the README. The composition now pins `win_condition: 'lowest'` and
+exposes the select. This changes Hearts' leader, its `gameResult` winners and the
+evening ledger it credits.
+
+### Deliberate golden changes
+
+`web/src/domain/__tests__/characterization.golden.json` was captured from the
+pre-refactor implementation (8 templates × 3 seat counts, driven through the real
+reducer with a fixed event script). Steps 1–4 reproduced it byte-for-byte. Step 5
+regenerated it, and the diff was inspected: Oh Hell, Commander and 7 Wonders are
+**unchanged**; Round Ledger and Freeform gain only the new `bonus`/`bonus_note`
+view fields (zero/null); Hearts, Yahtzee and Wingspan change exactly as described
+above. The category script now taps the categories the derived sheet shows, which
+is what the UI writes.
+
+## Two readings of "out"
+
+`isOut(row)` (the board badge) only badges a track the game actually tracks.
+`isAlive(row)` (the finish rule) reads a missing track as zero, which is how a
+life game has always credited an all-out table. They differ only for a
+`live_counter` game whose rows have no life track at all — unreachable through
+the setup form, which always declares `starting_life`. Both are preserved
+exactly rather than unified, and the distinction is named in
+`elements/elimination.ts` so it is visible instead of hidden.
+
+## Verification
+
+- `make test` — 315 vitest cases (225 before), all Go packages ok.
+- `make typecheck`, `make vet` — clean.
+- `make e2e` — ALL PASS: two phones, a TV, offline taps with the server stopped,
+  a restart, the join gate, and an offline table promoted to a live room.
+- `git diff --stat internal/ testdata/ cmd/ embed.go go.mod go.sum Makefile
+  Dockerfile .github/` — empty. The Go side and the shared fixtures did not move.
+- New tests: `elements/__tests__/registry.test.ts` (composition, form order,
+  fallbacks, override validation), `rules.test.ts` (each newly-live option),
+  `win.test.ts`, `rounds/tracks/categories/wagering.test.ts` (relocated),
+  `lib/__tests__/colors.test.ts`, and render cases for the Hearts banner, the
+  named Yahtzee sheet, the Wingspan columns, the moon action, the TV track labels
+  and the ledger cell's accessible name.
+
+The e2e was not extended: these rules add no event types and reuse the existing
+write paths, which the offline/restart sections already cover.
+
+## Adversarial review pass
+
+An `open-code-review` run over the workspace returned 45 findings. Each was
+checked against the code; the substantive ones were reproduced before fixing.
+Coverage gap: the review-planning request for the group holding
+`domain/derive.ts`, `domain/types.ts`, `state/actions.ts` and
+`templates/index.ts` timed out, so those four files got main review but no
+risk-analysis phase.
+
+**Reproduced and fixed:**
+
+- *Client-side DoS (high).* The reducer bounds a recorded `ROUND_STATE_SET`
+  `cards` only by representability (0..2^31−1), and the bid sheet built one
+  button per value — `Array.from({length: cards + 1})`. A peer event could hang
+  the tab. The grid now comes from `sheetChoices`, capped at `MAX_SHEET_BUTTONS`
+  (52, a deck); a larger recorded deal falls back to exact numeric entry, so no
+  legal bid becomes unenterable.
+- *`closestToTarget` threw on a non-finite total* (`winners[0].total` on an empty
+  filter). It now carries the same finite guard as `pickLeader`.
+- *The upper-bonus chip advertised a switched-off rule.* `upperBonusReport`
+  returns `note: null` when disabled, which the chip read as "running, nobody
+  has earned it yet". `LedgerView` now carries `bonus_active` and the chip
+  renders nothing when the rule is off.
+- *Hearts offered `target_score` with no target field*, so picking it silently
+  fell back to highest-wins. Hearts now offers direction only (`WIN_DIRECTIONS`).
+- *The ledger sheet title said "round 4" on a labelled sheet* where the grid
+  says "Fours". It now names the column the player tapped.
+- *A zero queen-of-spades penalty rendered "+0"/"−0" no-op jumps.* Non-positive
+  jumps are filtered.
+- *A fractional custom card count truncated to a round dealing nothing*
+  (`[3, 0.5]` → `[3, 0]`). Truncation now precedes the positivity check, and both
+  the list length (99) and each entry (52) are bounded.
+- *A blank `initial` track stored a deliberate 0*, the exact failure the
+  neighbouring `starting_life` comment warns about. Both go through `numberOf`.
+- *The TV counter skin diverged from the phone*: raw track keys instead of
+  labels, and "out" decided from life alone so a poison-out player was not
+  badged. Both now use `trackLabel` and `isOut`.
+
+**Structural fixes:** `domain/derive.ts` no longer imports from `elements` (the
+object guards moved to the leaf `lib/own.ts`); `roundLedgerView` and the
+wagering board both rank through `leaderFor`, so the on-board leader cannot
+disagree with the winners written to the ledger; `nextRound` reads the opening
+phase from `initialPhaseFor` rather than a hardcoded id; `LedgerTv` reuses the
+phone's column/row mapping; the category cell fallback has one definition;
+`TvPlayer` and the evening ticker use the shared roster helpers; `rosterName`
+does an own-property lookup; `defineTemplate` throws on an unknown element id
+instead of silently dropping its options; the preset allow-list is derived from
+the labelled choices; the dead `step` option field is gone.
+
+**Deliberately not changed, with the reason recorded in the code:**
+
+- Commander damage at 21 is *not* a lethality check. The rule is per-source
+  (each opponent's commander separately), which the single `commander` track
+  cannot express. `elements/elimination.ts` now says so explicitly instead of
+  implying the rule is enforced.
+- `zero_bid_bonus` parses to a ceiling of 25 while the form offers 0/5/10. The
+  parser is deliberately wider so a house rule synced from another build is
+  honoured rather than rewritten; the comment now says that.
+- `hookReport`'s `waived` parameter is not used by the board (which overrides by
+  arm-then-confirm). The comment no longer claims it is the UI's mechanism.
+- The bidding checksum can read green while the Hook notice reads crimson. That
+  is pre-existing and arguably correct: the table's bids tying the deal is a
+  valid count, and the Hook violation is a separate fact about the dealer's bid.
+  Left as-is pending a design call.
+
+The `.qwen/` tool config the review also flagged is local agent state, unrelated
+to this change, and is deliberately not part of the commit.
+
+## Where the roadmap lands next
+
+The seams the roadmap's phases need now exist, and none of them is stubbed:
+
+- **Phase 0 (primitives)** — `dealer`, `win` and `elimination` are already
+  extracted. Seat order and a `dealer.advanced` event grow inside `dealer.ts`;
+  skipping eliminated players is a change to `nextDealerIndex`, and every
+  consumer keeps working. Target-score end detection already lives in `win.ts`.
+- **Phase 1 (HP)** — `tracks` already reads `tracks` and `initial` from config
+  (undeclared by any template today). A generic HP preset is a new composition
+  plus a start-value/floor/ceiling parameter; `QUICK_DELTAS` becomes config.
+- **Phase 2 (teams)** — a new `teams` element. Score events carrying `teamId`
+  is a canonical change and needs fixtures first, in both reducers.
+- **Phase 3 (Generic)** — the setup form is already driven entirely by the
+  composition, so a toggle screen is a template whose `ElementUse` list is
+  edited at runtime, plus preset save/export in room state.
+- **Phase 4 (bank)** — a new `bank` element with its own events; side pots and
+  settlement are derived, and the odd-chip rule reads `dealer`.
+- **Phase 5 (timers)** — a new `timer` element; `initialPhase`/`preview` show the
+  contract already accommodates an element that contributes setup and behaviour
+  without a new engine.
+
+Per the roadmap's own rule, no UI is stubbed for an unbuilt engine.
+
+## Conventions for future elements
+
+1. Own your config keys. Parse them defensively through `elements/config.ts` —
+   an absent or blank value is "not set", never a deliberate zero.
+2. Gate a rule on the config key being present (or explicitly `true`), so
+   composing an element never leaks its rule into a game that did not ask.
+3. Export pure selectors; let `state/actions.ts` build the events.
+4. Ship one widget module with a phone and a TV skin over the same view.
+5. Add the element to `ELEMENTS`, compose it into a template, and pin its form
+   in `registry.test.ts`. An element nobody composes is dead code.
+6. Reducer behaviour changes still go into both languages in the same commit,
+   with shared fixtures first.

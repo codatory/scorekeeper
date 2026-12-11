@@ -17,6 +17,7 @@ export function NumberSheet({
   max = Number.MAX_SAFE_INTEGER,
   quick = [1, 5, 10],
   allowClear = true,
+  action,
 }: {
   title: string
   subtitle?: string
@@ -30,6 +31,8 @@ export function NumberSheet({
   max?: number
   quick?: number[]
   allowClear?: boolean
+  /** One game-specific write the sheet offers alongside exact entry, e.g. a moon. */
+  action?: { label: string; onPick: () => void }
 }) {
   const [text, setText] = useState(value === null ? '' : String(value))
   const trimmed = text.trim()
@@ -108,6 +111,19 @@ export function NumberSheet({
             </Button>
           ))}
         </div>
+        {/* Below the steppers and full width, so a game-specific write does not
+            read as just another jump and is not hit by mistake. */}
+        {action ? (
+          <Button
+            className="w-full"
+            onClick={() => {
+              action.onPick()
+              onDismiss()
+            }}
+          >
+            {action.label}
+          </Button>
+        ) : null}
       </div>
     </Modal>
   )

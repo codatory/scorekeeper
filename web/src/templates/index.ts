@@ -1,34 +1,27 @@
-// Declarative game templates. Four composable scoring engines plus a freeform
-// builder cover every game in the spec's catalogue, so the UI never needs a
-// per-game screen: a template is data, and the setup form is rendered from
-// `options`.
+// Declarative game templates: each one is a composition of elements.
+//
+// Four composable scoring engines plus a freeform builder cover every game in
+// the spec's catalogue, so the UI never needs a per-game screen. A template
+// declares which elements it uses and which of their options it exposes; the
+// setup form, the boards and the television are all assembled from that list.
 //
 // Nothing here is duplicated in Go. The reducer stores `config` opaquely; every
-// rule interpreted below is derived view state.
+// rule an element interprets is derived view state.
 
-import type { EngineKind } from '../domain/types'
+import type { ActiveGame, EngineKind } from '../domain/types'
+import { composeDefaults, composeOptions, elementById, ENGINE_DEFAULTS, type ElementUse } from '../elements'
+import { categoriesOption, agesOption } from '../elements/categories'
+import { scoringPresetOption, zeroBidBonusOption } from '../elements/formula'
+import { hookOption } from '../elements/hook'
+import { queenOfSpadesOption, shootTheMoonOption } from '../elements/moon'
+import type { TemplateOption } from '../elements/options'
+import { maxCardsOption, roundProgressionOption } from '../elements/progression'
+import { deltaEntryOption, roundCountOption, roundLabelsOption } from '../elements/rounds'
+import { bonusAbove63Option } from '../elements/upperBonus'
+import { gameOverAtOption, winConditionOption, WIN_DIRECTIONS } from '../elements/win'
 
-export type TemplateOption =
-  | { kind: 'toggle'; key: string; label: string; default: boolean; hint?: string }
-  | {
-      kind: 'select'
-      key: string
-      label: string
-      default: string
-      choices: readonly { value: string; label: string }[]
-      hint?: string
-    }
-  | {
-      kind: 'number'
-      key: string
-      label: string
-      default: number
-      min?: number
-      max?: number
-      step?: number
-      hint?: string
-    }
-  | { kind: 'text'; key: string; label: string; default: string; hint?: string }
+export type { TemplateOption } from '../elements/options'
+export type { ElementUse } from '../elements'
 
 export interface GameTemplate {
   id: string
@@ -37,233 +30,135 @@ export interface GameTemplate {
   blurb: string
   /** Decorative suit accent for card-game headers. */
   accent?: string
+  /** The composition: which elements this game is made of, in form order. */
+  elements: readonly ElementUse[]
+  /** The flattened setup form, projected from the composition once at load. */
   options: TemplateOption[]
-  /** Player-count-aware defaults, e.g. Oh Hell's hand size. */
-  defaultsFor?(playerCount: number): Record<string, unknown>
 }
 
-/** The config object a new GAME_STARTED carries for this template. */
-export function configDefaults(template: GameTemplate, playerCount: number): Record<string, unknown> {
-  const base: Record<string, unknown> = {}
-  for (const option of template.options) base[option.key] = option.default
-  // A player-count default only counts when the template actually declares the
-  // option; otherwise a typo would inject a key no engine was written to read.
-  // The declared kind and bounds are enforced here too: defaultsFor returns
-  // Record<string, unknown>, and nothing else checks it, so a malformed
-  // override ({ max_cards: '8' } or { max_cards: 99 }) must not corrupt setup.
-  const perCount = template.defaultsFor?.(playerCount) ?? {}
-  const optionsByKey = new Map(template.options.map((o) => [o.key, o]))
-  for (const [key, value] of Object.entries(perCount)) {
-    const option = optionsByKey.get(key)
-    if (!option || !Object.hasOwn(base, key)) continue
-    if (option.kind === 'number') {
-      if (typeof value !== 'number' || !Number.isFinite(value)) continue
-      const min = option.min ?? Number.MIN_SAFE_INTEGER
-      const max = option.max ?? Number.MAX_SAFE_INTEGER
-      base[key] = Math.min(max, Math.max(min, Math.trunc(value)))
-    } else if (option.kind === 'select') {
-      if (option.choices.some((choice) => choice.value === value)) base[key] = value
-    } else if (typeof value === 'string') {
-      base[key] = value
+function defineTemplate(spec: Omit<GameTemplate, 'options'>): GameTemplate {
+  // A typo in a hand-written composition would otherwise fail silently: the
+  // setup fields disappear, nextRound stops re-opening bidding, and the
+  // elimination override never applies. Every template goes through here, so
+  // this is the one place that can fail loudly at module load.
+  for (const use of spec.elements) {
+    if (!elementById(use.id)) {
+      throw new Error(`template ${spec.id} declares unknown element "${use.id}"`)
     }
   }
-  return base
+  return { ...spec, options: composeOptions(spec.elements) }
 }
-
-export const ROUND_PROGRESSIONS = [
-  { value: 'pyramid_up_down', label: 'Pyramid up then down (1 → max → 1)' },
-  { value: 'pyramid_down_up', label: 'Pyramid down then up (max → 1 → max)' },
-  { value: 'descending', label: 'Descending only (max → 1)' },
-  { value: 'custom', label: 'Custom card counts per round' },
-] as const
-
-export const OHHELL_PRESETS = [
-  { value: 'classic_10_plus_bid', label: 'Classic: 10 + bid, else 0' },
-  { value: 'classic_10_plus_2x_bid', label: 'Double: 10 + 2 × bid, else 0' },
-  { value: 'squared_bid', label: 'Squared: 10 + bid², else 0' },
-  { value: 'penalty_for_miss', label: 'Penalty: 10 + bid, else −|bid − tricks|' },
-] as const
 
 /**
  * Oh Hell is the first-class wagering template: two-phase rounds, a rotating
- * dealer chip, the Hook rule and four scoring presets.
+ * dealer chip, the Hook rule and four scoring presets. Every part of it is an
+ * element another wagering game could recompose differently.
  */
-export const OHHELL: GameTemplate = {
+export const OHHELL: GameTemplate = defineTemplate({
   id: 'oh_hell',
   title: 'Oh Hell!',
   engine: 'bid_and_trick',
   blurb: 'Bid exactly the tricks you will take. Exact bids score; the dealer eats the screw.',
   accent: '♠',
-  options: [
-    {
-      kind: 'select',
-      key: 'round_progression',
-      label: 'Round progression',
-      default: 'pyramid_up_down',
-      choices: ROUND_PROGRESSIONS,
-    },
-    {
-      kind: 'number',
-      key: 'max_cards',
-      label: 'Largest hand',
-      // Fallback only: defaultsFor always overwrites this with the player-count default.
-      default: 10,
-      min: 1,
-      // 13 is only dealable up to four hands (13 × 4 = 52); defaultMaxCards keeps the
-      // default inside the deck, but the form's ceiling is static and cannot see the count.
-      max: 13,
-      hint: 'Default keeps every player holding a full deck’s worth of cards.',
-    },
-    {
-      kind: 'select',
-      key: 'scoring_preset',
-      label: 'Scoring formula',
-      default: 'classic_10_plus_bid',
-      choices: OHHELL_PRESETS,
-    },
-    {
-      kind: 'toggle',
-      key: 'hook',
-      label: 'The Hook (screw the dealer)',
-      default: true,
-      hint: 'Forbids the dealer from bidding the number that would tie the table exactly.',
-    },
-    {
-      kind: 'select',
-      key: 'zero_bid_bonus',
-      label: 'Zero-bid bonus',
-      default: '0',
-      choices: [
-        { value: '0', label: 'None' },
-        { value: '5', label: '+5 for a made 0 bid' },
-        { value: '10', label: '+10 for a made 0 bid' },
-      ],
-    },
+  elements: [
+    { id: 'wagering' },
+    { id: 'progression', options: [roundProgressionOption(), maxCardsOption()] },
+    { id: 'formula', options: [scoringPresetOption()] },
+    { id: 'hook', options: [hookOption()] },
+    { id: 'zero_bid', options: [zeroBidBonusOption()] },
+    { id: 'dealer' },
+    { id: 'win', options: [] },
   ],
-  defaultsFor(playerCount) {
-    return { max_cards: defaultMaxCards(playerCount) }
-  },
-}
+})
 
-/**
- * Three templates ask for a round count; keeping the key and label in one place
- * stops them drifting apart. Bounds stay per-game, and 0 means play it by ear.
- */
-function roundCountOption(defaultRounds: number, min: number, max: number, hint?: string): TemplateOption {
-  const option: Extract<TemplateOption, { kind: 'number' }> = {
-    kind: 'number',
-    key: 'round_count',
-    label: 'Rounds',
-    default: defaultRounds,
-    min,
-    max,
-  }
-  if (hint !== undefined) option.hint = hint
-  return option
-}
-
-export const GENERIC_ROUND_LEDGER: GameTemplate = {
+export const GENERIC_ROUND_LEDGER: GameTemplate = defineTemplate({
   id: 'generic_round_ledger',
   title: 'Round Ledger',
   engine: 'round_ledger',
   blurb: 'Players × rounds grid with running totals. Rummy, Scrabble, Golf, anything.',
-  options: [
-    {
-      kind: 'select',
-      key: 'win_condition',
-      label: 'Win condition',
-      default: 'highest',
-      choices: [
-        { value: 'highest', label: 'Highest total' },
-        { value: 'lowest', label: 'Lowest total' },
-        { value: 'target_score', label: 'Closest to target' },
-      ],
-    },
-    { kind: 'number', key: 'target_score', label: 'Target score', default: 500, min: 1, max: 100000 },
-    roundCountOption(0, 0, 99, '0 means play it by ear.'),
-    { kind: 'toggle', key: 'delta_entry', label: 'Enter round deltas', default: true },
+  elements: [
+    { id: 'win' },
+    { id: 'rounds', options: [roundCountOption(0, 0, 99, '0 means play it by ear.'), deltaEntryOption(true)] },
   ],
-}
+})
 
-export const HEARTS: GameTemplate = {
+export const HEARTS: GameTemplate = defineTemplate({
   id: 'hearts',
   title: 'Hearts',
   engine: 'round_ledger',
-  blurb: 'Lowest total wins. Shoot the moon by entering a negative round total.',
+  blurb: 'Lowest total wins. Shoot the moon in one tap; the shooter takes the negative.',
   accent: '♥',
-  options: [
-    { kind: 'number', key: 'queen_of_spades', label: 'Queen of spades penalty', default: 13, min: 0, max: 26 },
-    { kind: 'toggle', key: 'shoot_the_moon', label: 'Allow shooting the moon', default: true },
-    { kind: 'number', key: 'game_over_at', label: 'Game over at', default: 100, min: 25, max: 1000 },
+  elements: [
+    { id: 'moon', options: [queenOfSpadesOption(), shootTheMoonOption()] },
+    {
+      id: 'win',
+      // Direction only: Hearts has no target to be close to, and offering
+      // 'target_score' without a target field would silently ignore the pick.
+      options: [winConditionOption(WIN_DIRECTIONS), gameOverAtOption(100, 25, 1000)],
+      defaults: { win_condition: 'lowest' },
+    },
+    { id: 'rounds', options: [] },
   ],
-}
+})
 
-export const YAHTZEE: GameTemplate = {
+/** The fixed Yahtzee sheet: six upper categories, then the seven lower ones. */
+const YAHTZEE_CATEGORIES =
+  'Aces,Twos,Threes,Fours,Fives,Sixes,Three of a kind,Four of a kind,Full house,Small straight,Large straight,Yahtzee,Chance'
+
+export const YAHTZEE: GameTemplate = defineTemplate({
   id: 'yahtzee',
   title: 'Yahtzee',
   engine: 'round_ledger',
-  blurb: 'Thirteen upper and lower sections, one total per player.',
-  options: [
-    roundCountOption(13, 1, 13),
-    { kind: 'toggle', key: 'bonus_above_63', label: 'Upper-section bonus above 63', default: true },
+  blurb: 'Thirteen named categories, one total per player, +35 for 63 or more up top.',
+  elements: [
+    { id: 'rounds', options: [roundCountOption(13, 1, 13), roundLabelsOption(YAHTZEE_CATEGORIES)] },
+    { id: 'upper_bonus', options: [bonusAbove63Option()] },
+    { id: 'win', options: [] },
   ],
-}
+})
 
-export const MTG_COMMANDER: GameTemplate = {
+export const MTG_COMMANDER: GameTemplate = defineTemplate({
   id: 'mtg_commander',
   title: 'Commander',
   engine: 'live_counter',
   blurb: 'Oversized life taps plus commander and poison counters.',
-  options: [
-    { kind: 'number', key: 'starting_life', label: 'Starting life', default: 40, min: 1, max: 100 },
-    { kind: 'toggle', key: 'commander_damage', label: 'Track commander damage', default: true },
-    { kind: 'toggle', key: 'poison', label: 'Track poison counters', default: true },
-    {
-      kind: 'select',
-      key: 'all_eliminated',
-      label: 'If everyone is eliminated',
-      default: 'most_life',
-      choices: [
-        { value: 'most_life', label: 'Most life wins' },
-        { value: 'no_winners', label: 'No winners' },
-      ],
-    },
-  ],
-}
+  elements: [{ id: 'tracks' }, { id: 'elimination' }, { id: 'win', options: [] }],
+})
 
-export const WINGSPAN: GameTemplate = {
+export const WINGSPAN: GameTemplate = defineTemplate({
   id: 'wingspan',
   title: 'Wingspan',
   engine: 'category_tally',
   blurb: 'End-of-game sheet: food, eggs, birds and round bonuses.',
-  options: [
-    { kind: 'text', key: 'categories', label: 'Categories', default: 'food,eggs,birds,end_round' },
-    roundCountOption(4, 1, 10),
+  elements: [
+    { id: 'categories', options: [categoriesOption('food,eggs,birds,end_round')] },
+    { id: 'rounds', options: [roundCountOption(4, 1, 10)] },
+    { id: 'win', options: [] },
   ],
-}
+})
 
-export const SEVEN_WONDERS: GameTemplate = {
+export const SEVEN_WONDERS: GameTemplate = defineTemplate({
   id: 'seven_wonders',
   title: '7 Wonders',
   engine: 'category_tally',
   blurb: 'Science, guilds, military, wonders and gold, summed once at the end.',
   accent: '♦',
-  options: [
-    { kind: 'text', key: 'categories', label: 'Categories', default: 'military,science,guilds,wonders,gold,city' },
-    { kind: 'number', key: 'ages', label: 'Ages', default: 3, min: 1, max: 4 },
+  elements: [
+    { id: 'categories', options: [categoriesOption('military,science,guilds,wonders,gold,city'), agesOption()] },
+    { id: 'win', options: [] },
   ],
-}
+})
 
-export const FREEFORM: GameTemplate = {
+export const FREEFORM: GameTemplate = defineTemplate({
   id: 'freeform',
   title: 'Freeform',
   engine: 'freeform',
   blurb: 'A blank grid. Name the rounds, tap in the numbers.',
-  options: [
-    { kind: 'text', key: 'round_labels', label: 'Round labels', default: '', hint: 'Comma separated; leave blank for numbered rounds.' },
-    { kind: 'toggle', key: 'delta_entry', label: 'Enter round deltas', default: false },
+  elements: [
+    { id: 'rounds', options: [roundLabelsOption(), deltaEntryOption(false)] },
+    { id: 'win', options: [] },
   ],
-}
+})
 
 export const TEMPLATES: readonly GameTemplate[] = [
   OHHELL,
@@ -280,36 +175,19 @@ export function templateById(id: string): GameTemplate | undefined {
   return TEMPLATES.find((t) => t.id === id)
 }
 
-/**
- * Largest hand for a wagering game: a full deck dealt out as evenly as the
- * table allows -- 52 / playerCount inside the form's static 13 ceiling -- with
- * a floor of 1 so a table too large to deal a hand still satisfies the
- * option's minimum instead of returning 0.
- */
-export function defaultMaxCards(playerCount: number): number {
-  if (!Number.isFinite(playerCount) || playerCount < 2) return 10
-  return Math.max(1, Math.min(13, Math.floor(52 / playerCount)))
+/** The config object a new GAME_STARTED carries for this template. */
+export function configDefaults(template: GameTemplate, playerCount: number): Record<string, unknown> {
+  return composeDefaults(template.elements, template.options, playerCount)
 }
 
 /**
- * Curated tabletop player tokens. Rich, print-friendly colours that hold
- * contrast on both Scorepad Light and Card Table Felt -- never neon.
+ * The composition a running game resolves to. A game whose template_id is not
+ * in this build's catalog still has to be interpretable -- an older precached
+ * shell joining a newer room, or a snapshot written by a newer build -- so the
+ * engine's own element set is the fallback. Canonical state alone is enough.
  */
-export const PLAYER_COLORS = [
-  'burgundy',
-  'navy',
-  'forest',
-  'ochre',
-  'terracotta',
-  'slate',
-  'plum',
-  'teal',
-] as const
-
-export function colorForIndex(index: number): string {
-  // JS % keeps the sign of the dividend, so a negative or fractional index would
-  // read out of range and hand back undefined.
-  const len = PLAYER_COLORS.length
-  const normalized = Number.isFinite(index) ? ((Math.trunc(index) % len) + len) % len : 0
-  return PLAYER_COLORS[normalized]
+export function elementsFor(game: ActiveGame): readonly ElementUse[] {
+  const template = templateById(game.template_id)
+  if (template) return template.elements
+  return ENGINE_DEFAULTS[game.engine] ?? []
 }

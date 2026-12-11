@@ -1,31 +1,23 @@
 import { describe, expect, it } from 'vitest'
 
+import { newRoundData } from '../../domain/types'
+import { OHHELL, configDefaults } from '../../templates'
+import { roundPoints, type ScoringPreset } from '../formula'
+import { hookReport } from '../hook'
+import { cardProgression, cardsForRound, defaultMaxCards, roundCount } from '../progression'
+import { pickLeader } from '../win'
 import {
-  cardProgression,
-  cardsForRound,
-  hookReport,
-  ohHellRoundView,
-  ohHellStandings,
-  parseOhHellConfig,
-  pickLeader,
-  roundCount,
-  roundPoints,
-  type OhHellConfig,
-  type ScoringPreset,
-} from '../ohhell'
-import {
-  colorForIndex,
-  defaultMaxCards,
-  OHHELL,
-  PLAYER_COLORS,
-  TEMPLATES,
-  configDefaults,
-  type GameTemplate,
-} from '../../templates'
-import { foldFixture } from './helpers'
-import { Phases, newRoundData, type ActiveGame } from '../types'
+  MAX_SHEET_BUTTONS,
+  parseWageringConfig,
+  remainingTricks,
+  sheetChoices,
+  wageringRoundView,
+  wageringStandings,
+  type WageringConfig,
+} from '../wagering'
+import { foldFixture, wageringGame as game } from './helpers'
 
-function cfg(overrides: Partial<OhHellConfig> = {}): OhHellConfig {
+function cfg(overrides: Partial<WageringConfig> = {}): WageringConfig {
   return {
     round_progression: 'pyramid_up_down',
     max_cards: 5,
@@ -34,25 +26,6 @@ function cfg(overrides: Partial<OhHellConfig> = {}): OhHellConfig {
     hook: true,
     zero_bid_bonus: 0,
     ...overrides,
-  }
-}
-
-function game(partial: Partial<ActiveGame> = {}): ActiveGame {
-  return {
-    game_id: 'g_test',
-    template_id: 'oh_hell',
-    engine: 'bid_and_trick',
-    title: 'Oh Hell!',
-    config: {},
-    participants: [],
-    dealer_index: 0,
-    current_round: 1,
-    round_phase: Phases.Bidding,
-    rounds: [],
-    counters: {},
-    categories: {},
-    started_at: '',
-    ...partial,
   }
 }
 
@@ -87,6 +60,7 @@ describe('card pyramids', () => {
     expect(defaultMaxCards(8)).toBe(6)
     expect(defaultMaxCards(53)).toBe(1)
     expect(defaultMaxCards(0)).toBe(10)
+    expect(defaultMaxCards(NaN)).toBe(10)
   })
 
   it('feeds the player count into the template defaults', () => {
@@ -200,8 +174,8 @@ describe('the *Oh Hell* fixture, derived', () => {
   // The fixture archives final_scores {9, 32, 8}. Recomputing them from raw bids
   // and tricks proves the derived layer agrees with the hand-authored fixture.
   const active = foldFixture('oh_hell_three_rounds', 1).active_game!
-  const config = parseOhHellConfig(active.config)
-  const standings = ohHellStandings(active, config)
+  const config = parseWageringConfig(active.config)
+  const standings = wageringStandings(active, config)
 
   it('reproduces the archived final scores', () => {
     const totals = Object.fromEntries(standings.map((s) => [s.player_id, s.total]))
@@ -217,7 +191,7 @@ describe('the *Oh Hell* fixture, derived', () => {
   })
 
   it('reports the round view the bid/trick screen renders', () => {
-    const view = ohHellRoundView(active, 2, config)
+    const view = wageringRoundView(active, 2, config)
     expect(view.cards).toBe(2)
     expect(view.bids).toMatchObject({ entered: 3, sum: 2, matches: true })
     expect(view.tricks).toMatchObject({ entered: 3, sum: 2, matches: true })
@@ -228,90 +202,75 @@ describe('the *Oh Hell* fixture, derived', () => {
   it('badges the dealer of the round that is actually live', () => {
     // dealer_index is a pointer into the seating order for the current round, and
     // the fixture's last round-state event rotated it twice from Ana.
-    expect(ohHellRoundView(active, active.current_round, config).dealer_id).toBe('p_cy')
+    expect(wageringRoundView(active, active.current_round, config).dealer_id).toBe('p_cy')
     expect(active.current_round).toBe(3)
-  })
-
-  it('treats a tie as a tie', () => {
-    expect(pickLeader([{ player_id: 'a', value: 5 }, { player_id: 'b', value: 5 }])).toEqual({
-      player_ids: ['a', 'b'],
-      tied: true,
-      value: 5,
-    })
-    expect(pickLeader([])).toBeNull()
-  })
-
-  it('ignores a non-finite total instead of crowning nobody', () => {
-    expect(pickLeader([{ player_id: 'a', value: NaN }, { player_id: 'b', value: 5 }])).toEqual({
-      player_ids: ['b'],
-      tied: false,
-      value: 5,
-    })
-    expect(pickLeader([{ player_id: 'a', value: NaN }])).toBeNull()
   })
 })
 
-describe('parseOhHellConfig', () => {
+describe('the entry sheet range', () => {
+  it('never sizes the button grid from an untrusted card count', () => {
+    // The reducer bounds a recorded ROUND_STATE_SET cards only by representability
+    // (0..2^31-1), so a peer can record a deal no deck could produce.
+    expect(sheetChoices(2_147_483_647, 13)).toHaveLength(MAX_SHEET_BUTTONS + 1)
+    expect(sheetChoices(null, 13)).toHaveLength(14)
+    expect(sheetChoices(7, 13)).toEqual([0, 1, 2, 3, 4, 5, 6, 7])
+    expect(sheetChoices(0, 13)).toEqual([0])
+  })
+
+  it('reports the tricks still unaccounted for', () => {
+    const g = game({ participants: ['p_ana'], rounds: [{ ...newRoundData(1), cards: 7, tricks: { p_ana: 3 } }] })
+    const view = wageringRoundView(g, 1, cfg())
+    expect(remainingTricks(view)).toBe(4)
+  })
+})
+
+describe('parseWageringConfig', () => {
   it('falls back defensively on junk config', () => {
-    expect(parseOhHellConfig(undefined)).toEqual(cfg({ max_cards: 10 }))
-    expect(parseOhHellConfig({ round_progression: 'nonsense', scoring_preset: 42, max_cards: 'x' })).toEqual(
+    expect(parseWageringConfig(undefined)).toEqual(cfg({ max_cards: 10 }))
+    expect(parseWageringConfig({ round_progression: 'nonsense', scoring_preset: 42, max_cards: 'x' })).toEqual(
       cfg({ max_cards: 10 }),
     )
   })
 
   it('accepts numeric strings from setup forms', () => {
-    expect(parseOhHellConfig({ zero_bid_bonus: '10', max_cards: '7' })).toMatchObject({
+    expect(parseWageringConfig({ zero_bid_bonus: '10', max_cards: '7' })).toMatchObject({
       zero_bid_bonus: 10,
       max_cards: 7,
     })
   })
 
   it('drops non-positive custom card counts', () => {
-    expect(parseOhHellConfig({ card_counts: [1, 0, -3, 2.7, 'x'] }).card_counts).toEqual([1, 2])
+    expect(parseWageringConfig({ card_counts: [1, 0, -3, 2.7, 'x'] }).card_counts).toEqual([1, 2])
+  })
+
+  it('drops a fraction that would truncate to a round dealing nothing', () => {
+    expect(parseWageringConfig({ round_progression: 'custom', card_counts: [3, 0.5] }).card_counts).toEqual([3])
+  })
+
+  it('bounds a custom list a peer could not have dealt', () => {
+    const huge = Array.from({ length: 5000 }, (_, n) => n + 1)
+    const parsed = parseWageringConfig({ round_progression: 'custom', card_counts: huge })
+    expect(parsed.card_counts.length).toBeLessThanOrEqual(99)
+    expect(Math.max(...parsed.card_counts)).toBeLessThanOrEqual(52)
+    expect(roundCount(parsed)).toBeLessThanOrEqual(99)
   })
 
   it('falls back instead of reading an absent number as a deliberate zero', () => {
-    expect(parseOhHellConfig({ max_cards: null }).max_cards).toBe(10)
-    expect(parseOhHellConfig({ max_cards: '' }).max_cards).toBe(10)
-    expect(parseOhHellConfig({ max_cards: [] }).max_cards).toBe(10)
+    expect(parseWageringConfig({ max_cards: null }).max_cards).toBe(10)
+    expect(parseWageringConfig({ max_cards: '' }).max_cards).toBe(10)
+    expect(parseWageringConfig({ max_cards: [] }).max_cards).toBe(10)
   })
 
   it('only turns the hook off on an explicit false', () => {
-    expect(parseOhHellConfig({ hook: false }).hook).toBe(false)
-    expect(parseOhHellConfig({ hook: 'false' }).hook).toBe(false)
-    expect(parseOhHellConfig({ hook: 0 }).hook).toBe(false)
-    expect(parseOhHellConfig({}).hook).toBe(true)
+    expect(parseWageringConfig({ hook: false }).hook).toBe(false)
+    expect(parseWageringConfig({ hook: 'false' }).hook).toBe(false)
+    expect(parseWageringConfig({ hook: 0 }).hook).toBe(false)
+    expect(parseWageringConfig({}).hook).toBe(true)
   })
 
   it('refuses a custom progression with no cards left in it', () => {
-    const parsed = parseOhHellConfig({ round_progression: 'custom', card_counts: [] })
+    const parsed = parseWageringConfig({ round_progression: 'custom', card_counts: [] })
     expect(parsed.round_progression).toBe('pyramid_up_down')
     expect(roundCount(parsed)).toBeGreaterThan(0)
-  })
-})
-
-describe('template defaults', () => {
-  it('keeps a player-count default only for a declared option', () => {
-    const template: GameTemplate = { ...OHHELL, defaultsFor: () => ({ max_cards: 7, typo_key: 3 }) }
-    const config = configDefaults(template, 4)
-    expect(config.max_cards).toBe(7)
-    expect(Object.hasOwn(config, 'typo_key')).toBe(false)
-  })
-
-  it('shares one round_count label across the templates that ask for one', () => {
-    const labels = TEMPLATES.flatMap((t) => t.options.filter((o) => o.key === 'round_count').map((o) => o.label))
-    expect(labels).toHaveLength(3)
-    expect(new Set(labels).size).toBe(1)
-  })
-
-  it('hands out a colour for any index', () => {
-    expect(colorForIndex(0)).toBe('burgundy')
-    expect(colorForIndex(-1)).toBe(PLAYER_COLORS[PLAYER_COLORS.length - 1])
-    expect(colorForIndex(2.5)).toBe(colorForIndex(2))
-    expect(colorForIndex(NaN)).toBe('burgundy')
-  })
-
-  it('sizes the largest hand for a nonsense player count', () => {
-    expect(defaultMaxCards(NaN)).toBe(10)
   })
 })

@@ -3,9 +3,14 @@ import { generateRoomCode, validRoomCode } from '../domain/types'
 import { lastRoom, localRoom, setLocalRoom } from '../lib/device'
 import { navigate, roomPath } from '../lib/router'
 import { CREATE_ROOM_ENDPOINT } from '../lib/api'
+import { TEMPLATES } from '../templates'
 import { Button, Card, Field, TextInput } from '../components/ui'
 import { ThemeToggle } from '../components/ThemeToggle'
 import { VersionStamp } from '../components/VersionStamp'
+
+// The catalog is static, so the footer counts are computed once, not per render.
+const TEMPLATE_COUNT = TEMPLATES.length
+const ENGINE_COUNT = new Set(TEMPLATES.map((template) => template.engine)).size
 
 /**
  * The front door: make a table, join one by code, or start one that never leaves
@@ -161,7 +166,7 @@ export function Home() {
 
       <footer className="flex flex-col gap-1 pb-2 text-center">
         <p className="text-xs text-muted">
-          Eight built-in games &middot; four scoring engines &middot; works offline once loaded
+          {TEMPLATE_COUNT} built-in games &middot; {ENGINE_COUNT} scoring engines &middot; works offline once loaded
         </p>
         <VersionStamp />
       </footer>

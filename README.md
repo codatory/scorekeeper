@@ -45,18 +45,18 @@ make build && ./bin/scorekeeper --listen :8080
 
 ## What you get
 
-Eight templates over four scoring engines, so the setup form is rendered from
-data rather than a per-game screen:
+Eight templates, each a composition of reusable game elements over five engine
+kinds, so the setup form is rendered from data rather than a per-game screen:
 
 | Template | Engine | |
 | --- | --- | --- |
 | Oh Hell! | bid & trick | Two-phase rounds, rotating dealer, the Hook rule, four scoring presets |
-| Round Ledger | round ledger | Players × rounds grid with running totals — Rummy, Scrabble, Golf |
-| Hearts | round ledger | Lowest total wins; shoot the moon with a negative round |
-| Yahtzee | round ledger | Thirteen upper and lower sections |
+| Round Ledger | round ledger | Players × rounds grid with running totals, a declared round count, win direction and target — Rummy, Scrabble, Golf |
+| Hearts | round ledger | Lowest total wins; one-tap shoot the moon; ends when anyone reaches the threshold |
+| Yahtzee | round ledger | Thirteen named categories, +35 for 63 or more in the upper section |
 | Commander | live counter | Life taps plus commander and poison counters |
-| Wingspan | category tally | End-of-game sheet: food, eggs, birds, round bonuses |
-| 7 Wonders | category tally | Science, guilds, military, wonders, gold |
+| Wingspan | category tally | End-of-game sheet: food, eggs, birds and one column per round bonus |
+| 7 Wonders | category tally | Science, guilds, military, wonders, gold; per-age conflict entry |
 | Freeform | freeform | A blank grid; name the rounds, tap in the numbers |
 
 Across every game:
@@ -116,8 +116,11 @@ internal/protocol    the JSON frames and their validation
 internal/room        one room: state, sequence, tail, hub, guardrails
 internal/store       bbolt: snapshot + uncompacted tail + meta
 internal/server      HTTP, WebSocket, embedded SPA
-web/src/domain       the same reducer (TypeScript)
+web/src/domain       the same reducer (TypeScript) + room-scope selectors
+web/src/elements     the game elements: config, derived rules, setup options
 web/src/sync         offline client: IndexedDB, outbox, coalescing, backoff
+web/src/components/elements
+                     the widgets each element renders, phone and TV
 web/src/{pages,components,templates}
 ```
 
@@ -137,9 +140,14 @@ optimistically while offline. Both are held to byte-identical output by the
 shared fixture corpus in `testdata/fixtures`, which both test suites read. Any
 behavioural change has to land in both files in the same commit.
 
-Game-specific rules (running totals, Oh Hell round points, the Hook, standings)
-are derived in TypeScript only and never stored, which is what keeps the Go
-reducer small enough to trust.
+Game-specific rules (running totals, round points, the Hook, standings,
+elimination) are derived in TypeScript only and never stored, which is what keeps
+the Go reducer small enough to trust. They live in `web/src/elements`, one module
+per element, and a template is a composition of them: the setup form, the phone
+board and the television are assembled from the same declared list, so the table
+and the wall cannot disagree. The reducer still routes score writes by engine,
+and a game whose template is not in this build's catalog falls back to its
+engine's element set.
 
 ## Development
 

@@ -1,0 +1,3987 @@
+{
+  "oh_hell": {
+    "2": {
+      "config": {
+        "round_progression": "pyramid_up_down",
+        "max_cards": 13,
+        "scoring_preset": "classic_10_plus_bid",
+        "hook": true,
+        "zero_bid_bonus": "0"
+      },
+      "result": {
+        "winners": [
+          "p_ana"
+        ],
+        "final_scores": {
+          "p_ana": 11,
+          "p_bram": 10
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "oh_hell",
+          "title": "Oh Hell!",
+          "winners": [
+            "p_ana"
+          ],
+          "final_scores": {
+            "p_ana": 11,
+            "p_bram": 10
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "progression": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        12,
+        11,
+        10,
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2,
+        1
+      ],
+      "round_count": 25,
+      "round_view": {
+        "round": 2,
+        "cards": 2,
+        "dealer_id": "p_bram",
+        "phase": "scoring",
+        "entries": [
+          {
+            "player_id": "p_ana",
+            "bid": 1,
+            "tricks": 2,
+            "points": 0,
+            "made": false
+          },
+          {
+            "player_id": "p_bram",
+            "bid": 1,
+            "tricks": 0,
+            "points": 0,
+            "made": false
+          }
+        ],
+        "bids": {
+          "entered": 2,
+          "expected": 2,
+          "complete": true,
+          "sum": 2,
+          "cards": 2,
+          "matches": true
+        },
+        "tricks": {
+          "entered": 2,
+          "expected": 2,
+          "complete": true,
+          "sum": 2,
+          "cards": 2,
+          "matches": true
+        },
+        "hook": {
+          "enabled": true,
+          "dealer_id": "p_bram",
+          "cards": 2,
+          "other_bids": 1,
+          "forbidden_bid": 1,
+          "awaiting_dealer": false,
+          "all_bid": true,
+          "violated": true
+        }
+      },
+      "standings": [
+        {
+          "player_id": "p_ana",
+          "total": 11,
+          "made": 1,
+          "missed": 1,
+          "scored_rounds": 2
+        },
+        {
+          "player_id": "p_bram",
+          "total": 10,
+          "made": 1,
+          "missed": 1,
+          "scored_rounds": 2
+        }
+      ]
+    },
+    "4": {
+      "config": {
+        "round_progression": "pyramid_up_down",
+        "max_cards": 13,
+        "scoring_preset": "classic_10_plus_bid",
+        "hook": true,
+        "zero_bid_bonus": "0"
+      },
+      "result": {
+        "winners": [
+          "p_cyd",
+          "p_dov"
+        ],
+        "final_scores": {
+          "p_ana": 11,
+          "p_bram": 10,
+          "p_cyd": 20,
+          "p_dov": 20
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "oh_hell",
+          "title": "Oh Hell!",
+          "winners": [
+            "p_cyd",
+            "p_dov"
+          ],
+          "final_scores": {
+            "p_ana": 11,
+            "p_bram": 10,
+            "p_cyd": 20,
+            "p_dov": 20
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "progression": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        12,
+        11,
+        10,
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2,
+        1
+      ],
+      "round_count": 25,
+      "round_view": {
+        "round": 2,
+        "cards": 2,
+        "dealer_id": "p_bram",
+        "phase": "scoring",
+        "entries": [
+          {
+            "player_id": "p_ana",
+            "bid": 1,
+            "tricks": 2,
+            "points": 0,
+            "made": false
+          },
+          {
+            "player_id": "p_bram",
+            "bid": 1,
+            "tricks": 0,
+            "points": 0,
+            "made": false
+          },
+          {
+            "player_id": "p_cyd",
+            "bid": 0,
+            "tricks": 0,
+            "points": 10,
+            "made": true
+          },
+          {
+            "player_id": "p_dov",
+            "bid": 0,
+            "tricks": 0,
+            "points": 10,
+            "made": true
+          }
+        ],
+        "bids": {
+          "entered": 4,
+          "expected": 4,
+          "complete": true,
+          "sum": 2,
+          "cards": 2,
+          "matches": true
+        },
+        "tricks": {
+          "entered": 4,
+          "expected": 4,
+          "complete": true,
+          "sum": 2,
+          "cards": 2,
+          "matches": true
+        },
+        "hook": {
+          "enabled": true,
+          "dealer_id": "p_bram",
+          "cards": 2,
+          "other_bids": 1,
+          "forbidden_bid": 1,
+          "awaiting_dealer": false,
+          "all_bid": true,
+          "violated": true
+        }
+      },
+      "standings": [
+        {
+          "player_id": "p_ana",
+          "total": 11,
+          "made": 1,
+          "missed": 1,
+          "scored_rounds": 2
+        },
+        {
+          "player_id": "p_bram",
+          "total": 10,
+          "made": 1,
+          "missed": 1,
+          "scored_rounds": 2
+        },
+        {
+          "player_id": "p_cyd",
+          "total": 20,
+          "made": 2,
+          "missed": 0,
+          "scored_rounds": 2
+        },
+        {
+          "player_id": "p_dov",
+          "total": 20,
+          "made": 2,
+          "missed": 0,
+          "scored_rounds": 2
+        }
+      ]
+    },
+    "5": {
+      "config": {
+        "round_progression": "pyramid_up_down",
+        "max_cards": 10,
+        "scoring_preset": "classic_10_plus_bid",
+        "hook": true,
+        "zero_bid_bonus": "0"
+      },
+      "result": {
+        "winners": [
+          "p_cyd",
+          "p_dov",
+          "p_eli"
+        ],
+        "final_scores": {
+          "p_ana": 11,
+          "p_bram": 10,
+          "p_cyd": 20,
+          "p_dov": 20,
+          "p_eli": 20
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "oh_hell",
+          "title": "Oh Hell!",
+          "winners": [
+            "p_cyd",
+            "p_dov",
+            "p_eli"
+          ],
+          "final_scores": {
+            "p_ana": 11,
+            "p_bram": 10,
+            "p_cyd": 20,
+            "p_dov": 20,
+            "p_eli": 20
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_eli": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "progression": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2,
+        1
+      ],
+      "round_count": 19,
+      "round_view": {
+        "round": 2,
+        "cards": 2,
+        "dealer_id": "p_bram",
+        "phase": "scoring",
+        "entries": [
+          {
+            "player_id": "p_ana",
+            "bid": 1,
+            "tricks": 2,
+            "points": 0,
+            "made": false
+          },
+          {
+            "player_id": "p_bram",
+            "bid": 1,
+            "tricks": 0,
+            "points": 0,
+            "made": false
+          },
+          {
+            "player_id": "p_cyd",
+            "bid": 0,
+            "tricks": 0,
+            "points": 10,
+            "made": true
+          },
+          {
+            "player_id": "p_dov",
+            "bid": 0,
+            "tricks": 0,
+            "points": 10,
+            "made": true
+          },
+          {
+            "player_id": "p_eli",
+            "bid": 0,
+            "tricks": 0,
+            "points": 10,
+            "made": true
+          }
+        ],
+        "bids": {
+          "entered": 5,
+          "expected": 5,
+          "complete": true,
+          "sum": 2,
+          "cards": 2,
+          "matches": true
+        },
+        "tricks": {
+          "entered": 5,
+          "expected": 5,
+          "complete": true,
+          "sum": 2,
+          "cards": 2,
+          "matches": true
+        },
+        "hook": {
+          "enabled": true,
+          "dealer_id": "p_bram",
+          "cards": 2,
+          "other_bids": 1,
+          "forbidden_bid": 1,
+          "awaiting_dealer": false,
+          "all_bid": true,
+          "violated": true
+        }
+      },
+      "standings": [
+        {
+          "player_id": "p_ana",
+          "total": 11,
+          "made": 1,
+          "missed": 1,
+          "scored_rounds": 2
+        },
+        {
+          "player_id": "p_bram",
+          "total": 10,
+          "made": 1,
+          "missed": 1,
+          "scored_rounds": 2
+        },
+        {
+          "player_id": "p_cyd",
+          "total": 20,
+          "made": 2,
+          "missed": 0,
+          "scored_rounds": 2
+        },
+        {
+          "player_id": "p_dov",
+          "total": 20,
+          "made": 2,
+          "missed": 0,
+          "scored_rounds": 2
+        },
+        {
+          "player_id": "p_eli",
+          "total": 20,
+          "made": 2,
+          "missed": 0,
+          "scored_rounds": 2
+        }
+      ]
+    }
+  },
+  "generic_round_ledger": {
+    "2": {
+      "config": {
+        "win_condition": "highest",
+        "target_score": 500,
+        "round_count": 0,
+        "delta_entry": true
+      },
+      "result": {
+        "winners": [
+          "p_bram"
+        ],
+        "final_scores": {
+          "p_ana": 65,
+          "p_bram": 69
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "generic_round_ledger",
+          "title": "Round Ledger",
+          "winners": [
+            "p_bram"
+          ],
+          "final_scores": {
+            "p_ana": 65,
+            "p_bram": 69
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              }
+            ],
+            "total": 65,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_bram",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              }
+            ],
+            "total": 69,
+            "bonus": 0
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_bram"
+          ],
+          "tied": false,
+          "value": 69
+        },
+        "win_condition": "highest",
+        "target": 500,
+        "bonus": {},
+        "bonus_active": false,
+        "bonus_note": null
+      }
+    },
+    "4": {
+      "config": {
+        "win_condition": "highest",
+        "target_score": 500,
+        "round_count": 0,
+        "delta_entry": true
+      },
+      "result": {
+        "winners": [
+          "p_dov"
+        ],
+        "final_scores": {
+          "p_ana": 65,
+          "p_bram": 69,
+          "p_cyd": 78,
+          "p_dov": 87
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "generic_round_ledger",
+          "title": "Round Ledger",
+          "winners": [
+            "p_dov"
+          ],
+          "final_scores": {
+            "p_ana": 65,
+            "p_bram": 69,
+            "p_cyd": 78,
+            "p_dov": 87
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              }
+            ],
+            "total": 65,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_bram",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              }
+            ],
+            "total": 69,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_cyd",
+            "cells": [
+              {
+                "round": 1,
+                "value": 16
+              },
+              {
+                "round": 2,
+                "value": 26
+              },
+              {
+                "round": 3,
+                "value": 36
+              }
+            ],
+            "total": 78,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_dov",
+            "cells": [
+              {
+                "round": 1,
+                "value": 19
+              },
+              {
+                "round": 2,
+                "value": 29
+              },
+              {
+                "round": 3,
+                "value": 39
+              }
+            ],
+            "total": 87,
+            "bonus": 0
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_dov"
+          ],
+          "tied": false,
+          "value": 87
+        },
+        "win_condition": "highest",
+        "target": 500,
+        "bonus": {},
+        "bonus_active": false,
+        "bonus_note": null
+      }
+    },
+    "5": {
+      "config": {
+        "win_condition": "highest",
+        "target_score": 500,
+        "round_count": 0,
+        "delta_entry": true
+      },
+      "result": {
+        "winners": [
+          "p_eli"
+        ],
+        "final_scores": {
+          "p_ana": 65,
+          "p_bram": 69,
+          "p_cyd": 78,
+          "p_dov": 87,
+          "p_eli": 96
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "generic_round_ledger",
+          "title": "Round Ledger",
+          "winners": [
+            "p_eli"
+          ],
+          "final_scores": {
+            "p_ana": 65,
+            "p_bram": 69,
+            "p_cyd": 78,
+            "p_dov": 87,
+            "p_eli": 96
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_eli": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              }
+            ],
+            "total": 65,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_bram",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              }
+            ],
+            "total": 69,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_cyd",
+            "cells": [
+              {
+                "round": 1,
+                "value": 16
+              },
+              {
+                "round": 2,
+                "value": 26
+              },
+              {
+                "round": 3,
+                "value": 36
+              }
+            ],
+            "total": 78,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_dov",
+            "cells": [
+              {
+                "round": 1,
+                "value": 19
+              },
+              {
+                "round": 2,
+                "value": 29
+              },
+              {
+                "round": 3,
+                "value": 39
+              }
+            ],
+            "total": 87,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_eli",
+            "cells": [
+              {
+                "round": 1,
+                "value": 22
+              },
+              {
+                "round": 2,
+                "value": 32
+              },
+              {
+                "round": 3,
+                "value": 42
+              }
+            ],
+            "total": 96,
+            "bonus": 0
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_eli"
+          ],
+          "tied": false,
+          "value": 96
+        },
+        "win_condition": "highest",
+        "target": 500,
+        "bonus": {},
+        "bonus_active": false,
+        "bonus_note": null
+      }
+    }
+  },
+  "hearts": {
+    "2": {
+      "config": {
+        "queen_of_spades": 13,
+        "shoot_the_moon": true,
+        "win_condition": "lowest",
+        "game_over_at": 100
+      },
+      "result": {
+        "winners": [
+          "p_ana"
+        ],
+        "final_scores": {
+          "p_ana": 65,
+          "p_bram": 69
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "hearts",
+          "title": "Hearts",
+          "winners": [
+            "p_ana"
+          ],
+          "final_scores": {
+            "p_ana": 65,
+            "p_bram": 69
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              }
+            ],
+            "total": 65,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_bram",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              }
+            ],
+            "total": 69,
+            "bonus": 0
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_ana"
+          ],
+          "tied": false,
+          "value": 65
+        },
+        "win_condition": "lowest",
+        "target": null,
+        "bonus": {},
+        "bonus_active": false,
+        "bonus_note": null
+      }
+    },
+    "4": {
+      "config": {
+        "queen_of_spades": 13,
+        "shoot_the_moon": true,
+        "win_condition": "lowest",
+        "game_over_at": 100
+      },
+      "result": {
+        "winners": [
+          "p_ana"
+        ],
+        "final_scores": {
+          "p_ana": 65,
+          "p_bram": 69,
+          "p_cyd": 78,
+          "p_dov": 87
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "hearts",
+          "title": "Hearts",
+          "winners": [
+            "p_ana"
+          ],
+          "final_scores": {
+            "p_ana": 65,
+            "p_bram": 69,
+            "p_cyd": 78,
+            "p_dov": 87
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              }
+            ],
+            "total": 65,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_bram",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              }
+            ],
+            "total": 69,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_cyd",
+            "cells": [
+              {
+                "round": 1,
+                "value": 16
+              },
+              {
+                "round": 2,
+                "value": 26
+              },
+              {
+                "round": 3,
+                "value": 36
+              }
+            ],
+            "total": 78,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_dov",
+            "cells": [
+              {
+                "round": 1,
+                "value": 19
+              },
+              {
+                "round": 2,
+                "value": 29
+              },
+              {
+                "round": 3,
+                "value": 39
+              }
+            ],
+            "total": 87,
+            "bonus": 0
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_ana"
+          ],
+          "tied": false,
+          "value": 65
+        },
+        "win_condition": "lowest",
+        "target": null,
+        "bonus": {},
+        "bonus_active": false,
+        "bonus_note": null
+      }
+    },
+    "5": {
+      "config": {
+        "queen_of_spades": 13,
+        "shoot_the_moon": true,
+        "win_condition": "lowest",
+        "game_over_at": 100
+      },
+      "result": {
+        "winners": [
+          "p_ana"
+        ],
+        "final_scores": {
+          "p_ana": 65,
+          "p_bram": 69,
+          "p_cyd": 78,
+          "p_dov": 87,
+          "p_eli": 96
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "hearts",
+          "title": "Hearts",
+          "winners": [
+            "p_ana"
+          ],
+          "final_scores": {
+            "p_ana": 65,
+            "p_bram": 69,
+            "p_cyd": 78,
+            "p_dov": 87,
+            "p_eli": 96
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_eli": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              }
+            ],
+            "total": 65,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_bram",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              }
+            ],
+            "total": 69,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_cyd",
+            "cells": [
+              {
+                "round": 1,
+                "value": 16
+              },
+              {
+                "round": 2,
+                "value": 26
+              },
+              {
+                "round": 3,
+                "value": 36
+              }
+            ],
+            "total": 78,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_dov",
+            "cells": [
+              {
+                "round": 1,
+                "value": 19
+              },
+              {
+                "round": 2,
+                "value": 29
+              },
+              {
+                "round": 3,
+                "value": 39
+              }
+            ],
+            "total": 87,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_eli",
+            "cells": [
+              {
+                "round": 1,
+                "value": 22
+              },
+              {
+                "round": 2,
+                "value": 32
+              },
+              {
+                "round": 3,
+                "value": 42
+              }
+            ],
+            "total": 96,
+            "bonus": 0
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_ana"
+          ],
+          "tied": false,
+          "value": 65
+        },
+        "win_condition": "lowest",
+        "target": null,
+        "bonus": {},
+        "bonus_active": false,
+        "bonus_note": null
+      }
+    }
+  },
+  "yahtzee": {
+    "2": {
+      "config": {
+        "round_count": 13,
+        "round_labels": "Aces,Twos,Threes,Fours,Fives,Sixes,Three of a kind,Four of a kind,Full house,Small straight,Large straight,Yahtzee,Chance",
+        "bonus_above_63": true
+      },
+      "result": {
+        "winners": [
+          "p_bram"
+        ],
+        "final_scores": {
+          "p_ana": 100,
+          "p_bram": 104
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "yahtzee",
+          "title": "Yahtzee",
+          "winners": [
+            "p_bram"
+          ],
+          "final_scores": {
+            "p_ana": 100,
+            "p_bram": 104
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              },
+              {
+                "round": 4,
+                "value": null
+              },
+              {
+                "round": 5,
+                "value": null
+              },
+              {
+                "round": 6,
+                "value": null
+              },
+              {
+                "round": 7,
+                "value": null
+              },
+              {
+                "round": 8,
+                "value": null
+              },
+              {
+                "round": 9,
+                "value": null
+              },
+              {
+                "round": 10,
+                "value": null
+              },
+              {
+                "round": 11,
+                "value": null
+              },
+              {
+                "round": 12,
+                "value": null
+              },
+              {
+                "round": 13,
+                "value": null
+              }
+            ],
+            "total": 100,
+            "bonus": 35
+          },
+          {
+            "player_id": "p_bram",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              },
+              {
+                "round": 4,
+                "value": null
+              },
+              {
+                "round": 5,
+                "value": null
+              },
+              {
+                "round": 6,
+                "value": null
+              },
+              {
+                "round": 7,
+                "value": null
+              },
+              {
+                "round": 8,
+                "value": null
+              },
+              {
+                "round": 9,
+                "value": null
+              },
+              {
+                "round": 10,
+                "value": null
+              },
+              {
+                "round": 11,
+                "value": null
+              },
+              {
+                "round": 12,
+                "value": null
+              },
+              {
+                "round": 13,
+                "value": null
+              }
+            ],
+            "total": 104,
+            "bonus": 35
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_bram"
+          ],
+          "tied": false,
+          "value": 104
+        },
+        "win_condition": "highest",
+        "target": null,
+        "bonus": {
+          "p_ana": 35,
+          "p_bram": 35
+        },
+        "bonus_active": true,
+        "bonus_note": null
+      }
+    },
+    "4": {
+      "config": {
+        "round_count": 13,
+        "round_labels": "Aces,Twos,Threes,Fours,Fives,Sixes,Three of a kind,Four of a kind,Full house,Small straight,Large straight,Yahtzee,Chance",
+        "bonus_above_63": true
+      },
+      "result": {
+        "winners": [
+          "p_dov"
+        ],
+        "final_scores": {
+          "p_ana": 100,
+          "p_bram": 104,
+          "p_cyd": 113,
+          "p_dov": 122
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "yahtzee",
+          "title": "Yahtzee",
+          "winners": [
+            "p_dov"
+          ],
+          "final_scores": {
+            "p_ana": 100,
+            "p_bram": 104,
+            "p_cyd": 113,
+            "p_dov": 122
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              },
+              {
+                "round": 4,
+                "value": null
+              },
+              {
+                "round": 5,
+                "value": null
+              },
+              {
+                "round": 6,
+                "value": null
+              },
+              {
+                "round": 7,
+                "value": null
+              },
+              {
+                "round": 8,
+                "value": null
+              },
+              {
+                "round": 9,
+                "value": null
+              },
+              {
+                "round": 10,
+                "value": null
+              },
+              {
+                "round": 11,
+                "value": null
+              },
+              {
+                "round": 12,
+                "value": null
+              },
+              {
+                "round": 13,
+                "value": null
+              }
+            ],
+            "total": 100,
+            "bonus": 35
+          },
+          {
+            "player_id": "p_bram",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              },
+              {
+                "round": 4,
+                "value": null
+              },
+              {
+                "round": 5,
+                "value": null
+              },
+              {
+                "round": 6,
+                "value": null
+              },
+              {
+                "round": 7,
+                "value": null
+              },
+              {
+                "round": 8,
+                "value": null
+              },
+              {
+                "round": 9,
+                "value": null
+              },
+              {
+                "round": 10,
+                "value": null
+              },
+              {
+                "round": 11,
+                "value": null
+              },
+              {
+                "round": 12,
+                "value": null
+              },
+              {
+                "round": 13,
+                "value": null
+              }
+            ],
+            "total": 104,
+            "bonus": 35
+          },
+          {
+            "player_id": "p_cyd",
+            "cells": [
+              {
+                "round": 1,
+                "value": 16
+              },
+              {
+                "round": 2,
+                "value": 26
+              },
+              {
+                "round": 3,
+                "value": 36
+              },
+              {
+                "round": 4,
+                "value": null
+              },
+              {
+                "round": 5,
+                "value": null
+              },
+              {
+                "round": 6,
+                "value": null
+              },
+              {
+                "round": 7,
+                "value": null
+              },
+              {
+                "round": 8,
+                "value": null
+              },
+              {
+                "round": 9,
+                "value": null
+              },
+              {
+                "round": 10,
+                "value": null
+              },
+              {
+                "round": 11,
+                "value": null
+              },
+              {
+                "round": 12,
+                "value": null
+              },
+              {
+                "round": 13,
+                "value": null
+              }
+            ],
+            "total": 113,
+            "bonus": 35
+          },
+          {
+            "player_id": "p_dov",
+            "cells": [
+              {
+                "round": 1,
+                "value": 19
+              },
+              {
+                "round": 2,
+                "value": 29
+              },
+              {
+                "round": 3,
+                "value": 39
+              },
+              {
+                "round": 4,
+                "value": null
+              },
+              {
+                "round": 5,
+                "value": null
+              },
+              {
+                "round": 6,
+                "value": null
+              },
+              {
+                "round": 7,
+                "value": null
+              },
+              {
+                "round": 8,
+                "value": null
+              },
+              {
+                "round": 9,
+                "value": null
+              },
+              {
+                "round": 10,
+                "value": null
+              },
+              {
+                "round": 11,
+                "value": null
+              },
+              {
+                "round": 12,
+                "value": null
+              },
+              {
+                "round": 13,
+                "value": null
+              }
+            ],
+            "total": 122,
+            "bonus": 35
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_dov"
+          ],
+          "tied": false,
+          "value": 122
+        },
+        "win_condition": "highest",
+        "target": null,
+        "bonus": {
+          "p_ana": 35,
+          "p_bram": 35,
+          "p_cyd": 35,
+          "p_dov": 35
+        },
+        "bonus_active": true,
+        "bonus_note": null
+      }
+    },
+    "5": {
+      "config": {
+        "round_count": 13,
+        "round_labels": "Aces,Twos,Threes,Fours,Fives,Sixes,Three of a kind,Four of a kind,Full house,Small straight,Large straight,Yahtzee,Chance",
+        "bonus_above_63": true
+      },
+      "result": {
+        "winners": [
+          "p_eli"
+        ],
+        "final_scores": {
+          "p_ana": 100,
+          "p_bram": 104,
+          "p_cyd": 113,
+          "p_dov": 122,
+          "p_eli": 131
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "yahtzee",
+          "title": "Yahtzee",
+          "winners": [
+            "p_eli"
+          ],
+          "final_scores": {
+            "p_ana": 100,
+            "p_bram": 104,
+            "p_cyd": 113,
+            "p_dov": 122,
+            "p_eli": 131
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_eli": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              },
+              {
+                "round": 4,
+                "value": null
+              },
+              {
+                "round": 5,
+                "value": null
+              },
+              {
+                "round": 6,
+                "value": null
+              },
+              {
+                "round": 7,
+                "value": null
+              },
+              {
+                "round": 8,
+                "value": null
+              },
+              {
+                "round": 9,
+                "value": null
+              },
+              {
+                "round": 10,
+                "value": null
+              },
+              {
+                "round": 11,
+                "value": null
+              },
+              {
+                "round": 12,
+                "value": null
+              },
+              {
+                "round": 13,
+                "value": null
+              }
+            ],
+            "total": 100,
+            "bonus": 35
+          },
+          {
+            "player_id": "p_bram",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              },
+              {
+                "round": 4,
+                "value": null
+              },
+              {
+                "round": 5,
+                "value": null
+              },
+              {
+                "round": 6,
+                "value": null
+              },
+              {
+                "round": 7,
+                "value": null
+              },
+              {
+                "round": 8,
+                "value": null
+              },
+              {
+                "round": 9,
+                "value": null
+              },
+              {
+                "round": 10,
+                "value": null
+              },
+              {
+                "round": 11,
+                "value": null
+              },
+              {
+                "round": 12,
+                "value": null
+              },
+              {
+                "round": 13,
+                "value": null
+              }
+            ],
+            "total": 104,
+            "bonus": 35
+          },
+          {
+            "player_id": "p_cyd",
+            "cells": [
+              {
+                "round": 1,
+                "value": 16
+              },
+              {
+                "round": 2,
+                "value": 26
+              },
+              {
+                "round": 3,
+                "value": 36
+              },
+              {
+                "round": 4,
+                "value": null
+              },
+              {
+                "round": 5,
+                "value": null
+              },
+              {
+                "round": 6,
+                "value": null
+              },
+              {
+                "round": 7,
+                "value": null
+              },
+              {
+                "round": 8,
+                "value": null
+              },
+              {
+                "round": 9,
+                "value": null
+              },
+              {
+                "round": 10,
+                "value": null
+              },
+              {
+                "round": 11,
+                "value": null
+              },
+              {
+                "round": 12,
+                "value": null
+              },
+              {
+                "round": 13,
+                "value": null
+              }
+            ],
+            "total": 113,
+            "bonus": 35
+          },
+          {
+            "player_id": "p_dov",
+            "cells": [
+              {
+                "round": 1,
+                "value": 19
+              },
+              {
+                "round": 2,
+                "value": 29
+              },
+              {
+                "round": 3,
+                "value": 39
+              },
+              {
+                "round": 4,
+                "value": null
+              },
+              {
+                "round": 5,
+                "value": null
+              },
+              {
+                "round": 6,
+                "value": null
+              },
+              {
+                "round": 7,
+                "value": null
+              },
+              {
+                "round": 8,
+                "value": null
+              },
+              {
+                "round": 9,
+                "value": null
+              },
+              {
+                "round": 10,
+                "value": null
+              },
+              {
+                "round": 11,
+                "value": null
+              },
+              {
+                "round": 12,
+                "value": null
+              },
+              {
+                "round": 13,
+                "value": null
+              }
+            ],
+            "total": 122,
+            "bonus": 35
+          },
+          {
+            "player_id": "p_eli",
+            "cells": [
+              {
+                "round": 1,
+                "value": 22
+              },
+              {
+                "round": 2,
+                "value": 32
+              },
+              {
+                "round": 3,
+                "value": 42
+              },
+              {
+                "round": 4,
+                "value": null
+              },
+              {
+                "round": 5,
+                "value": null
+              },
+              {
+                "round": 6,
+                "value": null
+              },
+              {
+                "round": 7,
+                "value": null
+              },
+              {
+                "round": 8,
+                "value": null
+              },
+              {
+                "round": 9,
+                "value": null
+              },
+              {
+                "round": 10,
+                "value": null
+              },
+              {
+                "round": 11,
+                "value": null
+              },
+              {
+                "round": 12,
+                "value": null
+              },
+              {
+                "round": 13,
+                "value": null
+              }
+            ],
+            "total": 131,
+            "bonus": 35
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_eli"
+          ],
+          "tied": false,
+          "value": 131
+        },
+        "win_condition": "highest",
+        "target": null,
+        "bonus": {
+          "p_ana": 35,
+          "p_bram": 35,
+          "p_cyd": 35,
+          "p_dov": 35,
+          "p_eli": 35
+        },
+        "bonus_active": true,
+        "bonus_note": null
+      }
+    }
+  },
+  "mtg_commander": {
+    "2": {
+      "config": {
+        "starting_life": 40,
+        "commander_damage": true,
+        "poison": true,
+        "all_eliminated": "most_life"
+      },
+      "result": {
+        "winners": [
+          "p_ana"
+        ],
+        "final_scores": {
+          "p_ana": 32,
+          "p_bram": 40
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "mtg_commander",
+          "title": "Commander",
+          "winners": [
+            "p_ana"
+          ],
+          "final_scores": {
+            "p_ana": 32,
+            "p_bram": 40
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "tracks": [
+          "life",
+          "poison",
+          "commander"
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 32,
+                "from_template": false
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_bram",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 40,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 10,
+                "from_template": false
+              },
+              {
+                "name": "commander",
+                "value": 7,
+                "from_template": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "4": {
+      "config": {
+        "starting_life": 40,
+        "commander_damage": true,
+        "poison": true,
+        "all_eliminated": "most_life"
+      },
+      "result": {
+        "winners": [
+          "p_ana",
+          "p_dov"
+        ],
+        "final_scores": {
+          "p_ana": 32,
+          "p_bram": 40,
+          "p_cyd": -1,
+          "p_dov": 40
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "mtg_commander",
+          "title": "Commander",
+          "winners": [
+            "p_ana",
+            "p_dov"
+          ],
+          "final_scores": {
+            "p_ana": 32,
+            "p_bram": 40,
+            "p_cyd": -1,
+            "p_dov": 40
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "tracks": [
+          "life",
+          "poison",
+          "commander"
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 32,
+                "from_template": false
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_bram",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 40,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 10,
+                "from_template": false
+              },
+              {
+                "name": "commander",
+                "value": 7,
+                "from_template": false
+              }
+            ]
+          },
+          {
+            "player_id": "p_cyd",
+            "tracks": [
+              {
+                "name": "life",
+                "value": -1,
+                "from_template": false
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_dov",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 40,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "5": {
+      "config": {
+        "starting_life": 40,
+        "commander_damage": true,
+        "poison": true,
+        "all_eliminated": "most_life"
+      },
+      "result": {
+        "winners": [
+          "p_ana",
+          "p_dov",
+          "p_eli"
+        ],
+        "final_scores": {
+          "p_ana": 32,
+          "p_bram": 40,
+          "p_cyd": -1,
+          "p_dov": 40,
+          "p_eli": 40
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "mtg_commander",
+          "title": "Commander",
+          "winners": [
+            "p_ana",
+            "p_dov",
+            "p_eli"
+          ],
+          "final_scores": {
+            "p_ana": 32,
+            "p_bram": 40,
+            "p_cyd": -1,
+            "p_dov": 40,
+            "p_eli": 40
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_eli": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "tracks": [
+          "life",
+          "poison",
+          "commander"
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 32,
+                "from_template": false
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_bram",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 40,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 10,
+                "from_template": false
+              },
+              {
+                "name": "commander",
+                "value": 7,
+                "from_template": false
+              }
+            ]
+          },
+          {
+            "player_id": "p_cyd",
+            "tracks": [
+              {
+                "name": "life",
+                "value": -1,
+                "from_template": false
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_dov",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 40,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_eli",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 40,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "wingspan": {
+    "2": {
+      "config": {
+        "categories": "food,eggs,birds,end_round",
+        "round_count": 4
+      },
+      "result": {
+        "winners": [
+          "p_bram"
+        ],
+        "final_scores": {
+          "p_ana": 21,
+          "p_bram": 42
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "wingspan",
+          "title": "Wingspan",
+          "winners": [
+            "p_bram"
+          ],
+          "final_scores": {
+            "p_ana": 21,
+            "p_bram": 42
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "categories": [
+          "food",
+          "eggs",
+          "birds",
+          "end_round_1",
+          "end_round_2",
+          "end_round_3",
+          "end_round_4"
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "values": {
+              "food": 3,
+              "eggs": 3,
+              "birds": 3,
+              "end_round_1": 3,
+              "end_round_2": 3,
+              "end_round_3": 3,
+              "end_round_4": 3
+            },
+            "total": 21
+          },
+          {
+            "player_id": "p_bram",
+            "values": {
+              "food": 6,
+              "eggs": 6,
+              "birds": 6,
+              "end_round_1": 6,
+              "end_round_2": 6,
+              "end_round_3": 6,
+              "end_round_4": 6
+            },
+            "total": 42
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_bram"
+          ],
+          "tied": false,
+          "value": 42
+        }
+      }
+    },
+    "4": {
+      "config": {
+        "categories": "food,eggs,birds,end_round",
+        "round_count": 4
+      },
+      "result": {
+        "winners": [
+          "p_dov"
+        ],
+        "final_scores": {
+          "p_ana": 21,
+          "p_bram": 42,
+          "p_cyd": 63,
+          "p_dov": 84
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "wingspan",
+          "title": "Wingspan",
+          "winners": [
+            "p_dov"
+          ],
+          "final_scores": {
+            "p_ana": 21,
+            "p_bram": 42,
+            "p_cyd": 63,
+            "p_dov": 84
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "categories": [
+          "food",
+          "eggs",
+          "birds",
+          "end_round_1",
+          "end_round_2",
+          "end_round_3",
+          "end_round_4"
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "values": {
+              "food": 3,
+              "eggs": 3,
+              "birds": 3,
+              "end_round_1": 3,
+              "end_round_2": 3,
+              "end_round_3": 3,
+              "end_round_4": 3
+            },
+            "total": 21
+          },
+          {
+            "player_id": "p_bram",
+            "values": {
+              "food": 6,
+              "eggs": 6,
+              "birds": 6,
+              "end_round_1": 6,
+              "end_round_2": 6,
+              "end_round_3": 6,
+              "end_round_4": 6
+            },
+            "total": 42
+          },
+          {
+            "player_id": "p_cyd",
+            "values": {
+              "food": 9,
+              "eggs": 9,
+              "birds": 9,
+              "end_round_1": 9,
+              "end_round_2": 9,
+              "end_round_3": 9,
+              "end_round_4": 9
+            },
+            "total": 63
+          },
+          {
+            "player_id": "p_dov",
+            "values": {
+              "food": 12,
+              "eggs": 12,
+              "birds": 12,
+              "end_round_1": 12,
+              "end_round_2": 12,
+              "end_round_3": 12,
+              "end_round_4": 12
+            },
+            "total": 84
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_dov"
+          ],
+          "tied": false,
+          "value": 84
+        }
+      }
+    },
+    "5": {
+      "config": {
+        "categories": "food,eggs,birds,end_round",
+        "round_count": 4
+      },
+      "result": {
+        "winners": [
+          "p_eli"
+        ],
+        "final_scores": {
+          "p_ana": 21,
+          "p_bram": 42,
+          "p_cyd": 63,
+          "p_dov": 84,
+          "p_eli": 105
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "wingspan",
+          "title": "Wingspan",
+          "winners": [
+            "p_eli"
+          ],
+          "final_scores": {
+            "p_ana": 21,
+            "p_bram": 42,
+            "p_cyd": 63,
+            "p_dov": 84,
+            "p_eli": 105
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_eli": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "categories": [
+          "food",
+          "eggs",
+          "birds",
+          "end_round_1",
+          "end_round_2",
+          "end_round_3",
+          "end_round_4"
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "values": {
+              "food": 3,
+              "eggs": 3,
+              "birds": 3,
+              "end_round_1": 3,
+              "end_round_2": 3,
+              "end_round_3": 3,
+              "end_round_4": 3
+            },
+            "total": 21
+          },
+          {
+            "player_id": "p_bram",
+            "values": {
+              "food": 6,
+              "eggs": 6,
+              "birds": 6,
+              "end_round_1": 6,
+              "end_round_2": 6,
+              "end_round_3": 6,
+              "end_round_4": 6
+            },
+            "total": 42
+          },
+          {
+            "player_id": "p_cyd",
+            "values": {
+              "food": 9,
+              "eggs": 9,
+              "birds": 9,
+              "end_round_1": 9,
+              "end_round_2": 9,
+              "end_round_3": 9,
+              "end_round_4": 9
+            },
+            "total": 63
+          },
+          {
+            "player_id": "p_dov",
+            "values": {
+              "food": 12,
+              "eggs": 12,
+              "birds": 12,
+              "end_round_1": 12,
+              "end_round_2": 12,
+              "end_round_3": 12,
+              "end_round_4": 12
+            },
+            "total": 84
+          },
+          {
+            "player_id": "p_eli",
+            "values": {
+              "food": 15,
+              "eggs": 15,
+              "birds": 15,
+              "end_round_1": 15,
+              "end_round_2": 15,
+              "end_round_3": 15,
+              "end_round_4": 15
+            },
+            "total": 105
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_eli"
+          ],
+          "tied": false,
+          "value": 105
+        }
+      }
+    }
+  },
+  "seven_wonders": {
+    "2": {
+      "config": {
+        "categories": "military,science,guilds,wonders,gold,city",
+        "ages": 3
+      },
+      "result": {
+        "winners": [
+          "p_bram"
+        ],
+        "final_scores": {
+          "p_ana": 18,
+          "p_bram": 36
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "seven_wonders",
+          "title": "7 Wonders",
+          "winners": [
+            "p_bram"
+          ],
+          "final_scores": {
+            "p_ana": 18,
+            "p_bram": 36
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "categories": [
+          "military",
+          "science",
+          "guilds",
+          "wonders",
+          "gold",
+          "city"
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "values": {
+              "military": 3,
+              "science": 3,
+              "guilds": 3,
+              "wonders": 3,
+              "gold": 3,
+              "city": 3
+            },
+            "total": 18
+          },
+          {
+            "player_id": "p_bram",
+            "values": {
+              "military": 6,
+              "science": 6,
+              "guilds": 6,
+              "wonders": 6,
+              "gold": 6,
+              "city": 6
+            },
+            "total": 36
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_bram"
+          ],
+          "tied": false,
+          "value": 36
+        }
+      }
+    },
+    "4": {
+      "config": {
+        "categories": "military,science,guilds,wonders,gold,city",
+        "ages": 3
+      },
+      "result": {
+        "winners": [
+          "p_dov"
+        ],
+        "final_scores": {
+          "p_ana": 18,
+          "p_bram": 36,
+          "p_cyd": 54,
+          "p_dov": 72
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "seven_wonders",
+          "title": "7 Wonders",
+          "winners": [
+            "p_dov"
+          ],
+          "final_scores": {
+            "p_ana": 18,
+            "p_bram": 36,
+            "p_cyd": 54,
+            "p_dov": 72
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "categories": [
+          "military",
+          "science",
+          "guilds",
+          "wonders",
+          "gold",
+          "city"
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "values": {
+              "military": 3,
+              "science": 3,
+              "guilds": 3,
+              "wonders": 3,
+              "gold": 3,
+              "city": 3
+            },
+            "total": 18
+          },
+          {
+            "player_id": "p_bram",
+            "values": {
+              "military": 6,
+              "science": 6,
+              "guilds": 6,
+              "wonders": 6,
+              "gold": 6,
+              "city": 6
+            },
+            "total": 36
+          },
+          {
+            "player_id": "p_cyd",
+            "values": {
+              "military": 9,
+              "science": 9,
+              "guilds": 9,
+              "wonders": 9,
+              "gold": 9,
+              "city": 9
+            },
+            "total": 54
+          },
+          {
+            "player_id": "p_dov",
+            "values": {
+              "military": 12,
+              "science": 12,
+              "guilds": 12,
+              "wonders": 12,
+              "gold": 12,
+              "city": 12
+            },
+            "total": 72
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_dov"
+          ],
+          "tied": false,
+          "value": 72
+        }
+      }
+    },
+    "5": {
+      "config": {
+        "categories": "military,science,guilds,wonders,gold,city",
+        "ages": 3
+      },
+      "result": {
+        "winners": [
+          "p_eli"
+        ],
+        "final_scores": {
+          "p_ana": 18,
+          "p_bram": 36,
+          "p_cyd": 54,
+          "p_dov": 72,
+          "p_eli": 90
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "seven_wonders",
+          "title": "7 Wonders",
+          "winners": [
+            "p_eli"
+          ],
+          "final_scores": {
+            "p_ana": 18,
+            "p_bram": 36,
+            "p_cyd": 54,
+            "p_dov": 72,
+            "p_eli": 90
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_eli": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "categories": [
+          "military",
+          "science",
+          "guilds",
+          "wonders",
+          "gold",
+          "city"
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "values": {
+              "military": 3,
+              "science": 3,
+              "guilds": 3,
+              "wonders": 3,
+              "gold": 3,
+              "city": 3
+            },
+            "total": 18
+          },
+          {
+            "player_id": "p_bram",
+            "values": {
+              "military": 6,
+              "science": 6,
+              "guilds": 6,
+              "wonders": 6,
+              "gold": 6,
+              "city": 6
+            },
+            "total": 36
+          },
+          {
+            "player_id": "p_cyd",
+            "values": {
+              "military": 9,
+              "science": 9,
+              "guilds": 9,
+              "wonders": 9,
+              "gold": 9,
+              "city": 9
+            },
+            "total": 54
+          },
+          {
+            "player_id": "p_dov",
+            "values": {
+              "military": 12,
+              "science": 12,
+              "guilds": 12,
+              "wonders": 12,
+              "gold": 12,
+              "city": 12
+            },
+            "total": 72
+          },
+          {
+            "player_id": "p_eli",
+            "values": {
+              "military": 15,
+              "science": 15,
+              "guilds": 15,
+              "wonders": 15,
+              "gold": 15,
+              "city": 15
+            },
+            "total": 90
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_eli"
+          ],
+          "tied": false,
+          "value": 90
+        }
+      }
+    }
+  },
+  "freeform": {
+    "2": {
+      "config": {
+        "round_labels": "",
+        "delta_entry": false
+      },
+      "result": {
+        "winners": [
+          "p_bram"
+        ],
+        "final_scores": {
+          "p_ana": 65,
+          "p_bram": 69
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "freeform",
+          "title": "Freeform",
+          "winners": [
+            "p_bram"
+          ],
+          "final_scores": {
+            "p_ana": 65,
+            "p_bram": 69
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              }
+            ],
+            "total": 65,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_bram",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              }
+            ],
+            "total": 69,
+            "bonus": 0
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_bram"
+          ],
+          "tied": false,
+          "value": 69
+        },
+        "win_condition": "highest",
+        "target": null,
+        "bonus": {},
+        "bonus_active": false,
+        "bonus_note": null
+      }
+    },
+    "4": {
+      "config": {
+        "round_labels": "",
+        "delta_entry": false
+      },
+      "result": {
+        "winners": [
+          "p_dov"
+        ],
+        "final_scores": {
+          "p_ana": 65,
+          "p_bram": 69,
+          "p_cyd": 78,
+          "p_dov": 87
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "freeform",
+          "title": "Freeform",
+          "winners": [
+            "p_dov"
+          ],
+          "final_scores": {
+            "p_ana": 65,
+            "p_bram": 69,
+            "p_cyd": 78,
+            "p_dov": 87
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              }
+            ],
+            "total": 65,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_bram",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              }
+            ],
+            "total": 69,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_cyd",
+            "cells": [
+              {
+                "round": 1,
+                "value": 16
+              },
+              {
+                "round": 2,
+                "value": 26
+              },
+              {
+                "round": 3,
+                "value": 36
+              }
+            ],
+            "total": 78,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_dov",
+            "cells": [
+              {
+                "round": 1,
+                "value": 19
+              },
+              {
+                "round": 2,
+                "value": 29
+              },
+              {
+                "round": 3,
+                "value": 39
+              }
+            ],
+            "total": 87,
+            "bonus": 0
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_dov"
+          ],
+          "tied": false,
+          "value": 87
+        },
+        "win_condition": "highest",
+        "target": null,
+        "bonus": {},
+        "bonus_active": false,
+        "bonus_note": null
+      }
+    },
+    "5": {
+      "config": {
+        "round_labels": "",
+        "delta_entry": false
+      },
+      "result": {
+        "winners": [
+          "p_eli"
+        ],
+        "final_scores": {
+          "p_ana": 65,
+          "p_bram": 69,
+          "p_cyd": 78,
+          "p_dov": 87,
+          "p_eli": 96
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "freeform",
+          "title": "Freeform",
+          "winners": [
+            "p_eli"
+          ],
+          "final_scores": {
+            "p_ana": 65,
+            "p_bram": 69,
+            "p_cyd": 78,
+            "p_dov": 87,
+            "p_eli": 96
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_eli": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              }
+            ],
+            "total": 65,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_bram",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              }
+            ],
+            "total": 69,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_cyd",
+            "cells": [
+              {
+                "round": 1,
+                "value": 16
+              },
+              {
+                "round": 2,
+                "value": 26
+              },
+              {
+                "round": 3,
+                "value": 36
+              }
+            ],
+            "total": 78,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_dov",
+            "cells": [
+              {
+                "round": 1,
+                "value": 19
+              },
+              {
+                "round": 2,
+                "value": 29
+              },
+              {
+                "round": 3,
+                "value": 39
+              }
+            ],
+            "total": 87,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_eli",
+            "cells": [
+              {
+                "round": 1,
+                "value": 22
+              },
+              {
+                "round": 2,
+                "value": 32
+              },
+              {
+                "round": 3,
+                "value": 42
+              }
+            ],
+            "total": 96,
+            "bonus": 0
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_eli"
+          ],
+          "tied": false,
+          "value": 96
+        },
+        "win_condition": "highest",
+        "target": null,
+        "bonus": {},
+        "bonus_active": false,
+        "bonus_note": null
+      }
+    }
+  }
+}

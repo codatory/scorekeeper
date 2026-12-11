@@ -12,20 +12,19 @@
 
 import {
   ActiveGame,
-  Engines,
   EventType,
   EventTypes,
-  LIFE_TRACK,
   Phases,
-  POISON_LETHAL,
-  POISON_TRACK,
   RoundPhase,
   RoomState,
   ScoreEvent,
 } from '../domain/types'
-import { categoryTallyView, liveCounterView, roundLedgerView } from '../domain/derive'
-import { ohHellStandings, parseOhHellConfig, pickLeader } from '../domain/ohhell'
-import { GameTemplate, colorForIndex, configDefaults } from '../templates'
+import { ENGINE_SCORING, elementById, hasElement, initialPhaseFor } from '../elements'
+import { nextDealerIndex } from '../elements/dealer'
+import { eliminationWinners } from '../elements/elimination'
+import { leaderFor } from '../elements/win'
+import { GameTemplate, configDefaults, elementsFor } from '../templates'
+import { colorForIndex } from '../lib/colors'
 import { formatDelta } from '../lib/format'
 import { ulid } from '../sync/ulid'
 
@@ -122,7 +121,7 @@ export function startGame(
       participants: players,
       dealer_index: 0,
       current_round: 1,
-      round_phase: template.engine === Engines.BidAndTrick ? Phases.Bidding : Phases.Scoring,
+      round_phase: initialPhaseFor(template.elements),
       started_at: new Date().toISOString(),
     },
     `Started ${template.title}`,
@@ -131,71 +130,23 @@ export function startGame(
 }
 
 /**
- * The Commander elimination rule reads LIFE_TRACK/POISON_TRACK/POISON_LETHAL
- * from domain/types -- the same constants the boards and the television use, so
- * a view can never disagree with the ledger about what "out" means.
- */
-
-/**
- * Who won, by engine. The derived selectors already know each engine's win rule,
- * so the finish event only records the answer -- crediting the evening ledger is
- * the reducer's job, in both languages.
+ * Who won, by composition. The scoring element supplies the final scores, the
+ * win element ranks them under the game's declared direction and target, and the
+ * elimination element overrides the podium when the game tracks life. The finish
+ * event only records the answer -- crediting the evening ledger is the reducer's
+ * job, in both languages.
  */
 export function gameResult(game: ActiveGame): { winners: string[]; final_scores: Record<string, number> } {
-  const finalScores: Record<string, number> = {}
-  let winners: string[] = []
-
-  switch (game.engine) {
-    case Engines.BidAndTrick: {
-      const standings = ohHellStandings(game, parseOhHellConfig(game.config))
-      for (const row of standings) finalScores[row.player_id] = row.total
-      winners = leaders(standings.map((row) => ({ player_id: row.player_id, value: row.total })))
-      break
-    }
-    case Engines.LiveCounter: {
-      const view = liveCounterView(game)
-      const track = (row: (typeof view.rows)[number], name: string) =>
-        row.tracks.find((t) => t.name === name)?.value ?? 0
-      for (const row of view.rows) finalScores[row.player_id] = track(row, LIFE_TRACK)
-      // In a life game the survivors win. When everybody is out, the table's
-      // house rule decides: all_eliminated 'no_winners' credits nobody (a
-      // simultaneous elimination is not a win for whoever died last), and the
-      // default keeps the original rule -- whoever lasted with the most life
-      // did the least dying.
-      const alive = view.rows.filter(
-        (row) => track(row, LIFE_TRACK) > 0 && track(row, POISON_TRACK) < POISON_LETHAL,
-      )
-      if (alive.length > 0) {
-        winners =
-          alive.length < view.rows.length
-            ? alive.map((row) => row.player_id)
-            : leaders(view.rows.map((row) => ({ player_id: row.player_id, value: finalScores[row.player_id] ?? 0 })))
-      } else if (game.config.all_eliminated === 'no_winners') {
-        winners = []
-      } else {
-        winners = leaders(view.rows.map((row) => ({ player_id: row.player_id, value: finalScores[row.player_id] ?? 0 })))
-      }
-      break
-    }
-    case Engines.CategoryTally: {
-      const view = categoryTallyView(game)
-      for (const row of view.rows) finalScores[row.player_id] = row.total
-      winners = leaders(view.rows.map((row) => ({ player_id: row.player_id, value: row.total })))
-      break
-    }
-    default: {
-      const view = roundLedgerView(game)
-      for (const row of view.rows) finalScores[row.player_id] = row.total
-      winners = view.leader ? [...view.leader.player_ids] : []
-      break
-    }
+  const uses = elementsFor(game)
+  const scoring = elementById(ENGINE_SCORING[game.engine])
+  const final_scores = scoring?.scores?.(game) ?? {}
+  const entries = Object.entries(final_scores).map(([player_id, value]) => ({ player_id, value }))
+  const leader = leaderFor(entries, game.config)
+  const winners = leader ? [...leader.player_ids] : []
+  return {
+    winners: hasElement(uses, 'elimination') ? eliminationWinners(game, winners) : winners,
+    final_scores,
   }
-  return { winners, final_scores: finalScores }
-}
-
-function leaders(entries: { player_id: string; value: number }[]): string[] {
-  const leader = pickLeader(entries)
-  return leader ? [...leader.player_ids] : []
 }
 
 export function finishGame(game: ActiveGame, override?: Partial<ReturnType<typeof gameResult>>): Action {
@@ -244,11 +195,12 @@ export function setPhase(game: ActiveGame, phase: RoundPhase): Action {
 }
 
 export function nextRound(game: ActiveGame): Action {
+  const uses = elementsFor(game)
   const fields: Record<string, unknown> = { current_round: game.current_round + 1 }
-  if (game.engine === Engines.BidAndTrick) {
-    fields.round_phase = Phases.Bidding
-    fields.dealer_index = (game.dealer_index + 1) % Math.max(1, game.participants.length)
-  }
+  // A wagering round re-opens bidding and a rotating game passes the chip. Both
+  // come from the composition, so a game gets them by declaring the elements.
+  if (hasElement(uses, 'wagering')) fields.round_phase = initialPhaseFor(uses)
+  if (hasElement(uses, 'dealer')) fields.dealer_index = nextDealerIndex(game)
   return roundState(game, fields, `Round ${game.current_round + 1}`)
 }
 
@@ -267,8 +219,7 @@ export function goToRound(game: ActiveGame, round: number): Action {
 }
 
 export function rotateDealer(game: ActiveGame): Action {
-  const count = Math.max(1, game.participants.length)
-  return roundState(game, { dealer_index: (game.dealer_index + 1) % count }, 'Dealer passed')
+  return roundState(game, { dealer_index: nextDealerIndex(game) }, 'Dealer passed')
 }
 
 export function setCards(game: ActiveGame, cards: number): Action {
@@ -389,7 +340,7 @@ export function bumpTrack(state: RoomState, playerID: string, track: string, del
 }
 
 export function setTrack(state: RoomState, game: ActiveGame, playerID: string, track: string, value: number): Action {
-  const table = game.engine === Engines.CategoryTally ? game.categories : game.counters
+  const table = ENGINE_SCORING[game.engine] === 'categories' ? game.categories : game.counters
   const previous = table[playerID]?.[track] ?? 0
   return scoreWrite(
     EventTypes.ScoreSet,

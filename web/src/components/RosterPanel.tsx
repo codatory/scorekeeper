@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { RoomState } from '../domain/types'
-import { PLAYER_COLORS } from '../templates'
+import { PLAYER_COLORS } from '../lib/colors'
 import { addPlayer, renamePlayer, setPlayerActive, setPlayerColor, type Action } from '../state/actions'
 import { Button, PlayerToken, TextInput } from './ui'
 import { cx } from '../lib/cx'

@@ -13,7 +13,7 @@ import {
   useRef,
 } from 'react'
 import { create } from 'qrcode'
-import { PLAYER_COLORS } from '../templates'
+import { PLAYER_COLORS } from '../lib/colors'
 import { initials } from '../lib/format'
 import { cx } from '../lib/cx'
 

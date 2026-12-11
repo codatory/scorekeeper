@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Engines, RoomState, type EngineKind } from '../domain/types'
 import { TEMPLATES, configDefaults, templateById, type TemplateOption } from '../templates'
-import { cardProgression, parseOhHellConfig, roundCount } from '../domain/ohhell'
+import { minPlayersFor, previewFor } from '../elements'
 import { startGame, type Action } from '../state/actions'
 import { Button, Field, PlayerToken, Select, TextInput } from './ui'
 import { cx } from '../lib/cx'
@@ -45,15 +45,14 @@ export function GameSetup({
   )
   const setOption = (key: string, value: unknown) => setEdits((current) => ({ ...current, [key]: value }))
 
-  const preview = useMemo(() => {
-    if (template.engine !== Engines.BidAndTrick) return null
-    const parsed = parseOhHellConfig(config)
-    const rounds = roundCount(parsed)
-    const cards = cardProgression(parsed)
-    return `${rounds} round${rounds === 1 ? '' : 's'} · ${cards[0] ?? 0} to ${Math.max(...cards, 0)} cards`
-  }, [template.engine, config])
+  // Both the preview and the seat minimum come from the composition, so a new
+  // game never needs a branch in this form.
+  const preview = useMemo(
+    () => previewFor(template.elements, config, participants.length),
+    [template, config, participants.length],
+  )
 
-  const needs = template.engine === Engines.BidAndTrick ? 2 : 1
+  const needs = minPlayersFor(template.elements)
   const ready = participants.length >= needs
 
   const pick = (id: string) =>
@@ -141,7 +140,7 @@ export function GameSetup({
       </Button>
       {!ready ? (
         <p className="text-sm text-crimson">
-          {needs === 2 ? 'A wagering game needs at least two players.' : 'Add at least one player.'}
+          {needs > 1 ? `This game needs at least ${needs} players.` : 'Add at least one player.'}
         </p>
       ) : null}
     </div>
