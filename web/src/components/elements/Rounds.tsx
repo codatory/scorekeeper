@@ -34,6 +34,7 @@ export function LedgerTv({ state, game }: { state: RoomState; game: ActiveGame }
   return (
     <ScoreTable
       state={state}
+      config={game.config}
       variant="tv"
       columns={ledgerColumns(windowed, game.config)}
       rows={ledgerRows(windowed)}

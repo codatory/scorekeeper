@@ -81,7 +81,8 @@
         "title": "Rummy",
         "winners": ["p_ana"],
         "final_scores": { "p_ana": 9, "p_bram": 0 },
-        "finished_at": "2026-12-08T21:00:00Z"
+        "finished_at": "2026-12-08T21:00:00Z",
+        "teams": []
       }
     ],
     "active_game": null,

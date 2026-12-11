@@ -22,6 +22,7 @@ function cfg(overrides: Partial<WageringConfig> = {}): WageringConfig {
     round_progression: 'pyramid_up_down',
     max_cards: 5,
     card_counts: [],
+    fixed_rounds: 13,
     scoring_preset: 'classic_10_plus_bid',
     hook: true,
     zero_bid_bonus: 0,

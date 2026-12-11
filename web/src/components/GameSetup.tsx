@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react'
-import { Engines, RoomState, type EngineKind } from '../domain/types'
+import { Engines, RoomState, type EngineKind, type Team } from '../domain/types'
 import { TEMPLATES, configDefaults, templateById, type TemplateOption } from '../templates'
-import { minPlayersFor, previewFor } from '../elements'
+import { hasElement, minPlayersFor, previewFor } from '../elements'
+import { defaultTeams, teamSetupProblem } from '../elements/teams'
 import { startGame, type Action } from '../state/actions'
 import { Button, Field, PlayerToken, Select, TextInput } from './ui'
+import { TeamSetup } from './TeamSetup'
 import { cx } from '../lib/cx'
 
 // Keyed by the engine union, not string: a new engine with no label here is a
@@ -47,10 +49,24 @@ export function GameSetup({
   // Only the edits are state. Everything else follows the template and the seat
   // count, so a late arrival changes the hand size under an option nobody touched.
   const [edits, setEdits] = useState<Record<string, unknown>>({})
-  const config = useMemo(
-    () => ({ ...configDefaults(template, participants.length), ...edits }),
-    [template, participants.length, edits],
+  // A team game's partnerships are setup state too. Null means "the default
+  // across-the-table split for whoever is seated", so a late arrival or a seat
+  // move re-splits until the host actually edits a team.
+  const [teamDraft, setTeamDraft] = useState<Team[] | null>(null)
+  const usesTeams = hasElement(template.elements, 'teams')
+  const teams = useMemo(
+    () =>
+      (teamDraft ?? defaultTeams(seats)).map((team) => ({
+        ...team,
+        members: team.members.filter((id) => participants.includes(id)),
+      })),
+    [teamDraft, seats, participants],
   )
+  const config = useMemo(() => {
+    const base: Record<string, unknown> = { ...configDefaults(template, participants.length), ...edits }
+    if (usesTeams) base.teams = teams
+    return base
+  }, [template, participants.length, edits, usesTeams, teams])
   const setOption = (key: string, value: unknown) => setEdits((current) => ({ ...current, [key]: value }))
 
   // Both the preview and the seat minimum come from the composition, so a new
@@ -61,7 +77,8 @@ export function GameSetup({
   )
 
   const needs = minPlayersFor(template.elements)
-  const ready = participants.length >= needs
+  const teamProblem = usesTeams ? teamSetupProblem(teams, participants) : null
+  const ready = participants.length >= needs && teamProblem === null
 
   const pick = (id: string) =>
     setOut((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]))
@@ -89,6 +106,7 @@ export function GameSetup({
               onClick={() => {
                 setTemplateId(option.id)
                 setEdits({})
+                setTeamDraft(null)
               }}
               className={cx(
                 'card p-3 text-left transition',
@@ -175,6 +193,8 @@ export function GameSetup({
         )}
       </div>
 
+      {usesTeams ? <TeamSetup state={state} seats={seats} teams={teams} onChange={setTeamDraft} /> : null}
+
       <Button
         variant="primary"
         disabled={!ready}
@@ -187,7 +207,11 @@ export function GameSetup({
       </Button>
       {!ready ? (
         <p className="text-sm text-crimson">
-          {needs > 1 ? `This game needs at least ${needs} players.` : 'Add at least one player.'}
+          {participants.length < needs
+            ? needs > 1
+              ? `This game needs at least ${needs} players.`
+              : 'Add at least one player.'
+            : teamProblem}
         </p>
       ) : null}
     </div>

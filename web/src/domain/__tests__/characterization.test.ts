@@ -26,6 +26,7 @@ import { cardProgression, roundCount } from '../../elements/progression'
 import { roundLedgerView } from '../../elements/rounds'
 import { liveCounterView } from '../../elements/tracks'
 import { parseWageringConfig, wageringRoundView, wageringStandings } from '../../elements/wagering'
+import { defaultTeams, entityIds, teamsOf } from '../../elements/teams'
 import { gameResult } from '../../state/actions'
 
 const NAMES = ['Ana Bo', 'Bram Cai', 'Cyd Dee', 'Dov Eli', 'Eli Fox']
@@ -121,31 +122,37 @@ class Script {
     if (count > 2) this.emit(EventTypes.ScoreDelta, { player_id: IDS[2], track: 'life', delta: -1 })
   }
 
-  categories(game: ActiveGame, count: number): void {
+  categories(game: ActiveGame, seats: string[]): void {
     // Tap the categories the derived sheet actually shows, which is what the UI
     // writes -- a declared round count expands the round-bonus category.
     for (const category of categoryTallyView(game).categories) {
-      for (let i = 0; i < count; i++) {
-        this.emit(EventTypes.ScoreDelta, { player_id: IDS[i], track: category, delta: (i + 1) * 3 })
+      for (let i = 0; i < seats.length; i++) {
+        this.emit(EventTypes.ScoreDelta, { player_id: seats[i], track: category, delta: (i + 1) * 3 })
       }
     }
   }
 
-  ledger(count: number): void {
+  ledger(seats: string[]): void {
     for (let round = 1; round <= 3; round++) {
-      for (let i = 0; i < count; i++) {
-        this.emit(EventTypes.ScoreSet, { round, player_id: IDS[i], value: round * 10 + i * 3 })
+      for (let i = 0; i < seats.length; i++) {
+        this.emit(EventTypes.ScoreSet, { round, player_id: seats[i], value: round * 10 + i * 3 })
       }
     }
-    this.emit(EventTypes.ScoreDelta, { round: 2, player_id: IDS[0], delta: 5 })
+    this.emit(EventTypes.ScoreDelta, { round: 2, player_id: seats[0], delta: 5 })
     this.emit(EventTypes.RoundStateSet, { current_round: 3 })
   }
 }
 
 function capture(template: GameTemplate, count: number): Golden {
   const script = new Script(count)
-  const config = configDefaults(template, count)
+  const ids = IDS.slice(0, count)
+  // A team game's partnerships come from the setup editor, not from the
+  // composition's defaults, so the harness supplies the same across-the-table
+  // split the form starts with.
+  const usesTeams = template.elements.some((use) => use.id === 'teams')
+  const config = usesTeams ? { ...configDefaults(template, count), teams: defaultTeams(ids) } : configDefaults(template, count)
   const game = script.start(template, count, config)
+  const seats = entityIds(game)
 
   switch (template.engine) {
     case 'bid_and_trick':
@@ -155,10 +162,10 @@ function capture(template: GameTemplate, count: number): Golden {
       script.liveCounter(count)
       break
     case 'category_tally':
-      script.categories(game, count)
+      script.categories(game, seats)
       break
     default:
-      script.ledger(count)
+      script.ledger(seats)
   }
 
   const out: Golden = { config, result: { winners: [], final_scores: {} }, completed_games: null, evening_ledger: null }
@@ -187,6 +194,8 @@ function capture(template: GameTemplate, count: number): Golden {
     game_id: current.game_id,
     winners: out.result.winners,
     final_scores: out.result.final_scores,
+    // What finishGame sends: the composition is archived with the game.
+    teams: teamsOf(current.config),
     finished_at: '2026-12-11T13:00:00.000Z',
   })
   out.completed_games = script.state.completed_games

@@ -72,7 +72,7 @@ export function WageringBoard({ state, game, dispatch, readOnly }: BoardProps) {
 
       <RoundNav game={game} view={view} totalRounds={totalRounds} dispatch={dispatch} readOnly={readOnly} />
 
-      <StandingsPanel state={state} standings={standings} leader={leader} />
+      <StandingsPanel state={state} config={game.config} standings={standings} leader={leader} />
       <RoundHistory
         state={state}
         game={game}

@@ -63,11 +63,19 @@ export function normalizeState(state: RoomState): RoomState {
   for (let i = 0; i < state.completed_games.length; i++) {
     let game = state.completed_games[i]
     if (game == null) {
-      game = { game_id: '', template_id: '', title: '', winners: [], final_scores: {}, finished_at: '' }
+      game = { game_id: '', template_id: '', title: '', winners: [], final_scores: {}, finished_at: '', teams: [] }
       state.completed_games[i] = game
     }
     game.winners ??= []
     game.final_scores ??= {}
+    game.teams ??= []
+    for (let t = 0; t < game.teams.length; t++) {
+      // Go decodes a null entry into the zero Team value; mirror the repair so
+      // the two canonical forms stay identical.
+      const team = game.teams[t] ?? { id: '', name: '', color: '', members: [] }
+      team.members ??= []
+      game.teams[t] = team
+    }
   }
   const active = state.active_game
   if (active) {

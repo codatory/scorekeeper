@@ -19,10 +19,25 @@ export const OHHELL_PRESETS = [
   { value: 'penalty_for_miss', label: 'Penalty: 10 + bid, else −|bid − tricks|' },
 ] as const
 
-/** Derived from the labelled choices, so a legal preset always has a UI choice. */
-export type ScoringPreset = (typeof OHHELL_PRESETS)[number]['value']
+/**
+ * Spades scores the partnership, not the player: the team makes its combined
+ * bid or it does not, and a nil is a side bet worth ±100 either way. The preset
+ * therefore needs the team's combined bid and tricks, which `roundPoints` takes
+ * as an optional context -- a solo wagering game never passes one.
+ */
+export const SPADES_PRESET = { value: 'spades_nil', label: 'Spades: 10 × bid, nil ±100, bags' } as const
 
-const PRESETS: readonly ScoringPreset[] = OHHELL_PRESETS.map((preset) => preset.value)
+const ALL_PRESETS = [...OHHELL_PRESETS, SPADES_PRESET] as const
+
+/** Derived from the labelled choices, so a legal preset always has a UI choice. */
+export type ScoringPreset = (typeof ALL_PRESETS)[number]['value']
+
+const PRESETS: readonly ScoringPreset[] = ALL_PRESETS.map((preset) => preset.value)
+
+/** Spades' side bet and its bag penalty. House rules vary; these are the defaults. */
+export const SPADES_NIL_BONUS = 100
+export const SPADES_BAGS_PER_PENALTY = 10
+export const SPADES_BAG_PENALTY = 100
 
 /**
  * Each preset is a make/miss pair, which keeps the zero-bid bonus in one place
@@ -33,6 +48,14 @@ const PRESET_TABLE: Record<ScoringPreset, { make: (bid: number) => number; miss:
   classic_10_plus_2x_bid: { make: (bid) => 10 + 2 * bid, miss: () => 0 },
   squared_bid: { make: (bid) => 10 + bid * bid, miss: () => 0 },
   penalty_for_miss: { make: (bid) => 10 + bid, miss: (bid, tricks) => -Math.abs(bid - tricks) },
+  // Only reached without a team context (a solo game that picked the preset):
+  // the player is their own partnership.
+  spades_nil: { make: (bid) => 10 * bid, miss: (bid) => (bid === 0 ? -SPADES_NIL_BONUS : -10 * bid) },
+}
+
+/** Whether a preset scores the partnership and accumulates bags. */
+export function isTeamPreset(preset: ScoringPreset): boolean {
+  return preset === 'spades_nil'
 }
 
 export interface FormulaConfig {
@@ -51,14 +74,25 @@ export function parseFormula(config: Record<string, unknown> | undefined): Formu
   }
 }
 
+/** The partnership's combined bid and tricks, for a preset that scores the team. */
+export interface TeamRound {
+  bid: number
+  tricks: number
+}
+
 /**
  * Points for one player in one round, or null while the round is still being
  * filled in. A made 0 bid picks up the optional bonus.
+ *
+ * `team` is the partnership's combined bid and tricks. A team preset decides
+ * make/miss from it -- one member taking extra tricks can carry a partner who
+ * fell short -- while a nil stays the individual side bet it is.
  */
 export function roundPoints(
   bid: number | null | undefined,
   tricks: number | null | undefined,
   config: FormulaConfig,
+  team?: TeamRound,
 ): number | null {
   if (bid == null || tricks == null) return null
   // config may come from an API payload or stale storage rather than
@@ -66,6 +100,10 @@ export function roundPoints(
   const preset = Object.hasOwn(PRESET_TABLE, config.scoring_preset)
     ? PRESET_TABLE[config.scoring_preset]
     : PRESET_TABLE.classic_10_plus_bid
+  if (config.scoring_preset === 'spades_nil' && team) {
+    if (bid === 0) return tricks === 0 ? SPADES_NIL_BONUS : -SPADES_NIL_BONUS
+    return team.tricks >= team.bid ? 10 * bid : -10 * bid
+  }
   if (bid === tricks) {
     // config may come from an API payload or stale storage rather than
     // parseFormula: a missing or non-numeric bonus must not push NaN into
@@ -79,6 +117,11 @@ export function roundPoints(
 
 export function scoringPresetOption(): TemplateOption {
   return selectOption('scoring_preset', 'Scoring formula', 'classic_10_plus_bid', OHHELL_PRESETS)
+}
+
+/** The team wagering formula, for a game that scores the partnership. */
+export function teamScoringPresetOption(): TemplateOption {
+  return selectOption('scoring_preset', 'Scoring formula', 'spades_nil', [SPADES_PRESET])
 }
 
 export function zeroBidBonusOption(): TemplateOption {

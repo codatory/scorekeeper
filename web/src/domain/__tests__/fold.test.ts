@@ -121,6 +121,7 @@ describe('normalizeState', () => {
       winners: [],
       final_scores: {},
       finished_at: '',
+      teams: [],
     })
     expect(got.active_game?.rounds[0]).toEqual(newRoundData(1))
     expect(got.active_game?.counters.p_ana).toEqual({})
@@ -132,5 +133,22 @@ describe('normalizeState', () => {
     expect(() =>
       fold(got, [ev('01J000000000000000000000A', 1, EventTypes.ScoreDelta, { round: 1, player_id: 'p_ana', delta: 2 })]),
     ).not.toThrow()
+  })
+
+  it('repairs the archived composition one level down, like domain.Normalize', () => {
+    const raw = JSON.parse(`{
+      "completed_games": [
+        { "teams": null },
+        { "teams": [null, { "id": "t_north", "name": "North", "color": "navy", "members": null }] }
+      ]
+    }`) as RoomState
+
+    const got = normalizeState(raw)
+
+    expect(got.completed_games[0].teams).toEqual([])
+    expect(got.completed_games[1].teams).toEqual([
+      { id: '', name: '', color: '', members: [] },
+      { id: 't_north', name: 'North', color: 'navy', members: [] },
+    ])
   })
 })

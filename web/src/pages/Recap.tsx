@@ -104,6 +104,34 @@ export function RecapPage({ code }: { code: string }) {
           )}
         </section>
 
+        {recap.teams.length > 0 ? (
+          <section className="border-t border-rule px-5 py-4">
+            <h2 className="display mb-2 text-lg">Partnerships</h2>
+            <p className="mb-2 text-xs text-muted">
+              By who sat together, so a night that rotated partners still reads honestly.
+            </p>
+            <ol className="flex flex-col gap-1">
+              {[...recap.teams]
+                .sort((a, b) => b.wins - a.wins || b.games_played - a.games_played)
+                .map((row) => (
+                  <li key={row.key} className="ruled flex items-baseline gap-3 py-1.5 text-sm last:border-b-0">
+                    <span className="min-w-0 flex-1 truncate">
+                      <span className="font-medium">{row.name}</span>
+                      <span className="block text-xs text-muted">
+                        {row.members.map((id) => room.state.roster[id]?.name || id).join(' & ')}
+                      </span>
+                    </span>
+                    <span className="num text-right">
+                      {row.wins}&ndash;{row.losses}
+                      {row.draws > 0 ? `+${row.draws}` : ''}
+                      <span className="block text-xs text-muted">{row.games_played} played</span>
+                    </span>
+                  </li>
+                ))}
+            </ol>
+          </section>
+        ) : null}
+
         {recap.games.length > 0 ? (
           <section className="border-t border-rule px-5 py-4">
             <h2 className="display mb-2 text-lg">The games</h2>

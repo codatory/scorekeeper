@@ -55,6 +55,18 @@ type EveningStats struct {
 	GamesPlayed int `json:"games_played"`
 }
 
+// Team is one partnership archived with a finished team game. The evening ledger
+// credits individuals -- GAME_FINISHED winners are player ids, expanded from the
+// winning partnership by the client -- and the composition is kept so a rotating
+// partnership can be read back as its own record. Membership *during* play is
+// game config, which the reducer stores opaquely; only the archive is canonical.
+type Team struct {
+	ID      string   `json:"id"`
+	Name    string   `json:"name"`
+	Color   string   `json:"color"`
+	Members []string `json:"members"`
+}
+
 // CompletedGame is the compact archival record written by GAME_FINISHED.
 type CompletedGame struct {
 	GameID      string             `json:"game_id"`
@@ -63,6 +75,7 @@ type CompletedGame struct {
 	Winners     []string           `json:"winners"`
 	FinalScores map[string]float64 `json:"final_scores"`
 	FinishedAt  string             `json:"finished_at"`
+	Teams       []Team             `json:"teams"`
 }
 
 // RoundData is the raw per-round entry. Absent map keys mean "not entered yet",
@@ -172,6 +185,14 @@ func Normalize(s *RoomState) *RoomState {
 		}
 		if cg.FinalScores == nil {
 			cg.FinalScores = map[string]float64{}
+		}
+		if cg.Teams == nil {
+			cg.Teams = []Team{}
+		}
+		for i := range cg.Teams {
+			if cg.Teams[i].Members == nil {
+				cg.Teams[i].Members = []string{}
+			}
 		}
 	}
 	if g := s.ActiveGame; g != nil {

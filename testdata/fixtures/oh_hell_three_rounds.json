@@ -241,7 +241,8 @@
         "title": "Oh Hell!",
         "winners": ["p_bram"],
         "final_scores": { "p_ana": 9, "p_bram": 32, "p_cy": 8 },
-        "finished_at": "2026-12-08T21:40:00Z"
+        "finished_at": "2026-12-08T21:40:00Z",
+        "teams": []
       }
     ],
     "active_game": null,

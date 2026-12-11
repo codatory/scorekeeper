@@ -127,4 +127,5 @@ type gameFinishedPayload struct {
 	Winners     []string           `json:"winners"`
 	FinalScores map[string]float64 `json:"final_scores"`
 	FinishedAt  string             `json:"finished_at"`
+	Teams       []Team             `json:"teams"`
 }

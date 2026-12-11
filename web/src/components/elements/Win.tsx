@@ -4,7 +4,7 @@
 import type { RoomState } from '../../domain/types'
 import type { LedgerView } from '../../elements/rounds'
 import type { GameOverReport, Leader } from '../../elements/win'
-import { rosterName } from '../roster'
+import { entityName } from '../roster'
 
 export function WinHint({ view }: { view: LedgerView }) {
   return <span className="chip">{winHint(view)}</span>
@@ -16,12 +16,20 @@ function winHint(view: LedgerView): string {
   return 'Highest total wins'
 }
 
-export function LeaderChip({ state, leader }: { state: RoomState; leader: Leader | null }) {
+export function LeaderChip({
+  state,
+  config = {},
+  leader,
+}: {
+  state: RoomState
+  config?: Record<string, unknown>
+  leader: Leader | null
+}) {
   if (!leader) return null
   return (
     <span className="chip text-brass">
       {leader.tied ? 'Tied: ' : 'Leading: '}
-      {leader.player_ids.map((id) => rosterName(state, id)).join(', ')}
+      {leader.player_ids.map((id) => entityName(state, config, id)).join(', ')}
     </span>
   )
 }
@@ -30,9 +38,17 @@ export function LeaderChip({ state, leader }: { state: RoomState; leader: Leader
  * Detection, not an event: reaching the threshold ends play, but finishing is
  * still an explicit tap so two offline phones cannot race to credit the ledger.
  */
-export function GameOverBanner({ state, report }: { state: RoomState; report: GameOverReport | null }) {
+export function GameOverBanner({
+  state,
+  config = {},
+  report,
+}: {
+  state: RoomState
+  config?: Record<string, unknown>
+  report: GameOverReport | null
+}) {
   if (!report || !report.over) return null
-  const names = report.reached.map((id) => rosterName(state, id)).join(' and ')
+  const names = report.reached.map((id) => entityName(state, config, id)).join(' and ')
   return (
     <div role="status" className="card border-brass p-3 text-sm">
       <span className="font-medium">Game over at {report.threshold}</span> &mdash; {names} reached it. Finish the

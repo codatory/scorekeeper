@@ -26,8 +26,11 @@ import { Engines, Phases, type ActiveGame, type EngineKind } from '../../domain/
  */
 const FORM: Record<string, string[]> = {
   oh_hell: ['round_progression', 'max_cards', 'scoring_preset', 'hook', 'zero_bid_bonus'],
+  spades: ['round_progression', 'max_cards', 'fixed_rounds', 'scoring_preset', 'win_condition', 'game_over_at'],
   generic_round_ledger: ['win_condition', 'target_score', 'round_count', 'delta_entry'],
+  team_round_ledger: ['win_condition', 'target_score', 'round_count', 'delta_entry'],
   hearts: ['queen_of_spades', 'shoot_the_moon', 'win_condition', 'game_over_at'],
+  euchre: ['euchre_scoring', 'win_condition', 'game_over_at', 'round_count', 'delta_entry'],
   yahtzee: ['round_count', 'round_labels', 'bonus_above_63'],
   mtg_commander: ['starting_life', 'commander_damage', 'poison', 'all_eliminated'],
   life_counter: ['starting_life', 'quick_deltas', 'floor'],
@@ -150,7 +153,7 @@ describe('template defaults', () => {
 
   it('shares one round_count label across the templates that ask for one', () => {
     const labels = TEMPLATES.flatMap((t) => t.options.filter((o) => o.key === 'round_count').map((o) => o.label))
-    expect(labels).toHaveLength(3)
+    expect(labels).toHaveLength(5)
     expect(new Set(labels).size).toBe(1)
   })
 })

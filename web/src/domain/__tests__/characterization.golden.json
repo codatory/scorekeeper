@@ -29,7 +29,8 @@
             "p_ana": 11,
             "p_bram": 10
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -174,7 +175,8 @@
             "p_cyd": 20,
             "p_dov": 20
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -363,7 +365,8 @@
             "p_dov": 20,
             "p_eli": 20
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -528,6 +531,597 @@
       ]
     }
   },
+  "spades": {
+    "2": {
+      "config": {
+        "round_progression": "fixed",
+        "max_cards": 13,
+        "fixed_rounds": 13,
+        "scoring_preset": "spades_nil",
+        "win_condition": "highest",
+        "game_over_at": 500,
+        "teams": [
+          {
+            "id": "t_1",
+            "name": "Team 1",
+            "color": "burgundy",
+            "members": [
+              "p_ana"
+            ]
+          },
+          {
+            "id": "t_2",
+            "name": "Team 2",
+            "color": "navy",
+            "members": [
+              "p_bram"
+            ]
+          }
+        ]
+      },
+      "result": {
+        "winners": [
+          "p_bram"
+        ],
+        "final_scores": {
+          "p_ana": 20,
+          "p_bram": 90
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "spades",
+          "title": "Spades",
+          "winners": [
+            "p_bram"
+          ],
+          "final_scores": {
+            "p_ana": 20,
+            "p_bram": 90
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": [
+            {
+              "id": "t_1",
+              "name": "Team 1",
+              "color": "burgundy",
+              "members": [
+                "p_ana"
+              ]
+            },
+            {
+              "id": "t_2",
+              "name": "Team 2",
+              "color": "navy",
+              "members": [
+                "p_bram"
+              ]
+            }
+          ]
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "progression": [
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13
+      ],
+      "round_count": 13,
+      "round_view": {
+        "round": 2,
+        "cards": 13,
+        "dealer_id": "p_bram",
+        "phase": "scoring",
+        "entries": [
+          {
+            "player_id": "p_ana",
+            "bid": 1,
+            "tricks": 2,
+            "points": 10,
+            "made": false
+          },
+          {
+            "player_id": "p_bram",
+            "bid": 1,
+            "tricks": 0,
+            "points": -10,
+            "made": false
+          }
+        ],
+        "bids": {
+          "entered": 2,
+          "expected": 2,
+          "complete": true,
+          "sum": 2,
+          "cards": 13,
+          "matches": false
+        },
+        "tricks": {
+          "entered": 2,
+          "expected": 2,
+          "complete": true,
+          "sum": 2,
+          "cards": 13,
+          "matches": false
+        },
+        "hook": {
+          "enabled": true,
+          "dealer_id": "p_bram",
+          "cards": 13,
+          "other_bids": 1,
+          "forbidden_bid": 12,
+          "awaiting_dealer": false,
+          "all_bid": true,
+          "violated": false
+        }
+      },
+      "standings": [
+        {
+          "player_id": "t_1",
+          "total": 20,
+          "made": 2,
+          "missed": 0,
+          "scored_rounds": 2,
+          "bags": 1
+        },
+        {
+          "player_id": "t_2",
+          "total": 90,
+          "made": 1,
+          "missed": 1,
+          "scored_rounds": 2,
+          "bags": 0
+        }
+      ]
+    },
+    "4": {
+      "config": {
+        "round_progression": "fixed",
+        "max_cards": 13,
+        "fixed_rounds": 13,
+        "scoring_preset": "spades_nil",
+        "win_condition": "highest",
+        "game_over_at": 500,
+        "teams": [
+          {
+            "id": "t_1",
+            "name": "Team 1",
+            "color": "burgundy",
+            "members": [
+              "p_ana",
+              "p_cyd"
+            ]
+          },
+          {
+            "id": "t_2",
+            "name": "Team 2",
+            "color": "navy",
+            "members": [
+              "p_bram",
+              "p_dov"
+            ]
+          }
+        ]
+      },
+      "result": {
+        "winners": [
+          "p_bram",
+          "p_dov"
+        ],
+        "final_scores": {
+          "p_ana": 220,
+          "p_cyd": 220,
+          "p_bram": 290,
+          "p_dov": 290
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "spades",
+          "title": "Spades",
+          "winners": [
+            "p_bram",
+            "p_dov"
+          ],
+          "final_scores": {
+            "p_ana": 220,
+            "p_cyd": 220,
+            "p_bram": 290,
+            "p_dov": 290
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": [
+            {
+              "id": "t_1",
+              "name": "Team 1",
+              "color": "burgundy",
+              "members": [
+                "p_ana",
+                "p_cyd"
+              ]
+            },
+            {
+              "id": "t_2",
+              "name": "Team 2",
+              "color": "navy",
+              "members": [
+                "p_bram",
+                "p_dov"
+              ]
+            }
+          ]
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "progression": [
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13
+      ],
+      "round_count": 13,
+      "round_view": {
+        "round": 2,
+        "cards": 13,
+        "dealer_id": "p_bram",
+        "phase": "scoring",
+        "entries": [
+          {
+            "player_id": "p_ana",
+            "bid": 1,
+            "tricks": 2,
+            "points": 10,
+            "made": false
+          },
+          {
+            "player_id": "p_bram",
+            "bid": 1,
+            "tricks": 0,
+            "points": -10,
+            "made": false
+          },
+          {
+            "player_id": "p_cyd",
+            "bid": 0,
+            "tricks": 0,
+            "points": 100,
+            "made": true
+          },
+          {
+            "player_id": "p_dov",
+            "bid": 0,
+            "tricks": 0,
+            "points": 100,
+            "made": true
+          }
+        ],
+        "bids": {
+          "entered": 4,
+          "expected": 4,
+          "complete": true,
+          "sum": 2,
+          "cards": 13,
+          "matches": false
+        },
+        "tricks": {
+          "entered": 4,
+          "expected": 4,
+          "complete": true,
+          "sum": 2,
+          "cards": 13,
+          "matches": false
+        },
+        "hook": {
+          "enabled": true,
+          "dealer_id": "p_bram",
+          "cards": 13,
+          "other_bids": 1,
+          "forbidden_bid": 12,
+          "awaiting_dealer": false,
+          "all_bid": true,
+          "violated": false
+        }
+      },
+      "standings": [
+        {
+          "player_id": "t_1",
+          "total": 220,
+          "made": 2,
+          "missed": 0,
+          "scored_rounds": 2,
+          "bags": 1
+        },
+        {
+          "player_id": "t_2",
+          "total": 290,
+          "made": 1,
+          "missed": 1,
+          "scored_rounds": 2,
+          "bags": 0
+        }
+      ]
+    },
+    "5": {
+      "config": {
+        "round_progression": "fixed",
+        "max_cards": 13,
+        "fixed_rounds": 13,
+        "scoring_preset": "spades_nil",
+        "win_condition": "highest",
+        "game_over_at": 500,
+        "teams": [
+          {
+            "id": "t_1",
+            "name": "Team 1",
+            "color": "burgundy",
+            "members": [
+              "p_ana",
+              "p_cyd",
+              "p_eli"
+            ]
+          },
+          {
+            "id": "t_2",
+            "name": "Team 2",
+            "color": "navy",
+            "members": [
+              "p_bram",
+              "p_dov"
+            ]
+          }
+        ]
+      },
+      "result": {
+        "winners": [
+          "p_ana",
+          "p_cyd",
+          "p_eli"
+        ],
+        "final_scores": {
+          "p_ana": 420,
+          "p_cyd": 420,
+          "p_eli": 420,
+          "p_bram": 290,
+          "p_dov": 290
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "spades",
+          "title": "Spades",
+          "winners": [
+            "p_ana",
+            "p_cyd",
+            "p_eli"
+          ],
+          "final_scores": {
+            "p_ana": 420,
+            "p_cyd": 420,
+            "p_eli": 420,
+            "p_bram": 290,
+            "p_dov": 290
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": [
+            {
+              "id": "t_1",
+              "name": "Team 1",
+              "color": "burgundy",
+              "members": [
+                "p_ana",
+                "p_cyd",
+                "p_eli"
+              ]
+            },
+            {
+              "id": "t_2",
+              "name": "Team 2",
+              "color": "navy",
+              "members": [
+                "p_bram",
+                "p_dov"
+              ]
+            }
+          ]
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_eli": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "progression": [
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13,
+        13
+      ],
+      "round_count": 13,
+      "round_view": {
+        "round": 2,
+        "cards": 13,
+        "dealer_id": "p_bram",
+        "phase": "scoring",
+        "entries": [
+          {
+            "player_id": "p_ana",
+            "bid": 1,
+            "tricks": 2,
+            "points": 10,
+            "made": false
+          },
+          {
+            "player_id": "p_bram",
+            "bid": 1,
+            "tricks": 0,
+            "points": -10,
+            "made": false
+          },
+          {
+            "player_id": "p_cyd",
+            "bid": 0,
+            "tricks": 0,
+            "points": 100,
+            "made": true
+          },
+          {
+            "player_id": "p_dov",
+            "bid": 0,
+            "tricks": 0,
+            "points": 100,
+            "made": true
+          },
+          {
+            "player_id": "p_eli",
+            "bid": 0,
+            "tricks": 0,
+            "points": 100,
+            "made": true
+          }
+        ],
+        "bids": {
+          "entered": 5,
+          "expected": 5,
+          "complete": true,
+          "sum": 2,
+          "cards": 13,
+          "matches": false
+        },
+        "tricks": {
+          "entered": 5,
+          "expected": 5,
+          "complete": true,
+          "sum": 2,
+          "cards": 13,
+          "matches": false
+        },
+        "hook": {
+          "enabled": true,
+          "dealer_id": "p_bram",
+          "cards": 13,
+          "other_bids": 1,
+          "forbidden_bid": 12,
+          "awaiting_dealer": false,
+          "all_bid": true,
+          "violated": false
+        }
+      },
+      "standings": [
+        {
+          "player_id": "t_1",
+          "total": 420,
+          "made": 2,
+          "missed": 0,
+          "scored_rounds": 2,
+          "bags": 1
+        },
+        {
+          "player_id": "t_2",
+          "total": 290,
+          "made": 1,
+          "missed": 1,
+          "scored_rounds": 2,
+          "bags": 0
+        }
+      ]
+    }
+  },
   "generic_round_ledger": {
     "2": {
       "config": {
@@ -557,7 +1151,8 @@
             "p_ana": 65,
             "p_bram": 69
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -666,7 +1261,8 @@
             "p_cyd": 78,
             "p_dov": 87
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -827,7 +1423,8 @@
             "p_dov": 87,
             "p_eli": 96
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -980,6 +1577,485 @@
       }
     }
   },
+  "team_round_ledger": {
+    "2": {
+      "config": {
+        "win_condition": "highest",
+        "target_score": 500,
+        "round_count": 0,
+        "delta_entry": true,
+        "teams": [
+          {
+            "id": "t_1",
+            "name": "Team 1",
+            "color": "burgundy",
+            "members": [
+              "p_ana"
+            ]
+          },
+          {
+            "id": "t_2",
+            "name": "Team 2",
+            "color": "navy",
+            "members": [
+              "p_bram"
+            ]
+          }
+        ]
+      },
+      "result": {
+        "winners": [
+          "p_bram"
+        ],
+        "final_scores": {
+          "p_ana": 65,
+          "p_bram": 69
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "team_round_ledger",
+          "title": "Team Ledger",
+          "winners": [
+            "p_bram"
+          ],
+          "final_scores": {
+            "p_ana": 65,
+            "p_bram": 69
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": [
+            {
+              "id": "t_1",
+              "name": "Team 1",
+              "color": "burgundy",
+              "members": [
+                "p_ana"
+              ]
+            },
+            {
+              "id": "t_2",
+              "name": "Team 2",
+              "color": "navy",
+              "members": [
+                "p_bram"
+              ]
+            }
+          ]
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3
+        ],
+        "rows": [
+          {
+            "player_id": "t_1",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              }
+            ],
+            "total": 65,
+            "bonus": 0
+          },
+          {
+            "player_id": "t_2",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              }
+            ],
+            "total": 69,
+            "bonus": 0
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "t_2"
+          ],
+          "tied": false,
+          "value": 69
+        },
+        "win_condition": "highest",
+        "target": 500,
+        "bonus": {},
+        "bonus_active": false,
+        "bonus_note": null
+      }
+    },
+    "4": {
+      "config": {
+        "win_condition": "highest",
+        "target_score": 500,
+        "round_count": 0,
+        "delta_entry": true,
+        "teams": [
+          {
+            "id": "t_1",
+            "name": "Team 1",
+            "color": "burgundy",
+            "members": [
+              "p_ana",
+              "p_cyd"
+            ]
+          },
+          {
+            "id": "t_2",
+            "name": "Team 2",
+            "color": "navy",
+            "members": [
+              "p_bram",
+              "p_dov"
+            ]
+          }
+        ]
+      },
+      "result": {
+        "winners": [
+          "p_bram",
+          "p_dov"
+        ],
+        "final_scores": {
+          "p_ana": 65,
+          "p_cyd": 65,
+          "p_bram": 69,
+          "p_dov": 69
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "team_round_ledger",
+          "title": "Team Ledger",
+          "winners": [
+            "p_bram",
+            "p_dov"
+          ],
+          "final_scores": {
+            "p_ana": 65,
+            "p_cyd": 65,
+            "p_bram": 69,
+            "p_dov": 69
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": [
+            {
+              "id": "t_1",
+              "name": "Team 1",
+              "color": "burgundy",
+              "members": [
+                "p_ana",
+                "p_cyd"
+              ]
+            },
+            {
+              "id": "t_2",
+              "name": "Team 2",
+              "color": "navy",
+              "members": [
+                "p_bram",
+                "p_dov"
+              ]
+            }
+          ]
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3
+        ],
+        "rows": [
+          {
+            "player_id": "t_1",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              }
+            ],
+            "total": 65,
+            "bonus": 0
+          },
+          {
+            "player_id": "t_2",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              }
+            ],
+            "total": 69,
+            "bonus": 0
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "t_2"
+          ],
+          "tied": false,
+          "value": 69
+        },
+        "win_condition": "highest",
+        "target": 500,
+        "bonus": {},
+        "bonus_active": false,
+        "bonus_note": null
+      }
+    },
+    "5": {
+      "config": {
+        "win_condition": "highest",
+        "target_score": 500,
+        "round_count": 0,
+        "delta_entry": true,
+        "teams": [
+          {
+            "id": "t_1",
+            "name": "Team 1",
+            "color": "burgundy",
+            "members": [
+              "p_ana",
+              "p_cyd",
+              "p_eli"
+            ]
+          },
+          {
+            "id": "t_2",
+            "name": "Team 2",
+            "color": "navy",
+            "members": [
+              "p_bram",
+              "p_dov"
+            ]
+          }
+        ]
+      },
+      "result": {
+        "winners": [
+          "p_bram",
+          "p_dov"
+        ],
+        "final_scores": {
+          "p_ana": 65,
+          "p_cyd": 65,
+          "p_eli": 65,
+          "p_bram": 69,
+          "p_dov": 69
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "team_round_ledger",
+          "title": "Team Ledger",
+          "winners": [
+            "p_bram",
+            "p_dov"
+          ],
+          "final_scores": {
+            "p_ana": 65,
+            "p_cyd": 65,
+            "p_eli": 65,
+            "p_bram": 69,
+            "p_dov": 69
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": [
+            {
+              "id": "t_1",
+              "name": "Team 1",
+              "color": "burgundy",
+              "members": [
+                "p_ana",
+                "p_cyd",
+                "p_eli"
+              ]
+            },
+            {
+              "id": "t_2",
+              "name": "Team 2",
+              "color": "navy",
+              "members": [
+                "p_bram",
+                "p_dov"
+              ]
+            }
+          ]
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_eli": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3
+        ],
+        "rows": [
+          {
+            "player_id": "t_1",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              }
+            ],
+            "total": 65,
+            "bonus": 0
+          },
+          {
+            "player_id": "t_2",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              }
+            ],
+            "total": 69,
+            "bonus": 0
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "t_2"
+          ],
+          "tied": false,
+          "value": 69
+        },
+        "win_condition": "highest",
+        "target": 500,
+        "bonus": {},
+        "bonus_active": false,
+        "bonus_note": null
+      }
+    }
+  },
   "hearts": {
     "2": {
       "config": {
@@ -1009,7 +2085,8 @@
             "p_ana": 65,
             "p_bram": 69
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -1118,7 +2195,8 @@
             "p_cyd": 78,
             "p_dov": 87
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -1279,7 +2357,8 @@
             "p_dov": 87,
             "p_eli": 96
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -1432,6 +2511,488 @@
       }
     }
   },
+  "euchre": {
+    "2": {
+      "config": {
+        "euchre_scoring": "standard",
+        "win_condition": "highest",
+        "game_over_at": 10,
+        "round_count": 0,
+        "delta_entry": false,
+        "teams": [
+          {
+            "id": "t_1",
+            "name": "Team 1",
+            "color": "burgundy",
+            "members": [
+              "p_ana"
+            ]
+          },
+          {
+            "id": "t_2",
+            "name": "Team 2",
+            "color": "navy",
+            "members": [
+              "p_bram"
+            ]
+          }
+        ]
+      },
+      "result": {
+        "winners": [
+          "p_bram"
+        ],
+        "final_scores": {
+          "p_ana": 65,
+          "p_bram": 69
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "euchre",
+          "title": "Euchre",
+          "winners": [
+            "p_bram"
+          ],
+          "final_scores": {
+            "p_ana": 65,
+            "p_bram": 69
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": [
+            {
+              "id": "t_1",
+              "name": "Team 1",
+              "color": "burgundy",
+              "members": [
+                "p_ana"
+              ]
+            },
+            {
+              "id": "t_2",
+              "name": "Team 2",
+              "color": "navy",
+              "members": [
+                "p_bram"
+              ]
+            }
+          ]
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3
+        ],
+        "rows": [
+          {
+            "player_id": "t_1",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              }
+            ],
+            "total": 65,
+            "bonus": 0
+          },
+          {
+            "player_id": "t_2",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              }
+            ],
+            "total": 69,
+            "bonus": 0
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "t_2"
+          ],
+          "tied": false,
+          "value": 69
+        },
+        "win_condition": "highest",
+        "target": null,
+        "bonus": {},
+        "bonus_active": false,
+        "bonus_note": null
+      }
+    },
+    "4": {
+      "config": {
+        "euchre_scoring": "standard",
+        "win_condition": "highest",
+        "game_over_at": 10,
+        "round_count": 0,
+        "delta_entry": false,
+        "teams": [
+          {
+            "id": "t_1",
+            "name": "Team 1",
+            "color": "burgundy",
+            "members": [
+              "p_ana",
+              "p_cyd"
+            ]
+          },
+          {
+            "id": "t_2",
+            "name": "Team 2",
+            "color": "navy",
+            "members": [
+              "p_bram",
+              "p_dov"
+            ]
+          }
+        ]
+      },
+      "result": {
+        "winners": [
+          "p_bram",
+          "p_dov"
+        ],
+        "final_scores": {
+          "p_ana": 65,
+          "p_cyd": 65,
+          "p_bram": 69,
+          "p_dov": 69
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "euchre",
+          "title": "Euchre",
+          "winners": [
+            "p_bram",
+            "p_dov"
+          ],
+          "final_scores": {
+            "p_ana": 65,
+            "p_cyd": 65,
+            "p_bram": 69,
+            "p_dov": 69
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": [
+            {
+              "id": "t_1",
+              "name": "Team 1",
+              "color": "burgundy",
+              "members": [
+                "p_ana",
+                "p_cyd"
+              ]
+            },
+            {
+              "id": "t_2",
+              "name": "Team 2",
+              "color": "navy",
+              "members": [
+                "p_bram",
+                "p_dov"
+              ]
+            }
+          ]
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3
+        ],
+        "rows": [
+          {
+            "player_id": "t_1",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              }
+            ],
+            "total": 65,
+            "bonus": 0
+          },
+          {
+            "player_id": "t_2",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              }
+            ],
+            "total": 69,
+            "bonus": 0
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "t_2"
+          ],
+          "tied": false,
+          "value": 69
+        },
+        "win_condition": "highest",
+        "target": null,
+        "bonus": {},
+        "bonus_active": false,
+        "bonus_note": null
+      }
+    },
+    "5": {
+      "config": {
+        "euchre_scoring": "standard",
+        "win_condition": "highest",
+        "game_over_at": 10,
+        "round_count": 0,
+        "delta_entry": false,
+        "teams": [
+          {
+            "id": "t_1",
+            "name": "Team 1",
+            "color": "burgundy",
+            "members": [
+              "p_ana",
+              "p_cyd",
+              "p_eli"
+            ]
+          },
+          {
+            "id": "t_2",
+            "name": "Team 2",
+            "color": "navy",
+            "members": [
+              "p_bram",
+              "p_dov"
+            ]
+          }
+        ]
+      },
+      "result": {
+        "winners": [
+          "p_bram",
+          "p_dov"
+        ],
+        "final_scores": {
+          "p_ana": 65,
+          "p_cyd": 65,
+          "p_eli": 65,
+          "p_bram": 69,
+          "p_dov": 69
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "euchre",
+          "title": "Euchre",
+          "winners": [
+            "p_bram",
+            "p_dov"
+          ],
+          "final_scores": {
+            "p_ana": 65,
+            "p_cyd": 65,
+            "p_eli": 65,
+            "p_bram": 69,
+            "p_dov": 69
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": [
+            {
+              "id": "t_1",
+              "name": "Team 1",
+              "color": "burgundy",
+              "members": [
+                "p_ana",
+                "p_cyd",
+                "p_eli"
+              ]
+            },
+            {
+              "id": "t_2",
+              "name": "Team 2",
+              "color": "navy",
+              "members": [
+                "p_bram",
+                "p_dov"
+              ]
+            }
+          ]
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_eli": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3
+        ],
+        "rows": [
+          {
+            "player_id": "t_1",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              }
+            ],
+            "total": 65,
+            "bonus": 0
+          },
+          {
+            "player_id": "t_2",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              }
+            ],
+            "total": 69,
+            "bonus": 0
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "t_2"
+          ],
+          "tied": false,
+          "value": 69
+        },
+        "win_condition": "highest",
+        "target": null,
+        "bonus": {},
+        "bonus_active": false,
+        "bonus_note": null
+      }
+    }
+  },
   "yahtzee": {
     "2": {
       "config": {
@@ -1460,7 +3021,8 @@
             "p_ana": 100,
             "p_bram": 104
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -1661,7 +3223,8 @@
             "p_cyd": 113,
             "p_dov": 122
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -1996,7 +3559,8 @@
             "p_dov": 122,
             "p_eli": 131
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -2394,7 +3958,8 @@
             "p_ana": 32,
             "p_bram": 40
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -2495,7 +4060,8 @@
             "p_cyd": -1,
             "p_dov": 40
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -2652,7 +4218,8 @@
             "p_dov": 40,
             "p_eli": 40
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -2826,7 +4393,8 @@
             "p_ana": 32,
             "p_bram": 20
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -2928,7 +4496,8 @@
             "p_cyd": -1,
             "p_dov": 20
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -3086,7 +4655,8 @@
             "p_dov": 20,
             "p_eli": 20
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -3252,7 +4822,8 @@
           "title": "Boss Pool",
           "winners": [],
           "final_scores": {},
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -3318,7 +4889,8 @@
           "title": "Boss Pool",
           "winners": [],
           "final_scores": {},
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -3396,7 +4968,8 @@
           "title": "Boss Pool",
           "winners": [],
           "final_scores": {},
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -3491,7 +5064,8 @@
             "p_ana": 32,
             "p_bram": 0
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -3590,7 +5164,8 @@
             "p_cyd": -1,
             "p_dov": 0
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -3743,7 +5318,8 @@
             "p_dov": 0,
             "p_eli": 0
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -3916,7 +5492,8 @@
             "p_ana": 21,
             "p_bram": 42
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -4010,7 +5587,8 @@
             "p_cyd": 63,
             "p_dov": 84
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -4144,7 +5722,8 @@
             "p_dov": 84,
             "p_eli": 105
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -4293,7 +5872,8 @@
             "p_ana": 18,
             "p_bram": 36
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -4384,7 +5964,8 @@
             "p_cyd": 54,
             "p_dov": 72
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -4513,7 +6094,8 @@
             "p_dov": 72,
             "p_eli": 90
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -4656,7 +6238,8 @@
             "p_ana": 65,
             "p_bram": 69
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -4763,7 +6346,8 @@
             "p_cyd": 78,
             "p_dov": 87
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {
@@ -4922,7 +6506,8 @@
             "p_dov": 87,
             "p_eli": 96
           },
-          "finished_at": "2026-12-11T13:00:00.000Z"
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
         }
       ],
       "evening_ledger": {

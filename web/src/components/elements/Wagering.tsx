@@ -6,13 +6,14 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Phases, type ActiveGame, type RoomState, type RoundPhase } from '../../domain/types'
-import { roundPoints } from '../../elements/formula'
 import { roundCount } from '../../elements/progression'
 import {
   MAX_SHEET_BUTTONS,
   parseWageringConfig,
   remainingTricks,
+  seatRoundPoints,
   sheetChoices,
+  teamRoundResults,
   wageringRoundView,
   wageringStandings,
   type Checksum,
@@ -20,10 +21,11 @@ import {
   type WageringRoundView,
   type WageringStanding,
 } from '../../elements/wagering'
+import { entityIds, teamOfPlayer } from '../../elements/teams'
 import { leaderFor, type Leader } from '../../elements/win'
 import { formatScore } from '../../lib/format'
 import { cx } from '../../lib/cx'
-import { rosterColor, rosterName } from '../roster'
+import { entityColor, entityName, rosterColor, rosterName } from '../roster'
 import { Flash, TvPlayer, sizeFor } from '../tv'
 import { Button, DealerChip, Modal, PlayerToken } from '../ui'
 import type { Action } from '../../state/actions'
@@ -422,10 +424,12 @@ export function RoundNav({
 
 export function StandingsPanel({
   state,
+  config = {},
   standings,
   leader,
 }: {
   state: RoomState
+  config?: Record<string, unknown>
   standings: WageringStanding[]
   leader: Leader | null
 }) {
@@ -436,13 +440,14 @@ export function StandingsPanel({
         {standings.map((row) => (
           <li key={row.player_id} className="ruled flex items-center gap-3 py-2 last:border-b-0">
             <PlayerToken
-              name={rosterName(state, row.player_id)}
-              color={rosterColor(state, row.player_id)}
+              name={entityName(state, config, row.player_id)}
+              color={entityColor(state, config, row.player_id)}
               ring={leader?.player_ids.includes(row.player_id)}
             />
-            <span className="min-w-0 flex-1 truncate">{rosterName(state, row.player_id)}</span>
+            <span className="min-w-0 flex-1 truncate">{entityName(state, config, row.player_id)}</span>
             <span className="text-xs text-muted">
               {row.made} made{row.missed > 0 ? ` \u00b7 ${row.missed} missed` : ''}
+              {row.bags !== undefined ? ` \u00b7 ${row.bags} bags` : ''}
             </span>
             <span className="num w-14 text-right text-2xl font-semibold">{formatScore(row.total)}</span>
           </li>
@@ -475,15 +480,23 @@ export function RoundHistory({
   const rounds = tv ? game.rounds.slice(-6) : game.rounds
   if (rounds.length === 0) return null
 
+  // A partnership game's columns are the teams, and a team's round points come
+  // from the one fold that also carries the bag penalties -- not a recomputation
+  // of the round in isolation, which would miss the penalty it triggered.
+  const seats = entityIds(game)
+  const teamResults = new Map(
+    teamRoundResults(game, config).map((result) => [`${result.round}|${result.team_id}`, result.points]),
+  )
+
   const table = (
     <div className={tv ? 'overflow-x-auto' : 'mt-2 overflow-x-auto'}>
       <table className={cx('w-full border-collapse', tv ? 'text-xl' : 'text-sm')}>
         <thead>
           <tr className={tv ? 'text-muted' : undefined}>
             <th className={tv ? 'py-1 pr-3 text-left font-medium' : 'ruled pr-2 text-left font-medium'}>Rd</th>
-            {game.participants.map((id) => (
+            {seats.map((id) => (
               <th key={id} className={tv ? 'px-3 text-right font-medium' : 'ruled px-2 text-right font-medium'}>
-                {rosterName(state, id)}
+                {entityName(state, game.config, id)}
               </th>
             ))}
           </tr>
@@ -506,10 +519,11 @@ export function RoundHistory({
                 )}
                 {!tv && entry.cards != null ? <span className="text-xs text-muted"> &middot; {entry.cards}</span> : null}
               </td>
-              {game.participants.map((id) => {
+              {seats.map((id) => {
+                const teamPoints = teamResults.get(`${entry.round}|${id}`)
                 // Same stale-payload guard as the derived module: a round from an
                 // untrusted snapshot can be missing its field maps entirely.
-                const points = roundPoints(entry.bids?.[id] ?? null, entry.tricks?.[id] ?? null, config)
+                const points = teamPoints ?? seatRoundPoints(game, entry, id, config)
                 const blank = tv ? '\u00b7' : '\u2014'
                 return (
                   <td key={id} className={tv ? 'num px-3 text-right' : 'ruled num px-2 text-right'}>
@@ -546,6 +560,9 @@ export function BidTrickTable({
   standings: WageringStanding[]
 }) {
   const totals = new Map(standings.map((row) => [row.player_id, row]))
+  // In a partnership game the standings are keyed by team, so a player's Total
+  // column reads their team's -- the bid and tricks beside it stay their own.
+  const totalFor = (id: string) => totals.get(id) ?? totals.get(teamOfPlayer(game.config, id)?.id ?? '')
   const size = sizeFor(game.participants.length)
   return (
     <table className="w-full border-collapse">
@@ -560,7 +577,7 @@ export function BidTrickTable({
       </thead>
       <tbody>
         {view.entries.map((entry) => {
-          const standing = totals.get(entry.player_id)
+          const standing = totalFor(entry.player_id)
           return (
             <tr key={entry.player_id} className="border-t border-rule">
               <td className="py-3 pr-4">

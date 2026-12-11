@@ -490,6 +490,9 @@ func applyGameFinished(s *RoomState, ev ScoreEvent) error {
 			return fmt.Errorf("domain: GAME_FINISHED forbidden final_scores key %q", k)
 		}
 	}
+	if err := validateTeams(p.Teams); err != nil {
+		return err
+	}
 	if !claimLWW(s, "finish:"+g.GameID, ev.EventID) {
 		return nil
 	}
@@ -500,6 +503,15 @@ func applyGameFinished(s *RoomState, ev ScoreEvent) error {
 			scores[k] = v
 		}
 	}
+	teams := make([]Team, 0, len(p.Teams))
+	for _, team := range p.Teams {
+		teams = append(teams, Team{
+			ID:      team.ID,
+			Name:    team.Name,
+			Color:   team.Color,
+			Members: append([]string{}, team.Members...),
+		})
+	}
 	s.CompletedGames = append(s.CompletedGames, &CompletedGame{
 		GameID:      g.GameID,
 		TemplateID:  g.TemplateID,
@@ -507,6 +519,7 @@ func applyGameFinished(s *RoomState, ev ScoreEvent) error {
 		Winners:     winners,
 		FinalScores: scores,
 		FinishedAt:  p.FinishedAt,
+		Teams:       teams,
 	})
 
 	isWinner := make(map[string]bool, len(winners))
@@ -547,6 +560,38 @@ func applyGameFinished(s *RoomState, ev ScoreEvent) error {
 		}
 	}
 	s.ActiveGame = nil
+	return nil
+}
+
+// Table-scale bounds on the archived composition. A partnership game has a
+// handful of teams; an unbounded archive would grow every snapshot of the room.
+const (
+	maxArchivedTeams = 8
+	maxTeamMembers   = 16
+)
+
+// validateTeams checks the archived composition before the finish slot is
+// claimed, so a malformed archive cannot consume it and drop the corrected
+// finish that follows. A team id becomes a score-cell key during play, so it is
+// held to the same rule as a player id: non-empty, no prototype member, and no
+// ':' (which separates the components of every LWW path).
+func validateTeams(teams []Team) error {
+	if len(teams) > maxArchivedTeams {
+		return fmt.Errorf("domain: GAME_FINISHED accepts at most %d teams", maxArchivedTeams)
+	}
+	for _, team := range teams {
+		if team.ID == "" || forbiddenKey(team.ID) {
+			return fmt.Errorf("domain: GAME_FINISHED invalid team id %q", team.ID)
+		}
+		if len(team.Members) > maxTeamMembers {
+			return fmt.Errorf("domain: GAME_FINISHED team %q accepts at most %d members", team.ID, maxTeamMembers)
+		}
+		for _, member := range team.Members {
+			if member == "" || forbiddenKey(member) {
+				return fmt.Errorf("domain: GAME_FINISHED invalid team member %q", member)
+			}
+		}
+	}
 	return nil
 }
 

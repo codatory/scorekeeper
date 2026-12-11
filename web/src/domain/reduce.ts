@@ -14,6 +14,7 @@ import {
   RoundData,
   RoundPhase,
   ScoreEvent,
+  Team,
   newEveningStats,
   newRoundData,
 } from './types'
@@ -68,6 +69,8 @@ interface GameFinishedPayload {
   winners?: string[] | null
   final_scores?: Record<string, number> | null
   finished_at?: string
+  /** Untyped on purpose: the archive is validated shape-by-shape, as Go decodes it. */
+  teams?: unknown
 }
 
 /**
@@ -479,6 +482,64 @@ function applyRoundStateSet(state: RoomState, event: ScoreEvent): void {
   }
 }
 
+/**
+ * Table-scale bounds on the archived composition, mirroring maxArchivedTeams and
+ * maxTeamMembers in reduce.go. A partnership game has a handful of teams; an
+ * unbounded archive would grow every snapshot of the room.
+ */
+const MAX_ARCHIVED_TEAMS = 8
+const MAX_TEAM_MEMBERS = 16
+
+/**
+ * Validates the archived composition before the finish slot is claimed, so a
+ * malformed archive cannot consume it and drop the corrected finish that
+ * follows. A team id becomes a score-cell key during play, so it is held to the
+ * same rule as a player id: non-empty, no prototype member, no ':'.
+ */
+function validateTeams(raw: unknown): Team[] {
+  if (raw === undefined || raw === null) return []
+  if (!Array.isArray(raw)) throw new Error('domain: GAME_FINISHED teams wants an array')
+  if (raw.length > MAX_ARCHIVED_TEAMS) {
+    throw new Error(`domain: GAME_FINISHED accepts at most ${MAX_ARCHIVED_TEAMS} teams`)
+  }
+  return raw.map((entry) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new Error('domain: GAME_FINISHED invalid team')
+    }
+    const team = entry as Record<string, unknown>
+    const id = team.id
+    if (typeof id !== 'string' || id === '' || forbiddenKey(id)) {
+      throw new Error(`domain: GAME_FINISHED invalid team id ${JSON.stringify(id)}`)
+    }
+    for (const field of ['name', 'color'] as const) {
+      const value = team[field]
+      if (value !== undefined && value !== null && typeof value !== 'string') {
+        throw new Error(`domain: GAME_FINISHED team ${field} wants a string`)
+      }
+    }
+    const rawMembers = team.members
+    if (rawMembers !== undefined && rawMembers !== null && !Array.isArray(rawMembers)) {
+      throw new Error(`domain: GAME_FINISHED team ${JSON.stringify(id)} members wants an array`)
+    }
+    const members: string[] = []
+    for (const member of (rawMembers ?? []) as unknown[]) {
+      if (typeof member !== 'string' || member === '' || forbiddenKey(member)) {
+        throw new Error(`domain: GAME_FINISHED invalid team member ${JSON.stringify(member)}`)
+      }
+      members.push(member)
+    }
+    if (members.length > MAX_TEAM_MEMBERS) {
+      throw new Error(`domain: GAME_FINISHED team ${JSON.stringify(id)} accepts at most ${MAX_TEAM_MEMBERS} members`)
+    }
+    return {
+      id,
+      name: typeof team.name === 'string' ? team.name : '',
+      color: typeof team.color === 'string' ? team.color : '',
+      members,
+    }
+  })
+}
+
 function applyGameFinished(state: RoomState, event: ScoreEvent): void {
   const game = state.active_game
   if (!game) return
@@ -510,6 +571,7 @@ function applyGameFinished(state: RoomState, event: ScoreEvent): void {
       }
     }
   }
+  const teams = validateTeams(p.teams)
   if (!claimLWW(state, `finish:${game.game_id}`, event.event_id)) return
 
   const winners = [...rawWinners]
@@ -523,6 +585,7 @@ function applyGameFinished(state: RoomState, event: ScoreEvent): void {
     winners,
     final_scores: finalScores,
     finished_at: p.finished_at ?? '',
+    teams,
   }
   state.completed_games.push(archived)
 

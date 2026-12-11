@@ -12,11 +12,11 @@ import type { ActiveGame, EngineKind } from '../domain/types'
 import { composeDefaults, composeOptions, elementById, ENGINE_DEFAULTS, type ElementUse } from '../elements'
 import { categoriesOption, agesOption } from '../elements/categories'
 import { deathDirectionOption, deathThresholdOption } from '../elements/elimination'
-import { scoringPresetOption, zeroBidBonusOption } from '../elements/formula'
+import { scoringPresetOption, teamScoringPresetOption, zeroBidBonusOption } from '../elements/formula'
 import { hookOption } from '../elements/hook'
 import { queenOfSpadesOption, shootTheMoonOption } from '../elements/moon'
 import type { TemplateOption } from '../elements/options'
-import { maxCardsOption, roundProgressionOption } from '../elements/progression'
+import { fixedRoundsOption, maxCardsOption, roundProgressionOption } from '../elements/progression'
 import { deltaEntryOption, roundCountOption, roundLabelsOption } from '../elements/rounds'
 import {
   bossNameOption,
@@ -87,6 +87,67 @@ export const GENERIC_ROUND_LEDGER: GameTemplate = defineTemplate({
   elements: [
     { id: 'win' },
     { id: 'rounds', options: [roundCountOption(0, 0, 99, '0 means play it by ear.'), deltaEntryOption(true)] },
+  ],
+})
+
+/**
+ * Spades reuses the wagering round machinery with a different deal and a
+ * different formula: the partnership makes its combined bid, a nil is a side
+ * bet, and bags accumulate across rounds. Bids and tricks stay per player.
+ */
+export const SPADES: GameTemplate = defineTemplate({
+  id: 'spades',
+  title: 'Spades',
+  engine: 'bid_and_trick',
+  blurb: 'Partnerships bid together. Nil is a side bet; ten bags cost you 100.',
+  accent: '♠',
+  elements: [
+    { id: 'wagering' },
+    {
+      id: 'progression',
+      options: [roundProgressionOption(), maxCardsOption(), fixedRoundsOption()],
+      defaults: { round_progression: 'fixed', max_cards: 13, fixed_rounds: 13 },
+    },
+    { id: 'formula', options: [teamScoringPresetOption()], defaults: { scoring_preset: 'spades_nil' } },
+    { id: 'teams' },
+    { id: 'dealer' },
+    {
+      id: 'win',
+      options: [winConditionOption(WIN_DIRECTIONS), gameOverAtOption(500, 100, 2000)],
+      defaults: { win_condition: 'highest', game_over_at: 500 },
+    },
+  ],
+})
+
+/** Any partnership game scored by hand: Bridge-style, or the house rules you use. */
+export const TEAM_ROUND_LEDGER: GameTemplate = defineTemplate({
+  id: 'team_round_ledger',
+  title: 'Team Ledger',
+  engine: 'round_ledger',
+  blurb: 'Partnerships × rounds with running totals. Score the team, credit the players.',
+  elements: [
+    { id: 'teams' },
+    { id: 'win' },
+    { id: 'rounds', options: [roundCountOption(0, 0, 99, '0 means play it by ear.'), deltaEntryOption(true)] },
+  ],
+})
+
+export const EUCHRE: GameTemplate = defineTemplate({
+  id: 'euchre',
+  title: 'Euchre',
+  engine: 'round_ledger',
+  blurb: 'Partnerships take tricks. A march is 2, a loner 4, and being euchred gives them 2.',
+  accent: '♣',
+  elements: [
+    { id: 'teams' },
+    { id: 'euchre' },
+    {
+      id: 'win',
+      options: [winConditionOption(WIN_DIRECTIONS), gameOverAtOption(10, 5, 100)],
+      defaults: { win_condition: 'highest', game_over_at: 10 },
+    },
+    { id: 'rounds', options: [roundCountOption(0, 0, 99, '0 means play it by ear.'), deltaEntryOption(false)] },
+    { id: 'dealer' },
   ],
 })
 
@@ -229,8 +290,11 @@ export const FREEFORM: GameTemplate = defineTemplate({
 
 export const TEMPLATES: readonly GameTemplate[] = [
   OHHELL,
+  SPADES,
   GENERIC_ROUND_LEDGER,
+  TEAM_ROUND_LEDGER,
   HEARTS,
+  EUCHRE,
   YAHTZEE,
   MTG_COMMANDER,
   LIFE_COUNTER,

@@ -59,7 +59,8 @@
         "title": "Union",
         "winners": ["p_bram", "p_ana"],
         "final_scores": {},
-        "finished_at": ""
+        "finished_at": "",
+        "teams": []
       }
     ],
     "active_game": null,

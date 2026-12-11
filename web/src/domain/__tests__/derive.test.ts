@@ -12,6 +12,7 @@ function completedGame(game_id: string, finished_at: string): CompletedGame {
     winners: [],
     final_scores: { p_ana: 10 },
     finished_at,
+    teams: [],
   }
 }
 

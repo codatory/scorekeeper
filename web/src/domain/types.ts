@@ -63,6 +63,18 @@ export interface EveningStats {
   games_played: number
 }
 
+/**
+ * One partnership archived with a finished team game. Membership *during* play
+ * is game config, which the reducer stores opaquely; only the archive is
+ * canonical, so a rotating partnership can be read back after the game is gone.
+ */
+export interface Team {
+  id: string
+  name: string
+  color: string
+  members: string[]
+}
+
 export interface CompletedGame {
   game_id: string
   template_id: string
@@ -70,6 +82,7 @@ export interface CompletedGame {
   winners: string[]
   final_scores: Record<string, number>
   finished_at: string
+  teams: Team[]
 }
 
 /**

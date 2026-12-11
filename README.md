@@ -45,14 +45,17 @@ make build && ./bin/scorekeeper --listen :8080
 
 ## What you get
 
-Eleven templates, each a composition of reusable game elements over five engine
+Fourteen templates, each a composition of reusable game elements over five engine
 kinds, so the setup form is rendered from data rather than a per-game screen:
 
 | Template | Engine | |
 | --- | --- | --- |
 | Oh Hell! | bid & trick | Two-phase rounds, rotating dealer, the Hook rule, four scoring presets |
+| Spades | bid & trick | Partnerships bid together; nil is a side bet and ten bags cost 100 |
 | Round Ledger | round ledger | Players × rounds grid with running totals, a declared round count, win direction and target — Rummy, Scrabble, Golf |
+| Team Ledger | round ledger | The same grid for partnerships: score the team, credit the players |
 | Hearts | round ledger | Lowest total wins; one-tap shoot the moon; ends when anyone reaches the threshold |
+| Euchre | round ledger | A march is 2, a loner 4, being euchred gives them 2; first to 10 |
 | Yahtzee | round ledger | Thirteen named categories, +35 for 63 or more in the upper section |
 | Commander | live counter | Life taps plus commander and poison counters |
 | Life Counter | live counter | Any HP game: start value, quick-tap amounts, a floor and a death threshold |
@@ -68,7 +71,9 @@ Across every game:
   that order is the dealing order, and the dealer chip passes over a seat the
   game has already eliminated.
 - **An evening ledger** that survives switching games — wins, losses, draws and
-  games played carry over from Oh Hell into Commander.
+  games played carry over from Oh Hell into Commander. A team game credits the
+  individuals who won, and the recap also lists the partnerships by who sat
+  together, so rotating partners stays honest.
 - **Undo** as a compensating event rather than a deleted one, 25 deep, so the log
   stays append-only and the correction wins.
 - **Offline play.** Scores are applied optimistically, queued in an IndexedDB

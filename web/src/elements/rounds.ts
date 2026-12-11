@@ -12,6 +12,7 @@ import { intIn, labelList } from './config'
 import { own, ownNumber } from '../lib/own'
 import type { Element } from './index'
 import { numberOption, textOption, toggleOption, type TemplateOption } from './options'
+import { entityIds } from './teams'
 import { upperBonusReport } from './upperBonus'
 import { leaderFor, targetOf, winConditionOf, type Leader, type WinCondition } from './win'
 
@@ -71,9 +72,11 @@ export function roundLedgerView(game: ActiveGame): LedgerView {
   // One index instead of a find per cell: the grid is participants x rounds,
   // and a lookup each way was quadratic in the table size.
   const entryByRound = new Map(game.rounds.map((r) => [r.round, r]))
-  const bonusReport = upperBonusReport(game.config, game.rounds, game.participants, configured)
+  // A team game scores into team-id cells, so the grid rows are the partnerships.
+  const seats = entityIds(game)
+  const bonusReport = upperBonusReport(game.config, game.rounds, seats, configured)
 
-  const rows = game.participants.map((playerID) => {
+  const rows = seats.map((playerID) => {
     const cells = ordered.map((round) => {
       const entry = entryByRound.get(round)
       const value = entry ? ownNumber(entry.scores, playerID) : null

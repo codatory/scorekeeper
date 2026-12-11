@@ -1,6 +1,7 @@
 // Roster display, the one way, shared by every board and television view.
 
 import type { RoomState } from '../domain/types'
+import { teamById } from '../elements/teams'
 import { bossSeatOf } from '../elements/tracks'
 import { own } from '../lib/own'
 
@@ -20,16 +21,20 @@ export function rosterColor(state: RoomState, id: string): string | undefined {
 
 /**
  * A seat's display name, including a seat the table owns rather than a person:
- * a co-op boss pool is a config-declared counter with no roster row. One
- * definition for the phone and the wall, so neither prints a raw id.
+ * a partnership in a team game, or the shared counter a co-op game declared.
+ * One definition for the phone and the wall, so neither prints a raw id.
  */
 export function entityName(state: RoomState, config: Record<string, unknown>, id: string): string {
+  const team = teamById(config, id)
+  if (team) return team.name
   const boss = bossSeatOf(config)
   if (boss !== null && boss.id === id) return boss.name
   return rosterName(state, id)
 }
 
 export function entityColor(state: RoomState, config: Record<string, unknown>, id: string): string | undefined {
+  const team = teamById(config, id)
+  if (team) return team.color || undefined
   const boss = bossSeatOf(config)
   if (boss !== null && boss.id === id) return boss.color
   return rosterColor(state, id)

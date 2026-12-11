@@ -8,7 +8,7 @@ import type { ActiveGame, RoomState } from '../../domain/types'
 import { categoryTallyView, type CategoryRow, type CategoryView } from '../../elements/categories'
 import { formatScore } from '../../lib/format'
 import { cx } from '../../lib/cx'
-import { rosterName } from '../roster'
+import { entityName } from '../roster'
 import { ScoreTable } from './ScoreTable'
 
 /** Underscores are a config convention, not a word a player should read. */
@@ -27,11 +27,13 @@ export function categoryCell(row: CategoryRow | undefined, category: string): nu
 
 export function CategorySheet({
   state,
+  config = {},
   view,
   readOnly,
   onCell,
 }: {
   state: RoomState
+  config?: Record<string, unknown>
   view: CategoryView
   readOnly?: boolean
   onCell: (playerId: string, category: string) => void
@@ -52,7 +54,7 @@ export function CategorySheet({
                 if the roster and the derived view ever disagree. */}
             {view.rows.map((row) => (
               <th key={row.player_id} className="ruled px-2 text-right font-medium">
-                {rosterName(state, row.player_id)}
+                {entityName(state, config, row.player_id)}
               </th>
             ))}
           </tr>
@@ -106,6 +108,7 @@ export function CategoryTv({ state, game }: { state: RoomState; game: ActiveGame
   return (
     <ScoreTable
       state={state}
+      config={game.config}
       variant="tv"
       columns={view.categories.map((category) => ({
         key: category,

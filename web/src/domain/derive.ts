@@ -40,6 +40,50 @@ export function eveningStandings(state: RoomState): EveningStanding[] {
   })
 }
 
+export interface TeamRecord {
+  /** The composition's signature: sorted member ids, so a rotating partnership is its own row. */
+  key: string
+  name: string
+  members: string[]
+  wins: number
+  losses: number
+  draws: number
+  games_played: number
+}
+
+/**
+ * Wins and losses per partnership composition, read back from the archived
+ * teams. The individuals are already credited by the evening ledger -- winners
+ * are player ids -- so this is the extra record for a night that rotated
+ * partners: Ana with Bram is not Ana with Cy.
+ *
+ * A composition is keyed by its membership, not by its name: the same four
+ * hands calling themselves "North" in one game and "East" in the next are one
+ * record, and the most recent name is the one shown.
+ */
+export function teamRecords(state: RoomState): TeamRecord[] {
+  const byKey = new Map<string, TeamRecord>()
+  for (const game of state.completed_games) {
+    const winners = new Set(game.winners)
+    for (const team of game.teams ?? []) {
+      const members = [...team.members].sort()
+      if (members.length === 0) continue
+      const key = members.join('|')
+      let record = byKey.get(key)
+      if (!record) {
+        record = { key, name: team.name || key, members, wins: 0, losses: 0, draws: 0, games_played: 0 }
+        byKey.set(key, record)
+      }
+      record.name = team.name || record.name
+      record.games_played += 1
+      if (winners.size === 0) record.draws += 1
+      else if (members.every((id) => winners.has(id))) record.wins += 1
+      else record.losses += 1
+    }
+  }
+  return [...byKey.values()]
+}
+
 export interface RecapGame {
   game_id: string
   title: string
@@ -59,6 +103,8 @@ export interface NightRecap {
   /** Latest finish time in the log; null until a game ends. */
   finished_at: string | null
   standings: EveningStanding[]
+  /** Partnership records, empty for a night of solo games. */
+  teams: TeamRecord[]
   games: RecapGame[]
 }
 
@@ -88,6 +134,7 @@ export function nightRecap(state: RoomState): NightRecap {
     name: state.name,
     finished_at: finishes.length > 0 ? finishes[finishes.length - 1] : null,
     standings: eveningStandings(state),
+    teams: teamRecords(state),
     games,
   }
 }

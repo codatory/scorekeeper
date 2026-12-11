@@ -20,7 +20,8 @@
         "title": "Oh Hell!",
         "winners": ["p_ana"],
         "final_scores": { "p_ana": 31, "p_bram": 22 },
-        "finished_at": "2026-12-08T19:20:00Z"
+        "finished_at": "2026-12-08T19:20:00Z",
+        "teams": []
       }
     ],
     "active_game": {
@@ -124,7 +125,8 @@
         "title": "Oh Hell!",
         "winners": ["p_ana"],
         "final_scores": { "p_ana": 31, "p_bram": 22 },
-        "finished_at": "2026-12-08T19:20:00Z"
+        "finished_at": "2026-12-08T19:20:00Z",
+        "teams": []
       },
       {
         "game_id": "g_yahtzee_01",
@@ -132,7 +134,8 @@
         "title": "Yahtzee",
         "winners": ["p_bram"],
         "final_scores": { "p_ana": 97, "p_bram": 102 },
-        "finished_at": "2026-12-08T20:25:00Z"
+        "finished_at": "2026-12-08T20:25:00Z",
+        "teams": []
       }
     ],
     "active_game": null,

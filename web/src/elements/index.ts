@@ -14,12 +14,14 @@ import { Phases, type ActiveGame, type EngineKind, type RoundPhase } from '../do
 import { categories } from './categories'
 import { dealer } from './dealer'
 import { elimination } from './elimination'
+import { euchre } from './euchre'
 import { formula, zeroBid } from './formula'
 import { hook } from './hook'
 import { moon } from './moon'
 import type { TemplateOption } from './options'
 import { progression } from './progression'
 import { rounds } from './rounds'
+import { teams } from './teams'
 import { tracks } from './tracks'
 import { upperBonus } from './upperBonus'
 import { wagering } from './wagering'
@@ -68,6 +70,8 @@ export const ELEMENTS: readonly Element[] = [
   zeroBid,
   hook,
   dealer,
+  teams,
+  euchre,
   win,
   elimination,
   moon,

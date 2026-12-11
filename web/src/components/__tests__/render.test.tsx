@@ -4,16 +4,20 @@ import { applyEvent } from '../../domain/reduce'
 import { RoomState, newRoomState } from '../../domain/types'
 import {
   BOSS_POOL,
+  EUCHRE,
   GENERIC_ROUND_LEDGER,
   HEARTS,
   LIFE_COUNTER,
   MTG_COMMANDER,
   OHHELL,
   RACE_TO_TARGET,
+  SPADES,
   WINGSPAN,
   YAHTZEE,
   configDefaults,
 } from '../../templates'
+import { defaultTeams } from '../../elements/teams'
+import { TeamSetup } from '../TeamSetup'
 import * as A from '../../state/actions'
 import { Home } from '../../pages/Home'
 import { CategoryBoard } from '../engines/CategoryBoard'
@@ -343,5 +347,71 @@ describe('the parameterized counter', () => {
     )
     expect(html).toContain('20')
     expect(html).not.toContain('\u221210')
+  })
+})
+
+describe('partnerships', () => {
+  const teams = [
+    { id: 't_north', name: 'North', color: 'navy', members: ['p_ana', 'p_cy'] },
+    { id: 't_south', name: 'South', color: 'ochre', members: ['p_bram', 'p_dov'] },
+  ]
+
+  function four(): RoomState {
+    const state = newRoomState('K7M9')
+    for (const [id, name] of [['p_ana', 'Ana'], ['p_bram', 'Bram'], ['p_cy', 'Cy'], ['p_dov', 'Dov']]) {
+      applyEvent(state, {
+        event_id: `01JTEAM${id}`,
+        room_code: 'K7M9',
+        seq: 0,
+        actor_id: 'cli_me',
+        type: 'PLAYER_UPSERT',
+        payload: { player: { id, name, color: 'navy', active: true } },
+      })
+    }
+    return state
+  }
+
+  it('seats the teams on the ledger board and offers the deal', () => {
+    const state = four()
+    run(state, A.startGame(state, EUCHRE, state.player_order, { ...configDefaults(EUCHRE, 4), teams }))
+    const game = state.active_game!
+    run(state, A.setCell(state, game, 't_north', 1, 4))
+    const html = renderToStaticMarkup(<LedgerBoard state={state} game={game} dispatch={() => undefined} />)
+    expect(html).toContain('North')
+    expect(html).toContain('South')
+    expect(html).toContain('Pass the deal')
+    expect(html).toContain('aria-label="North, 1: 4"')
+  })
+
+  it('shows the partnership totals and the bags they carry', () => {
+    const state = four()
+    run(state, A.startGame(state, SPADES, state.player_order, { ...configDefaults(SPADES, 4), teams }))
+    const game = state.active_game!
+    for (const id of state.player_order) run(state, A.setBid(state, game, id, 1))
+    run(state, A.setPhase(game, 'scoring'))
+    for (const id of state.player_order) run(state, A.setTricks(state, game, id, id === 'p_ana' ? 6 : 1))
+    const html = renderToStaticMarkup(<WageringBoard state={state} game={game} dispatch={() => undefined} />)
+    expect(html).toContain('North')
+    expect(html).toContain('bags')
+    // The bid sheet still belongs to the players: a bid is personal.
+    expect(html).toContain('Ana')
+  })
+
+  it('names the teams on the television too', () => {
+    const state = four()
+    run(state, A.startGame(state, EUCHRE, state.player_order, { ...configDefaults(EUCHRE, 4), teams }))
+    const html = renderToStaticMarkup(<LedgerTv state={state} game={state.active_game!} />)
+    expect(html).toContain('North')
+    expect(html).toContain('South')
+  })
+
+  it('offers the team editor with a default split', () => {
+    const state = four()
+    const html = renderToStaticMarkup(
+      <TeamSetup state={state} seats={state.player_order} teams={defaultTeams(state.player_order)} onChange={() => undefined} />,
+    )
+    expect(html).toContain('Team 1')
+    expect(html).toContain('Add team')
+    expect(html).toContain('Ana')
   })
 })

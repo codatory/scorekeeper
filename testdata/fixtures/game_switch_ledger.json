@@ -103,7 +103,8 @@
         "title": "Scrabble",
         "winners": ["p_ana"],
         "final_scores": { "p_ana": 42, "p_bram": 30 },
-        "finished_at": "2026-12-08T19:45:00Z"
+        "finished_at": "2026-12-08T19:45:00Z",
+        "teams": []
       },
       {
         "game_id": "g_mtg_02",
@@ -111,7 +112,8 @@
         "title": "Commander",
         "winners": [],
         "final_scores": {},
-        "finished_at": "2026-12-08T21:00:00Z"
+        "finished_at": "2026-12-08T21:00:00Z",
+        "teams": []
       }
     ],
     "active_game": {

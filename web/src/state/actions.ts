@@ -23,6 +23,8 @@ import {
 import { ENGINE_SCORING, elementById, hasElement, initialPhaseFor } from '../elements'
 import { nextDealerIndex } from '../elements/dealer'
 import { eliminatedByScore, eliminationWinners, outSeats } from '../elements/elimination'
+import { expandWinners, perPlayerScores, teamById, teamsOf } from '../elements/teams'
+import { bossSeatOf } from '../elements/tracks'
 import { leaderFor } from '../elements/win'
 import { GameTemplate, configDefaults, elementsFor } from '../templates'
 import { colorForIndex } from '../lib/colors'
@@ -57,7 +59,18 @@ function upsert(id: string, fields: Record<string, unknown>, label: string, undo
   return action(EventTypes.PlayerUpsert, { player: { id, ...fields } }, label, undo)
 }
 
+/**
+ * The label an action carries. A team game scores into team-id cells and a boss
+ * pool into a table-owned seat, so neither may print a raw id on the Undo bar.
+ */
 function nameOf(state: RoomState, id: string): string {
+  const config = state.active_game?.config
+  if (config) {
+    const team = teamById(config, id)
+    if (team) return team.name
+    const boss = bossSeatOf(config)
+    if (boss && boss.id === id) return boss.name
+  }
   return state.roster[id]?.name || id
 }
 
@@ -136,6 +149,14 @@ export function startGame(
  * elimination element overrides the podium when the game tracks life. The finish
  * event only records the answer -- crediting the evening ledger is the reducer's
  * job, in both languages.
+ *
+ * The scoring element stays keyed by the canonical engine, as the reducer's
+ * write routing is: a team game's scores come back keyed by team because the
+ * element itself aggregates, not because the template redirected the podium.
+ *
+ * A team game's winners are expanded to the members who won and every member
+ * carries their team's total: the ledger, the finish sheet and the recap all
+ * read player ids.
  */
 export function gameResult(game: ActiveGame): { winners: string[]; final_scores: Record<string, number> } {
   const uses = elementsFor(game)
@@ -145,8 +166,8 @@ export function gameResult(game: ActiveGame): { winners: string[]; final_scores:
   const leader = leaderFor(entries, game.config)
   const winners = leader ? [...leader.player_ids] : []
   return {
-    winners: hasElement(uses, 'elimination') ? eliminationWinners(game, winners) : winners,
-    final_scores,
+    winners: expandWinners(game, hasElement(uses, 'elimination') ? eliminationWinners(game, winners) : winners),
+    final_scores: perPlayerScores(game.config, final_scores),
   }
 }
 
@@ -158,6 +179,9 @@ export function finishGame(game: ActiveGame, override?: Partial<ReturnType<typeo
       game_id: game.game_id,
       winners: result.winners,
       final_scores: result.final_scores,
+      // The composition is archived with the game, so a rotating partnership can
+      // be read back after the config is gone. Empty for a solo game.
+      teams: teamsOf(game.config),
       finished_at: new Date().toISOString(),
     },
     `Finished ${game.title || game.template_id}`,

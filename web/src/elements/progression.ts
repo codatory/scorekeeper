@@ -10,14 +10,16 @@ import type { Element } from './index'
 import { numberOption, selectOption, type TemplateOption } from './options'
 import { findRound } from './rounds'
 
-export type RoundProgression = 'pyramid_up_down' | 'pyramid_down_up' | 'descending' | 'custom'
+export type RoundProgression = 'pyramid_up_down' | 'pyramid_down_up' | 'descending' | 'custom' | 'fixed'
 
-const PROGRESSIONS: readonly RoundProgression[] = ['pyramid_up_down', 'pyramid_down_up', 'descending', 'custom']
+const PROGRESSIONS: readonly RoundProgression[] = ['pyramid_up_down', 'pyramid_down_up', 'descending', 'custom', 'fixed']
 
 export interface ProgressionConfig {
   round_progression: RoundProgression
   max_cards: number
   card_counts: number[]
+  /** How many rounds a fixed deal declares. Play may run past it. */
+  fixed_rounds: number
 }
 
 /**
@@ -48,6 +50,7 @@ export function parseProgression(config: Record<string, unknown> | undefined): P
     round_progression: progression === 'custom' && cardCounts.length === 0 ? 'pyramid_up_down' : progression,
     max_cards: intIn(raw.max_cards, 1, 13, 10),
     card_counts: cardCounts,
+    fixed_rounds: intIn(raw.fixed_rounds, 1, MAX_CUSTOM_ROUNDS, 13),
   }
 }
 
@@ -71,6 +74,8 @@ export function cardProgression(config: ProgressionConfig): number[] {
       // A copy: callers must not be able to mutate the shared config by
       // pushing onto the returned array.
       return [...config.card_counts]
+    case 'fixed':
+      return Array.from({ length: config.fixed_rounds }, () => max)
     case 'descending':
       return down(max, 1)
     case 'pyramid_down_up':
@@ -92,6 +97,9 @@ export function roundCount(config: ProgressionConfig): number {
 export function cardsForRound(game: ActiveGame, roundNumber: number, config: ProgressionConfig): number | null {
   const round = findRound(game, roundNumber)
   if (round?.cards != null) return round.cards
+  // A fixed deal does not stop at the declared length: Spades runs to a target
+  // score, so round 14 still deals a full hand.
+  if (config.round_progression === 'fixed') return config.max_cards
   return cachedProgression(config)[roundNumber - 1] ?? null
 }
 
@@ -117,10 +125,16 @@ export const ROUND_PROGRESSIONS = [
   { value: 'pyramid_down_up', label: 'Pyramid down then up (max → 1 → max)' },
   { value: 'descending', label: 'Descending only (max → 1)' },
   { value: 'custom', label: 'Custom card counts per round' },
+  { value: 'fixed', label: 'Same hand every round' },
 ] as const
 
 export function roundProgressionOption(): TemplateOption {
   return selectOption('round_progression', 'Round progression', 'pyramid_up_down', ROUND_PROGRESSIONS)
+}
+
+/** How many rounds a fixed deal declares; the table can play past it. */
+export function fixedRoundsOption(def = 13): TemplateOption {
+  return numberOption('fixed_rounds', 'Rounds', def, 1, 99)
 }
 
 export function maxCardsOption(): TemplateOption {

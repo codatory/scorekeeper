@@ -7,7 +7,7 @@
 import type { RoomState } from '../../domain/types'
 import { formatScore } from '../../lib/format'
 import { cx } from '../../lib/cx'
-import { rosterColor, rosterName } from '../roster'
+import { entityColor, entityName } from '../roster'
 import { Flash, TvPlayer, sizeFor } from '../tv'
 import { PlayerToken } from '../ui'
 
@@ -25,6 +25,7 @@ export interface ScoreRow {
 
 export function ScoreTable({
   state,
+  config = {},
   columns,
   rows,
   leaderIds,
@@ -36,6 +37,8 @@ export function ScoreTable({
   onCell,
 }: {
   state: RoomState
+  /** The game's config: a row may be a partnership rather than a person. */
+  config?: Record<string, unknown>
   columns: ScoreColumn[]
   rows: ScoreRow[]
   leaderIds?: string[]
@@ -51,6 +54,7 @@ export function ScoreTable({
   const tv = variant === 'tv'
   const textSize = size ?? sizeFor(rows.length)
   const leads = (id: string) => leaderIds?.includes(id) ?? false
+  const nameOf = (id: string) => entityName(state, config, id)
 
   return (
     <div className={tv ? 'overflow-x-auto' : 'card overflow-x-auto p-3'}>
@@ -90,15 +94,15 @@ export function ScoreTable({
                 }
               >
                 {tv ? (
-                  <TvPlayer state={state} id={row.player_id} size={textSize} />
+                  <TvPlayer state={state} config={config} id={row.player_id} size={textSize} />
                 ) : (
                   <span className="flex items-center gap-2">
                     <PlayerToken
-                      name={rosterName(state, row.player_id)}
-                      color={rosterColor(state, row.player_id)}
+                      name={nameOf(row.player_id)}
+                      color={entityColor(state, config, row.player_id)}
                       ring={leads(row.player_id)}
                     />
-                    <span className="truncate">{rosterName(state, row.player_id)}</span>
+                    <span className="truncate">{nameOf(row.player_id)}</span>
                   </span>
                 )}
               </td>
@@ -113,7 +117,7 @@ export function ScoreTable({
                     <button
                       type="button"
                       disabled={readOnly || !onCell}
-                      aria-label={`${rosterName(state, row.player_id)}, ${columns[index]?.label ?? ''}: ${
+                      aria-label={`${nameOf(row.player_id)}, ${columns[index]?.label ?? ''}: ${
                         value === null ? 'not scored' : formatScore(value)
                       }`}
                       onClick={() => onCell?.(row.player_id, columns[index]?.key ?? '')}

@@ -69,12 +69,14 @@ routes by engine in both languages.
 | `rounds` | `round_count`, `round_labels`, `delta_entry` | `elements/rounds.ts` |
 | `tracks` | `starting_life`, `commander_damage`, `poison`, `tracks`, `initial`, `quick_deltas`, `floor`, `ceiling`, `boss_pool`, `boss_name` | `elements/tracks.ts` |
 | `categories` | `categories`, `ages` | `elements/categories.ts` |
-| `wagering` | two-phase rounds, bids/tricks, checksums | `elements/wagering.ts` |
-| `progression` | `round_progression`, `max_cards`, `card_counts` | `elements/progression.ts` |
-| `formula` | `scoring_preset` | `elements/formula.ts` |
+| `wagering` | two-phase rounds, bids/tricks, checksums, team standings and bags | `elements/wagering.ts` |
+| `progression` | `round_progression`, `max_cards`, `card_counts`, `fixed_rounds` | `elements/progression.ts` |
+| `formula` | `scoring_preset` (four Oh Hell presets, plus Spades for partnerships) | `elements/formula.ts` |
 | `zero_bid` | `zero_bid_bonus` | `elements/formula.ts` |
 | `hook` | `hook` | `elements/hook.ts` |
 | `dealer` | interprets canonical `dealer_index` | `elements/dealer.ts` |
+| `teams` | `teams` (id, name, colour, members) | `elements/teams.ts` |
+| `euchre` | `euchre_scoring` | `elements/euchre.ts` |
 | `win` | `win_condition`, `target_score`, `game_over_at` | `elements/win.ts` |
 | `elimination` | `all_eliminated`, `death_threshold`, `death_direction`, `thresholds`, `eliminate_at`, `eliminate_direction` | `elements/elimination.ts` |
 | `moon` | `queen_of_spades`, `shoot_the_moon` | `elements/moon.ts` |
@@ -93,8 +95,11 @@ Room-scope selectors (`eveningStandings`, `nightRecap`) stay in
 | Template | Engine | Elements |
 | --- | --- | --- |
 | Oh Hell! | `bid_and_trick` | wagering, progression, formula, hook, zero_bid, dealer, win |
+| Spades | `bid_and_trick` | wagering, progression, formula, teams, dealer, win |
 | Round Ledger | `round_ledger` | win, rounds |
+| Team Ledger | `round_ledger` | teams, win, rounds |
 | Hearts | `round_ledger` | moon, win, rounds |
+| Euchre | `round_ledger` | teams, euchre, win, rounds, dealer |
 | Yahtzee | `round_ledger` | rounds, upper_bonus, win |
 | Commander | `live_counter` | tracks, elimination, win |
 | Life Counter | `live_counter` | tracks, elimination, win |
@@ -227,6 +232,58 @@ yet, so the skip policy is unit-tested directly (`hp.test.ts`); the combined
 dealer + elimination + teams game the roadmap asks for arrives with the Generic
 screen in Phase 3.
 
+## The Phase 2 pass (teams as first-class)
+
+The first canonical change since the refactor, and the only one: **the archived
+composition**. `CompletedGame.Teams` (`[]Team{ID,Name,Color,Members}`) is written
+by `GAME_FINISHED` and validated before the finish slot is claimed, in both
+reducers. Bounds are table-scale — 8 teams, 16 members — and a team id is held to
+the same rule as a player id (non-empty, no prototype member, no `:`), because
+during play it *is* a score-cell key.
+
+**Fixture migration.** Every archived game in the corpus gained `"teams": []`
+(8 entries across 5 files), since the field is always present like `winners`.
+Three fixtures are new: `team_finish_books_members`, `archived_team_composition`
+and `malformed_team_payload_rejected`. No event type was added, so the protocol
+allow-list and the coverage list are unchanged.
+
+**What stayed out of canonical state.** Membership, names and colours live in the
+opaque `config`, like every other rule. A team id is the entity key in the
+existing `SCORE_DELTA`/`SCORE_SET` maps — the reducer already accepts non-roster
+keys — so there is no `team_id` payload field and no new routing.
+
+**Winners are always player ids.** `gameResult` expands the winning partnership
+to its members (seating order, plus any member outside the participants, which
+the ledger books too) and writes each member their team's total. That is what
+keeps `FinishSheet`, `nightRecap` and the television working unchanged: they all
+read final scores by player id. The team totals stay on the board.
+
+**`ENGINE_SCORING` stays engine-keyed.** A first attempt resolved the scoring
+element from the composition (last element declaring `scores()`), which silently
+picked `rounds` over `categories` for Wingspan — the actions suite caught it.
+Team aggregation belongs *inside* the engine's scoring element (`rounds` and
+`categories` seat `entityIds(game)`; `wageringStandings` returns team rows), not
+in a template-level override. Write routing and score derivation both stay keyed
+by the canonical engine.
+
+**Spades** is a formula preset (`spades_nil`) plus a team fold, not a new engine:
+`roundPoints` takes the partnership's combined bid and tricks, so one member can
+carry another; a nil stays an individual ±100 side bet. Bags accumulate across
+rounds, so `teamRoundResults` is one ordered fold that both the running totals and
+the round history read — a round recomputed in isolation would miss the penalty it
+triggered. The deal is a new `fixed` progression (a full hand every round, and
+play continues past the declared length).
+
+**Euchre** is a round ledger with partnerships: the `euchre` element owns the
+point values a hand can be worth and the quick jumps the entry sheet offers.
+Being euchred is the defenders' 2 on their own cell, so one list of values covers
+both sides.
+
+**Team play is scoped to the scoring grids and bid & trick.** A live counter has
+no team semantics yet — two-headed giant needs a shared life total, a different
+track shape — so the setup form does not offer it rather than scoring one
+member's taps for both.
+
 ## Two readings of "out"
 
 `isOut(row)` (the board badge) only badges a track the game actually tracks.
@@ -338,8 +395,10 @@ The seams the roadmap's phases need now exist, and none of them is stubbed:
   `death_threshold`, `death_direction`, `thresholds`, `eliminate_at` and
   `eliminate_direction`. Three presets compose them: Life Counter, Boss Pool and
   Race to Target. Commander declares nothing new and is byte-identical.
-- **Phase 2 (teams)** — a new `teams` element. Score events carrying `teamId`
-  is a canonical change and needs fixtures first, in both reducers.
+- **Phase 2 (teams)** — landed. A `teams` element owns the config; a team id is
+  the entity key in the existing score maps, so no new score-write shape was
+  needed. The one canonical addition is the archived composition on
+  `CompletedGame` (see below). Spades, Euchre and Team Ledger compose it.
 - **Phase 3 (Generic)** — the setup form is already driven entirely by the
   composition, so a toggle screen is a template whose `ElementUse` list is
   edited at runtime, plus preset save/export in room state.

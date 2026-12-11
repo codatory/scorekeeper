@@ -9,6 +9,7 @@ import { ownNumber } from '../lib/own'
 import type { Element } from './index'
 import { numberOption, textOption, type TemplateOption } from './options'
 import { roundCountOf } from './rounds'
+import { entityIds } from './teams'
 import { pickLeader, type Leader } from './win'
 
 /** The category a declared round count expands into per-round columns. */
@@ -75,7 +76,7 @@ export function categoryTallyView(game: ActiveGame): CategoryView {
   }
   const ordered = [...categories]
 
-  const rows = game.participants.map<CategoryRow>((playerID) => {
+  const rows = entityIds(game).map<CategoryRow>((playerID) => {
     const tapped = game.categories[playerID] ?? {}
     const values: Record<string, number> = {}
     let total = 0

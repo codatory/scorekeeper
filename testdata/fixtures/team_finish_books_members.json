@@ -1,0 +1,140 @@
+{
+  "name": "team_finish_books_members",
+  "description": "Phase 2's canonical contract: a team game scores into team-id cells (the reducer accepts any entity key, so no new score-write shape is needed), GAME_FINISHED carries winners as PLAYER ids -- the client expands the winning partnership -- and the composition is archived with the game. The evening ledger therefore stays human while the night can still read back who partnered whom.",
+  "initial_state": null,
+  "events": [
+    {
+      "event_id": "01JTEAM0000000000000000001",
+      "room_code": "K7M9",
+      "seq": 1,
+      "actor_id": "cli_a",
+      "type": "PLAYER_UPSERT",
+      "payload": { "player": { "id": "p_ana", "name": "Ana" } }
+    },
+    {
+      "event_id": "01JTEAM0000000000000000002",
+      "room_code": "K7M9",
+      "seq": 2,
+      "actor_id": "cli_a",
+      "type": "PLAYER_UPSERT",
+      "payload": { "player": { "id": "p_bram", "name": "Bram" } }
+    },
+    {
+      "event_id": "01JTEAM0000000000000000003",
+      "room_code": "K7M9",
+      "seq": 3,
+      "actor_id": "cli_a",
+      "type": "PLAYER_UPSERT",
+      "payload": { "player": { "id": "p_cy", "name": "Cy" } }
+    },
+    {
+      "event_id": "01JTEAM0000000000000000004",
+      "room_code": "K7M9",
+      "seq": 4,
+      "actor_id": "cli_a",
+      "type": "PLAYER_UPSERT",
+      "payload": { "player": { "id": "p_dov", "name": "Dov" } }
+    },
+    {
+      "event_id": "01JTEAM0000000000000000005",
+      "room_code": "K7M9",
+      "seq": 5,
+      "actor_id": "cli_a",
+      "type": "GAME_STARTED",
+      "payload": {
+        "game_id": "g_euchre_01",
+        "template_id": "euchre",
+        "engine": "round_ledger",
+        "title": "Euchre",
+        "config": {
+          "win_condition": "highest",
+          "target_score": 10,
+          "teams": [
+            { "id": "t_north", "name": "North", "color": "navy", "members": ["p_ana", "p_bram"] },
+            { "id": "t_south", "name": "South", "color": "burgundy", "members": ["p_cy", "p_dov"] }
+          ]
+        },
+        "participants": ["p_ana", "p_bram", "p_cy", "p_dov"],
+        "dealer_index": 0,
+        "current_round": 1,
+        "round_phase": "scoring",
+        "started_at": "2026-12-11T19:00:00Z"
+      }
+    },
+    {
+      "event_id": "01JTEAM0000000000000000006",
+      "room_code": "K7M9",
+      "seq": 6,
+      "actor_id": "cli_a",
+      "type": "SCORE_SET",
+      "payload": { "round": 1, "player_id": "t_north", "value": 2 }
+    },
+    {
+      "event_id": "01JTEAM0000000000000000007",
+      "room_code": "K7M9",
+      "seq": 7,
+      "actor_id": "cli_b",
+      "type": "SCORE_SET",
+      "payload": { "round": 1, "player_id": "t_south", "value": 1 }
+    },
+    {
+      "event_id": "01JTEAM0000000000000000008",
+      "room_code": "K7M9",
+      "seq": 8,
+      "actor_id": "cli_a",
+      "type": "GAME_FINISHED",
+      "payload": {
+        "game_id": "g_euchre_01",
+        "winners": ["p_ana", "p_bram"],
+        "final_scores": { "p_ana": 2, "p_bram": 2, "p_cy": 1, "p_dov": 1 },
+        "teams": [
+          { "id": "t_north", "name": "North", "color": "navy", "members": ["p_ana", "p_bram"] },
+          { "id": "t_south", "name": "South", "color": "burgundy", "members": ["p_cy", "p_dov"] }
+        ],
+        "finished_at": "2026-12-11T20:00:00Z"
+      }
+    }
+  ],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {
+      "p_ana": { "id": "p_ana", "name": "Ana", "color": "", "active": true },
+      "p_bram": { "id": "p_bram", "name": "Bram", "color": "", "active": true },
+      "p_cy": { "id": "p_cy", "name": "Cy", "color": "", "active": true },
+      "p_dov": { "id": "p_dov", "name": "Dov", "color": "", "active": true }
+    },
+    "player_order": ["p_ana", "p_bram", "p_cy", "p_dov"],
+    "evening_ledger": {
+      "p_ana": { "wins": 1, "losses": 0, "draws": 0, "games_played": 1 },
+      "p_bram": { "wins": 1, "losses": 0, "draws": 0, "games_played": 1 },
+      "p_cy": { "wins": 0, "losses": 1, "draws": 0, "games_played": 1 },
+      "p_dov": { "wins": 0, "losses": 1, "draws": 0, "games_played": 1 }
+    },
+    "completed_games": [
+      {
+        "game_id": "g_euchre_01",
+        "template_id": "euchre",
+        "title": "Euchre",
+        "winners": ["p_ana", "p_bram"],
+        "final_scores": { "p_ana": 2, "p_bram": 2, "p_cy": 1, "p_dov": 1 },
+        "finished_at": "2026-12-11T20:00:00Z",
+        "teams": [
+          { "id": "t_north", "name": "North", "color": "navy", "members": ["p_ana", "p_bram"] },
+          { "id": "t_south", "name": "South", "color": "burgundy", "members": ["p_cy", "p_dov"] }
+        ]
+      }
+    ],
+    "active_game": null,
+    "lww": {
+      "player:p_ana:name": "01JTEAM0000000000000000001",
+      "player:p_bram:name": "01JTEAM0000000000000000002",
+      "player:p_cy:name": "01JTEAM0000000000000000003",
+      "player:p_dov:name": "01JTEAM0000000000000000004",
+      "game:g_euchre_01:start": "01JTEAM0000000000000000005",
+      "num:g_euchre_01:r:1:t_north": "01JTEAM0000000000000000006",
+      "num:g_euchre_01:r:1:t_south": "01JTEAM0000000000000000007",
+      "finish:g_euchre_01": "01JTEAM0000000000000000008"
+    }
+  }
+}
