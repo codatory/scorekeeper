@@ -67,13 +67,17 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
+          # The stamp keeps the `v`: that is what `git describe` reports for the
+          # same tree locally, so a release binary and a source build agree on
+          # what version the app shows.
+          ldflags="-s -w -X github.com/codatory/scorekeeper/internal/build.Version=v${VERSION}"
           for target in linux/amd64 linux/arm64; do
             goos="${target%/*}"
             goarch="${target#*/}"
             name="scorekeeper-${VERSION}-${goos}-${goarch}"
             echo "building ${name}"
             CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" \
-              go build -trimpath -ldflags "-s -w" -o "dist/${name}" ./cmd/scorekeeper
+              go build -trimpath -ldflags "$ldflags" -o "dist/${name}" ./cmd/scorekeeper
           done
           (cd dist && sha256sum scorekeeper-* > checksums.txt && cat checksums.txt)
 
@@ -103,6 +107,10 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # The image stamps the same version the binaries carry; without it the
+          # app footer would read dev on the one build that knows better.
+          build-args: |
+            VERSION=v${{ steps.version.outputs.version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

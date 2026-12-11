@@ -13,6 +13,10 @@
          two in step or the boot-time theme drifts from the store. -->
     <meta name="theme-color" content="#FBF8F1" />
     <meta name="color-scheme" content="light dark" />
+    <!-- The server substitutes the build stamp into this token as it answers, so
+         the shell always names the binary that served it. A dev server that
+         does not substitute leaves the token, which the footer reads as dev. -->
+    <meta name="scorekeeper:version" content="__SCOREKEEPER_VERSION__" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />

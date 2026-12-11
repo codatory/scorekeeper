@@ -10,6 +10,15 @@ GOFMT  := mise exec -- gofmt
 BUN    := mise exec -- bun
 BIN    := bin/scorekeeper
 
+# The build identity stamped into the binary, reported by /api/health and shown
+# in the app footer. `git describe` is the honest answer: the tag on a release
+# tree, the tag plus the commits since it in between, and -dirty when built from
+# uncommitted work. A tree with no git at all -- a source export -- reports dev,
+# which is the truth. Override with `make build VERSION=v9.9.9`.
+VERSION  ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+# Recursive, so `make test` does not pay for a git describe it never uses.
+LDFLAGS   = -s -w -X github.com/codatory/scorekeeper/internal/build.Version=$(VERSION)
+
 .PHONY: build web test test-go test-web typecheck vet run lan e2e clean tidy help
 
 help:
@@ -17,7 +26,7 @@ help:
 
 ## build: compile the single self-contained binary (CGO off, frontend embedded)
 build: web
-	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "-s -w" -o $(BIN) ./cmd/scorekeeper
+	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/scorekeeper
 
 ## web: install frontend dependencies and build web/dist
 web: web/dist/index.html

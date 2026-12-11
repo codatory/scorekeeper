@@ -19,6 +19,7 @@ import (
 	qrterminal "github.com/mdp/qrterminal/v3"
 
 	scorekeeper "github.com/codatory/scorekeeper"
+	"github.com/codatory/scorekeeper/internal/build"
 	"github.com/codatory/scorekeeper/internal/room"
 	"github.com/codatory/scorekeeper/internal/server"
 	"github.com/codatory/scorekeeper/internal/store"
@@ -77,6 +78,7 @@ func run() error {
 		MaxFrameBytes:     64 << 10,
 		RoomsPerHourPerIP: 10,
 		OriginPatterns:    splitPatterns(*origins),
+		Version:           build.Version,
 	})
 
 	httpServer := &http.Server{
@@ -99,7 +101,7 @@ func run() error {
 
 	serveErr := make(chan error, 1)
 	go func() {
-		log.Info("scorekeeper listening", "addr", listener.Addr().String(), "db", *dbPath, "rooms", mgr.ActiveRooms())
+		log.Info("scorekeeper listening", "addr", listener.Addr().String(), "version", build.Version, "db", *dbPath, "rooms", mgr.ActiveRooms())
 		if err := httpServer.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			serveErr <- err
 			return

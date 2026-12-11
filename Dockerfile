@@ -26,8 +26,15 @@ COPY --from=web /web/dist ./web/dist
 
 ARG TARGETOS
 ARG TARGETARCH
+# The stamp has to be handed in: .dockerignore keeps .git out of the context, so
+# `git describe` cannot run here. release.yml passes the tag it is publishing;
+# a plain `docker build` gets dev, which is the honest answer for a build that
+# cannot know.
+ARG VERSION=dev
 RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} \
-    go build -trimpath -ldflags "-s -w" -o /out/scorekeeper ./cmd/scorekeeper
+    go build -trimpath \
+      -ldflags "-s -w -X github.com/codatory/scorekeeper/internal/build.Version=${VERSION}" \
+      -o /out/scorekeeper ./cmd/scorekeeper
 # distroless has no shell to mkdir in, so the db directory is made here and
 # copied across with the nonroot uid the final stage runs as.
 RUN mkdir -p /out/data

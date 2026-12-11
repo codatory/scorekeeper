@@ -18,6 +18,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/codatory/scorekeeper/internal/build"
 	"github.com/codatory/scorekeeper/internal/domain"
 	"github.com/codatory/scorekeeper/internal/protocol"
 	"github.com/codatory/scorekeeper/internal/room"
@@ -586,6 +587,46 @@ func TestHealthReportsRetentionHours(t *testing.T) {
 	}
 	if body.Status != "ok" || body.RetentionHours != 18 {
 		t.Errorf("health = %+v, want ok with an 18h retention window", body)
+	}
+}
+
+// The app footer shows the stamp the binary was linked with, so the health
+// endpoint has to carry it -- and a build nobody stamped reports dev rather
+// than an empty string the footer would render as nothing.
+func TestHealthReportsBuildVersion(t *testing.T) {
+	st, err := store.Open(filepath.Join(t.TempDir(), "scorekeeper.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	mgr, err := room.NewManager(st, room.DefaultConfig(), quiet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { mgr.Close() })
+
+	version := func(version string) string {
+		t.Helper()
+		hs := httptest.NewServer(New(mgr, Options{Logger: quiet, Version: version}).Handler())
+		defer hs.Close()
+		resp, err := http.Get(hs.URL + "/api/health")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		var body struct {
+			Version string `json:"version"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		return body.Version
+	}
+
+	if got := version("v9.9.9-dirty"); got != "v9.9.9-dirty" {
+		t.Errorf("version = %q, want the stamp the caller passed", got)
+	}
+	if got := version(""); got != build.Version {
+		t.Errorf("version = %q, want the linker default %q", got, build.Version)
 	}
 }
 

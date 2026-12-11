@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+
+	"github.com/codatory/scorekeeper/internal/build"
 )
 
 func spaFS() fs.FS {
@@ -76,6 +78,36 @@ func TestUnreadableAssetIsNotAnsweredWithTheShell(t *testing.T) {
 	// Everything else still resolves.
 	if body, resp := get(t, env.url("/")); resp.StatusCode != http.StatusOK || !strings.Contains(body, "app") {
 		t.Errorf("index broke: %d %q", resp.StatusCode, body)
+	}
+}
+
+// The footer names the build from the first byte of the shell, so the server
+// substitutes the stamp as it answers instead of leaving the client to ask for
+// it -- a client that asks shows no version at all while it waits, and none at
+// all when the answer never comes. A client-side route is answered with the
+// same shell, and so carries the same stamp.
+func TestShellCarriesTheBuildStamp(t *testing.T) {
+	static := fstest.MapFS{
+		"index.html": &fstest.MapFile{
+			Data: []byte(`<!doctype html><meta name="scorekeeper:version" content="` + versionToken + `">app`),
+		},
+	}
+	env := newEnv(t, static, 10)
+
+	for _, path := range []string{"/", "/tv/K7M9"} {
+		body, resp := get(t, env.url(path))
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("GET %s = %d, want 200", path, resp.StatusCode)
+		}
+		if strings.Contains(body, versionToken) {
+			t.Errorf("GET %s served the unsubstituted shell: %q", path, body)
+		}
+		if want := `content="` + build.Version + `"`; !strings.Contains(body, want) {
+			t.Errorf("GET %s shell is not stamped: want %q in %q", path, want, body)
+		}
+		if ct := resp.Header.Get("Content-Type"); !strings.HasPrefix(ct, "text/html") {
+			t.Errorf("GET %s Content-Type = %q, want HTML", path, ct)
+		}
 	}
 }
 

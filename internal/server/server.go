@@ -19,6 +19,7 @@ import (
 
 	"github.com/coder/websocket"
 
+	"github.com/codatory/scorekeeper/internal/build"
 	"github.com/codatory/scorekeeper/internal/protocol"
 	"github.com/codatory/scorekeeper/internal/room"
 )
@@ -36,6 +37,9 @@ type Options struct {
 	// OriginPatterns authorises cross-origin WebSocket upgrades, which the Vite
 	// dev server needs. Same-origin requests are always allowed.
 	OriginPatterns []string
+	// Version is the build identity /api/health reports. Empty means
+	// build.Version, the value the linker stamped in.
+	Version string
 }
 
 // Server is the HTTP and WebSocket surface over a room manager.
@@ -46,6 +50,9 @@ type Server struct {
 	limiter  *ipLimiter
 	maxFrame int64
 	origins  []string
+	// version is the build identity, resolved once in New so the health handler
+	// never reads a package-level variable a test might be rewriting.
+	version string
 	// pingInterval detects the half-open sockets a ship's Wi-Fi leaves behind, so
 	// a TV that walked away stops counting against the peer limit. pongTimeout
 	// bounds how long a ping waits for its pong before the peer is treated as
@@ -93,6 +100,11 @@ func New(mgr *room.Manager, opts Options) *Server {
 	if opts.RoomsPerHourPerIP <= 0 {
 		opts.RoomsPerHourPerIP = 10
 	}
+	// A caller that did not name a build still gets a truthful stamp rather than
+	// an empty field: "dev" is what an unstamped binary is.
+	if opts.Version == "" {
+		opts.Version = build.Version
+	}
 	s := &Server{
 		mgr:          mgr,
 		log:          opts.Logger,
@@ -100,6 +112,7 @@ func New(mgr *room.Manager, opts Options) *Server {
 		limiter:      newIPLimiter(opts.RoomsPerHourPerIP),
 		maxFrame:     opts.MaxFrameBytes,
 		origins:      opts.OriginPatterns,
+		version:      opts.Version,
 		pingInterval: 30 * time.Second,
 		pongTimeout:  10 * time.Second,
 		join:         newJoinGate(),
@@ -140,6 +153,9 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 		// The UI's retention copy quotes this window; serving it keeps the
 		// number in one place instead of mirrored in the frontend.
 		"room_retention_hours": int(s.mgr.Config().TTL.Hours()),
+		// The build identity, so a phone can tell which binary is answering and
+		// a deploy can be checked without sshing to the host.
+		"version": s.version,
 	})
 }
 
@@ -186,6 +202,31 @@ var extraMimeTypes = map[string]string{
 	".webmanifest": "application/manifest+json",
 }
 
+// versionToken is where web/index.html leaves a hole for the build stamp. The
+// substitution happens per request rather than at frontend build time so the
+// version on screen is the one this binary was linked with: a bundle built
+// before the last tag cannot disagree with the server serving it.
+const versionToken = "__SCOREKEEPER_VERSION__"
+
+// serveShell answers with the app shell, stamped with this binary's build
+// identity. Carrying the stamp in the document is what keeps the footer honest
+// from the first byte: a client that had to ask the server which build it was
+// talking to would show nothing at all while it waited, and nothing forever
+// when the answer never came.
+func (s *Server) serveShell(w http.ResponseWriter, r *http.Request) {
+	raw, err := fs.ReadFile(s.static, "index.html")
+	if err != nil {
+		// hasIndex settled the shell's presence in New, so a read failure here
+		// means the embed went away underneath a running server.
+		s.log.Error("read shell", "err", err)
+		http.Error(w, "asset unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-cache")
+	_, _ = w.Write([]byte(strings.ReplaceAll(string(raw), versionToken, s.version)))
+}
+
 // handleStatic serves the embedded PWA with SPA fallback: any path without a
 // file extension resolves to index.html so client-side routes like /tv/K7M9
 // survive a hard refresh.
@@ -216,6 +257,10 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err == nil && !info.IsDir() {
+		if upath == "index.html" {
+			s.serveShell(w, r)
+			return
+		}
 		if strings.HasPrefix(upath, "assets/") {
 			// Vite fingerprints these, so a phone on a ship's Wi-Fi never refetches one.
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
@@ -234,8 +279,7 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 	}
 	// A client-side route like /tv/K7M9 has no file behind it, so the shell answers
 	// and the router takes it from there.
-	w.Header().Set("Cache-Control", "no-cache")
-	http.ServeFileFS(w, r, s.static, "index.html")
+	s.serveShell(w, r)
 }
 
 func (s *Server) notBuilt(w http.ResponseWriter) {

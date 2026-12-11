@@ -173,6 +173,18 @@ That builds `linux/amd64` and `linux/arm64` binaries, attaches them with a
 `checksums.txt` to a GitHub Release, and pushes a multi-architecture image to
 `ghcr.io/codatory/scorekeeper` tagged with the version and `latest`.
 
+The tag is also the stamp the app shows: the server writes it into the shell it
+serves, so the front door names the build from the first paint, and
+`/api/health` reports it as `version` for anything that would rather ask. A
+build outside a git tree reports `dev`, and one built from uncommitted work
+reports `-dirty`.
+
+The two also reconcile each other. A service worker can answer with a shell
+precached before a deploy, which is exactly when the number on screen is wrong,
+so the front door compares its own stamp against the running server's and, when
+they disagree, offers the reload that picks up the new build. It asks rather
+than reloads: a phone at the table is not yanked mid-round.
+
 ## Explicit non-goals
 
 No user accounts or login, no external database or CGO dependency, no WebRTC

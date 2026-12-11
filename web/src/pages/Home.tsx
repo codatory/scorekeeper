@@ -5,6 +5,7 @@ import { navigate, roomPath } from '../lib/router'
 import { CREATE_ROOM_ENDPOINT } from '../lib/api'
 import { Button, Card, Field, TextInput } from '../components/ui'
 import { ThemeToggle } from '../components/ThemeToggle'
+import { VersionStamp } from '../components/VersionStamp'
 
 /**
  * The front door: make a table, join one by code, or start one that never leaves
@@ -158,9 +159,12 @@ export function Home() {
         </p>
       ) : null}
 
-      <p className="pb-2 text-center text-xs text-muted">
-        Eight built-in games &middot; four scoring engines &middot; works offline once loaded
-      </p>
+      <footer className="flex flex-col gap-1 pb-2 text-center">
+        <p className="text-xs text-muted">
+          Eight built-in games &middot; four scoring engines &middot; works offline once loaded
+        </p>
+        <VersionStamp />
+      </footer>
     </main>
   )
 }
