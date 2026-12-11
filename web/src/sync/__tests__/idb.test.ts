@@ -48,6 +48,7 @@ describe('IDBPersistence', () => {
       rounds: [],
       counters: { p_ana: { life: 33 } },
       categories: {},
+      clocks: {},
       started_at: '2026-12-09T19:00:00Z',
     }
     await store.saveRoom('K7M9', { last_seq: 41, snap_seq: 40, state })

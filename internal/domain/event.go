@@ -17,6 +17,7 @@ const (
 	EvtGameFinished  = "GAME_FINISHED"
 	EvtPresetUpsert  = "PRESET_UPSERT"
 	EvtPresetDelete  = "PRESET_DELETE"
+	EvtClockSet      = "CLOCK_SET"
 )
 
 // ScoreEvent is the immutable mutation envelope. Seq is 0 while an event is
@@ -140,4 +141,11 @@ type presetUpsertPayload struct {
 
 type presetDeletePayload struct {
 	Name string `json:"name"`
+}
+
+type clockSetPayload struct {
+	PlayerID    string `json:"player_id"`
+	RemainingMS *int64 `json:"remaining_ms"`
+	StartedAt   *int64 `json:"started_at"`
+	IncrementMS *int64 `json:"increment_ms"`
 }

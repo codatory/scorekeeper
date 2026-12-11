@@ -39,6 +39,7 @@ const FORM: Record<string, string[]> = {
   race_to_target: ['starting_life', 'death_threshold', 'death_direction', 'quick_deltas'],
   poker: ['bank_mode', 'small_blind', 'big_blind', 'ante', 'denominations', 'allow_negative', 'starting_stack'],
   bank: ['bank_mode', 'small_blind', 'big_blind', 'ante', 'denominations', 'allow_negative', 'starting_stack'],
+  chess: ['chess_clock', 'turn_seconds', 'increment_seconds', 'round_seconds', 'round_count', 'delta_entry'],
   wingspan: ['categories', 'round_count'],
   seven_wonders: ['categories', 'ages'],
   freeform: ['round_labels', 'delta_entry'],
@@ -58,6 +59,7 @@ function gameWith(engine: EngineKind, templateId: string): ActiveGame {
     rounds: [],
     counters: {},
     categories: {},
+    clocks: {},
     started_at: '',
   }
 }
@@ -156,7 +158,7 @@ describe('template defaults', () => {
 
   it('shares one round_count label across the templates that ask for one', () => {
     const labels = TEMPLATES.flatMap((t) => t.options.filter((o) => o.key === 'round_count').map((o) => o.label))
-    expect(labels).toHaveLength(6)
+    expect(labels).toHaveLength(7)
     expect(new Set(labels).size).toBe(1)
   })
 })

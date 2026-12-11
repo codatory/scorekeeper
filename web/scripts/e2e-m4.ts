@@ -18,8 +18,9 @@ import { IDBPersistence } from '../src/sync/idb'
 import { MemoryPersistence } from '../src/sync/persistence'
 import { SyncClient } from '../src/sync/sync'
 import { RoomState, generateRoomCode } from '../src/domain/types'
-import { OHHELL, MTG_COMMANDER, POKER, configDefaults, genericTemplate } from '../src/templates'
+import { OHHELL, MTG_COMMANDER, POKER, CHESS, configDefaults, genericTemplate } from '../src/templates'
 import { bankView, settleNets } from '../src/elements/bank'
+import { timerView } from '../src/elements/timer'
 import { starterByName } from '../src/templates/presets'
 import { parsePresetFile, presetFileJson, presetFileProblem } from '../src/lib/presetFile'
 import { CREATE_ROOM_ENDPOINT, HEALTH_ENDPOINT, WS_ENDPOINT } from '../src/lib/api'
@@ -635,6 +636,76 @@ async function main(): Promise<void> {
     check('no peer reported a protocol error during the bank hand', dealer.errors.length + table.errors.length === 0, [
       ...dealer.errors,
       ...table.errors,
+    ].join('; '))
+
+    // --- a chess clock survives a restart mid-game ---------------------------
+    // The clock is a canonical snapshot, not a ticking value, so a press made
+    // with the server down replays and every peer -- including the wall --
+    // renders the same turn from it.
+    const clockCode = await createRoom('Clock night')
+    const white = await peer(clockCode, 'cli_white')
+    const black = await peer(clockCode, 'cli_black')
+    const wall = await peer(clockCode, 'cli_wall')
+    act(white, A.addPlayer(state(white), 'Ana'))
+    act(white, A.addPlayer(state(white), 'Bram'))
+    await until('the clock roster to settle', () => state(black).player_order.length === 2)
+    const clockIds = state(white).player_order
+    act(white, A.startGame(state(white), CHESS, clockIds, { ...configDefaults(CHESS, 2), increment_seconds: 5 }))
+    await until('the chess game to start on both phones', () => state(black).active_game?.template_id === 'chess')
+    for (const action of A.armClocks(state(white).active_game!)) act(white, action)
+    act(white, A.startClock(state(white).active_game!, clockIds[0], Date.now()))
+    await white.client.settled()
+    await until(
+      'the running clock to reach the wall',
+      () => (state(wall).active_game?.clocks[clockIds[0]]?.started_at ?? 0) > 0,
+    )
+
+    await server.stop()
+    const pressedAt = Date.now()
+    for (const action of A.pressClock(state(white).active_game!, clockIds[0], pressedAt)) act(white, action)
+    await white.client.settled()
+    const offlineClocks = JSON.stringify(state(white).active_game!.clocks)
+    check(
+      'a press made offline freezes one clock and starts the other',
+      state(white).active_game!.clocks[clockIds[0]].started_at === 0 &&
+        state(white).active_game!.clocks[clockIds[1]].started_at === pressedAt,
+      offlineClocks,
+    )
+
+    await server.start()
+    const clockNudger = setInterval(() => {
+      white.client.retryNow()
+      black.client.retryNow()
+      wall.client.retryNow()
+    }, 250)
+    try {
+      await until(
+        'the clock table back online',
+        () => white.client.status === 'online' && black.client.status === 'online' && wall.client.status === 'online',
+        30_000,
+      )
+    } finally {
+      clearInterval(clockNudger)
+    }
+    await until(
+      'the clocks to converge after the restart',
+      () =>
+        JSON.stringify(state(black).active_game?.clocks) === offlineClocks &&
+        JSON.stringify(state(wall).active_game?.clocks) === offlineClocks,
+    )
+    check(
+      'a chess clock survives a server restart mid-game',
+      JSON.stringify(state(black).active_game?.clocks) === offlineClocks,
+      JSON.stringify(state(black).active_game?.clocks),
+    )
+    check(
+      'the television shows the running clock',
+      timerView(state(wall).active_game!, Date.now()).turn === clockIds[1],
+    )
+    check('no peer reported a protocol error during the clock leg', white.errors.length + black.errors.length + wall.errors.length === 0, [
+      ...white.errors,
+      ...black.errors,
+      ...wall.errors,
     ].join('; '))
 
     // Wrong door: the join gate under enumeration. Two misses get the plain

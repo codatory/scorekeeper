@@ -292,6 +292,22 @@ export const BANK: GameTemplate = defineTemplate({
   ],
 })
 
+/**
+ * A chess clock is a turn tool, not a scoring engine: it composes onto a ledger
+ * so the game can still record its result, and the clock runs between two seats.
+ */
+export const CHESS: GameTemplate = defineTemplate({
+  id: 'chess',
+  title: 'Chess Clock',
+  engine: 'round_ledger',
+  blurb: 'Two seats, one running clock. A press passes the turn and adds the increment.',
+  elements: [
+    { id: 'timer', defaults: { chess_clock: true, turn_seconds: 300, increment_seconds: 0 } },
+    { id: 'win', options: [] },
+    { id: 'rounds', options: [roundCountOption(0, 0, 99, '0 means play it by ear.'), deltaEntryOption(false)] },
+  ],
+})
+
 export const WINGSPAN: GameTemplate = defineTemplate({
   id: 'wingspan',
   title: 'Wingspan',
@@ -357,6 +373,7 @@ export const TEMPLATES: readonly GameTemplate[] = [
   RACE_TO_TARGET,
   POKER,
   BANK,
+  CHESS,
   WINGSPAN,
   SEVEN_WONDERS,
   FREEFORM,

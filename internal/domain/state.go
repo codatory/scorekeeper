@@ -101,6 +101,18 @@ func newRoundData(round int) *RoundData {
 	}
 }
 
+// Clock is one countdown, stored as a snapshot rather than a ticking value.
+// RemainingMS is the time left while the clock is stopped; StartedAt > 0 means it
+// is running and the live remainder is RemainingMS - (now - StartedAt), derived
+// locally on every peer. Wall-clock is the one thing a reducer cannot own, so the
+// timestamp is the pressing client's and the skew between phones is documented
+// rather than pretended away.
+type Clock struct {
+	RemainingMS int64 `json:"remaining_ms"`
+	StartedAt   int64 `json:"started_at"`
+	IncrementMS int64 `json:"increment_ms"`
+}
+
 // ActiveGame is the match currently on the table.
 type ActiveGame struct {
 	GameID       string                        `json:"game_id"`
@@ -115,6 +127,7 @@ type ActiveGame struct {
 	Rounds       []*RoundData                  `json:"rounds"`
 	Counters     map[string]map[string]float64 `json:"counters"`
 	Categories   map[string]map[string]float64 `json:"categories"`
+	Clocks       map[string]*Clock             `json:"clocks"`
 	StartedAt    string                        `json:"started_at"`
 }
 
@@ -239,6 +252,14 @@ func Normalize(s *RoomState) *RoomState {
 		}
 		if g.Categories == nil {
 			g.Categories = map[string]map[string]float64{}
+		}
+		if g.Clocks == nil {
+			g.Clocks = map[string]*Clock{}
+		}
+		for seat, clock := range g.Clocks {
+			if clock == nil {
+				g.Clocks[seat] = &Clock{}
+			}
 		}
 		for player, tracks := range g.Counters {
 			if tracks == nil {

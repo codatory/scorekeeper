@@ -7,6 +7,9 @@ import { useWakeLock } from '../lib/wakeLock'
 import { CategoryTv } from '../components/elements/Categories'
 import { LedgerTv } from '../components/elements/Rounds'
 import { BankTv } from '../components/elements/Bank'
+import { TimerTv } from '../components/elements/Timer'
+import { hasElement } from '../elements'
+import { elementsFor } from '../templates'
 import { TracksTv } from '../components/elements/Tracks'
 import { WageringTv } from '../components/elements/Wagering'
 import { TvPlayer } from '../components/tv'
@@ -52,7 +55,16 @@ export function TvPage({ code }: { code: string }) {
         </div>
       </header>
 
-      <main className="flex-1">{!game ? <Waiting state={state} /> : <TvBoard state={state} game={game} />}</main>
+      <main className="flex flex-1 flex-col gap-5">
+        {!game ? (
+          <Waiting state={state} />
+        ) : (
+          <>
+            {hasElement(elementsFor(game), 'timer') ? <TimerTv state={state} game={game} /> : null}
+            <TvBoard state={state} game={game} />
+          </>
+        )}
+      </main>
 
       <footer className="flex flex-wrap items-end justify-between gap-4">
         <EveningTicker state={state} />

@@ -24,6 +24,7 @@ import { selectOption, textOption, toggleOption, type TemplateOption } from './o
 import { deltaEntryOption, roundCountOption, roundLabelsOption } from './rounds'
 import { bossNameOption, bossPoolOption, floorOption, quickDeltasOption, startingLifeOption } from './tracks'
 import { teamsOf } from './teams'
+import { chessClockOption, incrementSecondsOption, roundSecondsOption, turnSecondsOption } from './timer'
 import { bonusAbove63Option } from './upperBonus'
 import { gameOverAtOption, targetScoreOption, winConditionOption, WIN_CONDITIONS } from './win'
 
@@ -86,6 +87,7 @@ export const GENERIC_TOGGLES: readonly { group: string; options: TemplateOption[
     options: [
       toggleOption('teams_enabled', 'Play in teams', false, 'Partnerships score together; the ledger still credits the players.'),
       toggleOption('elimination', 'Eliminate players', false, 'A life counter badges who is out; a scoring game needs a threshold.'),
+      toggleOption('timer_enabled', 'Clocks and timers', false, 'A chess clock for two seats, or a shared round timer.'),
     ],
   },
   {
@@ -118,6 +120,13 @@ export function genericConfig(raw: Record<string, unknown>): Record<string, unkn
     if (threshold !== null) out.game_over_at = threshold
   }
   if (raw.dealer_rotation === true) out.dealer_rotation = true
+  if (raw.timer_enabled === true) {
+    out.timer_enabled = true
+    out.chess_clock = raw.chess_clock === true
+    out.turn_seconds = numberOf(raw.turn_seconds) ?? 300
+    out.increment_seconds = numberOf(raw.increment_seconds) ?? 0
+    out.round_seconds = numberOf(raw.round_seconds) ?? 0
+  }
 
   const teamsOn = raw.teams_enabled === true && mode !== 'live_counter' && mode !== 'bank'
   if (teamsOn) {
@@ -233,6 +242,12 @@ export function genericUses(config: Record<string, unknown>): ElementUse[] {
 
   if (config.teams_enabled === true && mode !== 'live_counter') uses.push({ id: 'teams' })
   if (config.dealer_rotation === true) uses.push({ id: 'dealer' })
+  if (config.timer_enabled === true) {
+    uses.push({
+      id: 'timer',
+      options: [chessClockOption(), turnSecondsOption(), incrementSecondsOption(), roundSecondsOption()],
+    })
+  }
   uses.push({
     id: 'win',
     options:
@@ -253,6 +268,7 @@ export function genericUses(config: Record<string, unknown>): ElementUse[] {
  */
 export function genericProblem(raw: Record<string, unknown>, playerCount: number): string | null {
   const mode = scoringModeOf(raw)
+  const teamsOn = raw.teams_enabled === true && mode !== 'live_counter' && mode !== 'bank'
   if (playerCount < 1) return 'Add at least one player.'
   if (raw.win_condition === 'target_score' && numberOf(raw.target_score) === null) {
     return 'Closest to target needs a target score.'
@@ -277,6 +293,10 @@ export function genericProblem(raw: Record<string, unknown>, playerCount: number
   }
   if (raw.shoot_the_moon === true && mode !== 'round_ledger' && mode !== 'freeform') {
     return 'Shoot the moon only applies to a round ledger.'
+  }
+  if (raw.timer_enabled === true && raw.chess_clock === true) {
+    const seats = teamsOn ? teamsOf({ teams: raw.teams }).length : playerCount
+    if (seats !== 2) return 'A chess clock runs between exactly two seats — two players, or two teams.'
   }
   return null
 }

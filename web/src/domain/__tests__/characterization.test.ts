@@ -26,6 +26,7 @@ import { cardProgression, roundCount } from '../../elements/progression'
 import { roundLedgerView } from '../../elements/rounds'
 import { liveCounterView } from '../../elements/tracks'
 import { bankView } from '../../elements/bank'
+import { timerView } from '../../elements/timer'
 import { parseWageringConfig, wageringRoundView, wageringStandings } from '../../elements/wagering'
 import { defaultTeams, entityIds, teamsOf } from '../../elements/teams'
 import { gameResult } from '../../state/actions'
@@ -41,6 +42,7 @@ interface Golden {
   round_view?: unknown
   standings?: unknown
   view?: unknown
+  timer_view?: unknown
   result: { winners: string[]; final_scores: Record<string, number> }
   completed_games: unknown
   evening_ledger: unknown
@@ -143,6 +145,17 @@ class Script {
     this.emit(EventTypes.ScoreDelta, { player_id: ids[1], track: 'xfer_in', delta: 25 })
   }
 
+  clocks(seats: string[]): void {
+    const pair = seats.slice(0, 2)
+    for (const id of pair) {
+      this.emit(EventTypes.ClockSet, { player_id: id, remaining_ms: 300000, started_at: 0, increment_ms: 5000 })
+    }
+    if (pair[0] === undefined || pair[1] === undefined) return
+    this.emit(EventTypes.ClockSet, { player_id: pair[0], remaining_ms: 300000, started_at: 1765500000000, increment_ms: 5000 })
+    this.emit(EventTypes.ClockSet, { player_id: pair[0], remaining_ms: 295000, started_at: 0, increment_ms: 5000 })
+    this.emit(EventTypes.ClockSet, { player_id: pair[1], remaining_ms: 300000, started_at: 1765500010000, increment_ms: 5000 })
+  }
+
   ledger(seats: string[]): void {
     for (let round = 1; round <= 3; round++) {
       for (let i = 0; i < seats.length; i++) {
@@ -181,6 +194,7 @@ function capture(template: GameTemplate, count: number): Golden {
     default:
       script.ledger(seats)
   }
+  if (template.elements.some((use) => use.id === 'timer')) script.clocks(ids)
 
   const out: Golden = { config, result: { winners: [], final_scores: {} }, completed_games: null, evening_ledger: null }
   const current = script.state.active_game!
@@ -207,6 +221,11 @@ function capture(template: GameTemplate, count: number): Golden {
   }
 
   out.result = gameResult(current)
+  if (template.elements.some((use) => use.id === 'timer')) {
+    // A fixed now: the countdown is derived from wall-clock, and the golden has
+    // to be deterministic. Five seconds into the second seat's turn.
+    out.timer_view = timerView(current, 1765500015000)
+  }
   script.emit(EventTypes.GameFinished, {
     game_id: current.game_id,
     winners: out.result.winners,

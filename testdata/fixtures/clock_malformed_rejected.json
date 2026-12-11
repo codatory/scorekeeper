@@ -1,0 +1,149 @@
+{
+  "name": "clock_malformed_rejected",
+  "description": "CLOCK_SET validates before it claims the clock slot: a usable entity key, whole milliseconds inside the table-scale bounds (a day of remaining time, an hour of increment, a wall-clock timestamp before 2100). A rejected press must not consume the slot, or the corrected press that follows would be dropped and the clock would stop moving. Both suites read this file.",
+  "initial_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {},
+    "player_order": [],
+    "evening_ledger": {},
+    "completed_games": [],
+    "presets": {},
+    "active_game": {
+      "game_id": "g_clock_01",
+      "template_id": "chess",
+      "engine": "round_ledger",
+      "title": "Chess",
+      "config": { "chess_clock": true },
+      "participants": ["p_ana", "p_bram"],
+      "dealer_index": 0,
+      "current_round": 1,
+      "round_phase": "scoring",
+      "rounds": [],
+      "counters": {},
+      "categories": {},
+      "clocks": {
+        "p_ana": { "remaining_ms": 300000, "started_at": 0, "increment_ms": 5000 }
+      },
+      "started_at": "2026-12-11T21:00:00Z"
+    },
+    "lww": {
+      "game:g_clock_01:start": "01JCLOCK0000000000000000001",
+      "clock:g_clock_01:p_ana": "01JCLOCK0000000000000000002"
+    }
+  },
+  "events": [],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {},
+    "player_order": [],
+    "evening_ledger": {},
+    "completed_games": [],
+    "presets": {},
+    "active_game": {
+      "game_id": "g_clock_01",
+      "template_id": "chess",
+      "engine": "round_ledger",
+      "title": "Chess",
+      "config": { "chess_clock": true },
+      "participants": ["p_ana", "p_bram"],
+      "dealer_index": 0,
+      "current_round": 1,
+      "round_phase": "scoring",
+      "rounds": [],
+      "counters": {},
+      "categories": {},
+      "clocks": {
+        "p_ana": { "remaining_ms": 300000, "started_at": 0, "increment_ms": 5000 }
+      },
+      "started_at": "2026-12-11T21:00:00Z"
+    },
+    "lww": {
+      "game:g_clock_01:start": "01JCLOCK0000000000000000001",
+      "clock:g_clock_01:p_ana": "01JCLOCK0000000000000000002"
+    }
+  },
+  "rejects": [
+    {
+      "event_id": "01JCLOCKREJ000000000000001",
+      "room_code": "K7M9",
+      "seq": 61,
+      "actor_id": "cli_a",
+      "type": "CLOCK_SET",
+      "payload": { "remaining_ms": 1000, "started_at": 0, "increment_ms": 0 }
+    },
+    {
+      "event_id": "01JCLOCKREJ000000000000002",
+      "room_code": "K7M9",
+      "seq": 62,
+      "actor_id": "cli_a",
+      "type": "CLOCK_SET",
+      "payload": { "player_id": "__proto__", "remaining_ms": 1000, "started_at": 0, "increment_ms": 0 }
+    },
+    {
+      "event_id": "01JCLOCKREJ000000000000003",
+      "room_code": "K7M9",
+      "seq": 63,
+      "actor_id": "cli_a",
+      "type": "CLOCK_SET",
+      "payload": { "player_id": "p_ana", "remaining_ms": -1, "started_at": 0, "increment_ms": 0 }
+    },
+    {
+      "event_id": "01JCLOCKREJ000000000000004",
+      "room_code": "K7M9",
+      "seq": 64,
+      "actor_id": "cli_a",
+      "type": "CLOCK_SET",
+      "payload": { "player_id": "p_ana", "remaining_ms": 1.5, "started_at": 0, "increment_ms": 0 }
+    },
+    {
+      "event_id": "01JCLOCKREJ000000000000005",
+      "room_code": "K7M9",
+      "seq": 65,
+      "actor_id": "cli_a",
+      "type": "CLOCK_SET",
+      "payload": { "player_id": "p_ana", "remaining_ms": 86400001, "started_at": 0, "increment_ms": 0 }
+    },
+    {
+      "event_id": "01JCLOCKREJ000000000000006",
+      "room_code": "K7M9",
+      "seq": 66,
+      "actor_id": "cli_a",
+      "type": "CLOCK_SET",
+      "payload": { "player_id": "p_ana", "remaining_ms": 1000, "started_at": -1, "increment_ms": 0 }
+    },
+    {
+      "event_id": "01JCLOCKREJ000000000000007",
+      "room_code": "K7M9",
+      "seq": 67,
+      "actor_id": "cli_a",
+      "type": "CLOCK_SET",
+      "payload": { "player_id": "p_ana", "remaining_ms": 1000, "started_at": 0, "increment_ms": 3600001 }
+    },
+    {
+      "event_id": "01JCLOCKREJ000000000000008",
+      "room_code": "K7M9",
+      "seq": 68,
+      "actor_id": "cli_a",
+      "type": "CLOCK_SET",
+      "payload": { "player_id": "p_ana", "remaining_ms": "300", "started_at": 0, "increment_ms": 0 }
+    },
+    {
+      "event_id": "01JCLOCKREJ000000000000009",
+      "room_code": "K7M9",
+      "seq": 69,
+      "actor_id": "cli_a",
+      "type": "CLOCK_SET",
+      "payload": { "player_id": "p:ana", "remaining_ms": 1000, "started_at": 0, "increment_ms": 0 }
+    },
+    {
+      "event_id": "01JCLOCKREJ000000000000010",
+      "room_code": "K7M9",
+      "seq": 70,
+      "actor_id": "cli_a",
+      "type": "CLOCK_SET",
+      "payload": { "player_id": "p_ana", "remaining_ms": 1000, "started_at": 4102444800001, "increment_ms": 0 }
+    }
+  ]
+}

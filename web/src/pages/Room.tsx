@@ -4,6 +4,9 @@ import { useRoom } from '../state/useRoom'
 import { useWakeLock } from '../lib/wakeLock'
 import { finishGame, gameResult } from '../state/actions'
 import { EngineView } from '../components/engines/EngineView'
+import { TimerPanel } from '../components/elements/Timer'
+import { hasElement } from '../elements'
+import { elementsFor } from '../templates'
 import { GameSetup } from '../components/GameSetup'
 import { RosterPanel } from '../components/RosterPanel'
 import { ShareModal } from '../components/ShareModal'
@@ -135,6 +138,9 @@ export function RoomPage({ code, local }: { code: string; local: boolean }) {
   } else {
     body = (
       <>
+        {hasElement(elementsFor(game), 'timer') ? (
+          <TimerPanel state={state} game={game} dispatch={room.dispatch} />
+        ) : null}
         <EngineView state={state} game={game} dispatch={room.dispatch} />
         <div className="flex flex-wrap gap-2">
           <Button variant="danger" onClick={() => setSheet('finish')}>

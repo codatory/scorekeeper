@@ -5,6 +5,7 @@ import { RoomState, newRoomState } from '../../domain/types'
 import {
   BANK,
   BOSS_POOL,
+  CHESS,
   EUCHRE,
   GENERIC_ROUND_LEDGER,
   HEARTS,
@@ -27,6 +28,7 @@ import { Home } from '../../pages/Home'
 import { CategoryBoard } from '../engines/CategoryBoard'
 import { BankBoard } from '../engines/BankBoard'
 import { BankTv } from '../elements/Bank'
+import { TimerPanel, TimerTv } from '../elements/Timer'
 import { CounterBoard } from '../engines/CounterBoard'
 import { LedgerBoard } from '../engines/LedgerBoard'
 import { WageringBoard } from '../engines/WageringBoard'
@@ -353,6 +355,51 @@ describe('the parameterized counter', () => {
     )
     expect(html).toContain('20')
     expect(html).not.toContain('\u221210')
+  })
+})
+
+describe('clocks', () => {
+  function chessTable() {
+    const state = seated('Ana', 'Bram')
+    const ids = state.player_order
+    run(state, A.startGame(state, CHESS, ids, configDefaults(CHESS, 2)))
+    const game = state.active_game!
+    for (const action of A.armClocks(game)) run(state, action)
+    return { state, game, ids }
+  }
+
+  it('shows both seats, the picker and the mute toggle', () => {
+    const { state, game } = chessTable()
+    const html = renderToStaticMarkup(<TimerPanel state={state} game={game} dispatch={() => undefined} />)
+    expect(html).toContain('Ana')
+    expect(html).toContain('Bram')
+    expect(html).toContain('5:00')
+    expect(html).toContain('Pick first player')
+    expect(html).toContain('Mute')
+  })
+
+  it('marks the running seat and the expired one', () => {
+    const { state, game, ids } = chessTable()
+    run(state, A.startClock(game, ids[0], Date.now() - 400000))
+    const html = renderToStaticMarkup(<TimerPanel state={state} game={state.active_game!} dispatch={() => undefined} />)
+    expect(html).toContain('running — tap to pass')
+    expect(html).toContain('text-crimson')
+  })
+
+  it('puts the clocks on the television', () => {
+    const { state, game } = chessTable()
+    const html = renderToStaticMarkup(<TimerTv state={state} game={game} />)
+    expect(html).toContain('5:00')
+    expect(html).toContain('Ana')
+  })
+
+  it('renders nothing when the game asked for no clocks', () => {
+    const state = seated('Ana', 'Bram')
+    run(state, A.startGame(state, OHHELL, state.player_order))
+    const html = renderToStaticMarkup(
+      <TimerPanel state={state} game={state.active_game!} dispatch={() => undefined} />,
+    )
+    expect(html).toBe('')
   })
 })
 

@@ -20,6 +20,7 @@ const BARRIERS: ReadonlySet<string> = new Set<string>([
   EventTypes.GameFinished,
   EventTypes.PresetUpsert,
   EventTypes.PresetDelete,
+  EventTypes.ClockSet,
 ])
 
 /** Mirrors protocol.MaxEventsPerFrame on the server. */

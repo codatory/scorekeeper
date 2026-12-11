@@ -1,0 +1,105 @@
+{
+  "name": "chess_clock_press",
+  "description": "Phase 5's canonical contract: a clock is a last-write-wins snapshot of one countdown -- remaining_ms, started_at (0 when stopped) and increment_ms -- written by CLOCK_SET. Wall-clock is the one thing the reducer cannot own, so started_at is the pressing client's timestamp and the live remainder is derived locally. A press is two writes (freeze mine with the increment, start theirs); a stale flush cannot rewind a clock that a newer press already moved.",
+  "initial_state": null,
+  "events": [
+    {
+      "event_id": "01JCLOCK0000000000000000001",
+      "room_code": "K7M9",
+      "seq": 1,
+      "actor_id": "cli_a",
+      "type": "GAME_STARTED",
+      "payload": {
+        "game_id": "g_clock_01",
+        "template_id": "chess",
+        "engine": "round_ledger",
+        "title": "Chess",
+        "config": { "chess_clock": true, "turn_seconds": 300, "increment_seconds": 5 },
+        "participants": ["p_ana", "p_bram"],
+        "round_phase": "scoring",
+        "started_at": "2026-12-11T21:00:00Z"
+      }
+    },
+    {
+      "event_id": "01JCLOCK0000000000000000002",
+      "room_code": "K7M9",
+      "seq": 2,
+      "actor_id": "cli_a",
+      "type": "CLOCK_SET",
+      "payload": { "player_id": "p_ana", "remaining_ms": 300000, "started_at": 0, "increment_ms": 5000 }
+    },
+    {
+      "event_id": "01JCLOCK0000000000000000003",
+      "room_code": "K7M9",
+      "seq": 3,
+      "actor_id": "cli_a",
+      "type": "CLOCK_SET",
+      "payload": { "player_id": "p_bram", "remaining_ms": 300000, "started_at": 0, "increment_ms": 5000 }
+    },
+    {
+      "event_id": "01JCLOCK0000000000000000004",
+      "room_code": "K7M9",
+      "seq": 4,
+      "actor_id": "cli_a",
+      "type": "CLOCK_SET",
+      "payload": { "player_id": "p_ana", "remaining_ms": 300000, "started_at": 1765500000000, "increment_ms": 5000 }
+    },
+    {
+      "event_id": "01JCLOCK0000000000000000005",
+      "room_code": "K7M9",
+      "seq": 5,
+      "actor_id": "cli_a",
+      "type": "CLOCK_SET",
+      "payload": { "player_id": "p_ana", "remaining_ms": 295000, "started_at": 0, "increment_ms": 5000 }
+    },
+    {
+      "event_id": "01JCLOCK0000000000000000006",
+      "room_code": "K7M9",
+      "seq": 6,
+      "actor_id": "cli_b",
+      "type": "CLOCK_SET",
+      "payload": { "player_id": "p_bram", "remaining_ms": 300000, "started_at": 1765500010000, "increment_ms": 5000 }
+    },
+    {
+      "event_id": "01JCLOCK0000000000000000004",
+      "room_code": "K7M9",
+      "seq": 7,
+      "actor_id": "cli_b",
+      "type": "CLOCK_SET",
+      "payload": { "player_id": "p_ana", "remaining_ms": 300000, "started_at": 1765500000000, "increment_ms": 5000 }
+    }
+  ],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {},
+    "player_order": [],
+    "evening_ledger": {},
+    "completed_games": [],
+    "presets": {},
+    "active_game": {
+      "game_id": "g_clock_01",
+      "template_id": "chess",
+      "engine": "round_ledger",
+      "title": "Chess",
+      "config": { "chess_clock": true, "turn_seconds": 300, "increment_seconds": 5 },
+      "participants": ["p_ana", "p_bram"],
+      "dealer_index": 0,
+      "current_round": 1,
+      "round_phase": "scoring",
+      "rounds": [],
+      "counters": {},
+      "categories": {},
+      "clocks": {
+        "p_ana": { "remaining_ms": 295000, "started_at": 0, "increment_ms": 5000 },
+        "p_bram": { "remaining_ms": 300000, "started_at": 1765500010000, "increment_ms": 5000 }
+      },
+      "started_at": "2026-12-11T21:00:00Z"
+    },
+    "lww": {
+      "game:g_clock_01:start": "01JCLOCK0000000000000000001",
+      "clock:g_clock_01:p_ana": "01JCLOCK0000000000000000005",
+      "clock:g_clock_01:p_bram": "01JCLOCK0000000000000000006"
+    }
+  }
+}

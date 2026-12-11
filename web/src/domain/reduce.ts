@@ -83,6 +83,13 @@ interface PresetDeletePayload {
   name?: string
 }
 
+interface ClockSetPayload {
+  player_id?: string
+  remaining_ms?: unknown
+  started_at?: unknown
+  increment_ms?: unknown
+}
+
 /**
  * Largest bid/trick value both a JS number and a Go int hold exactly. Mirrors the
  * math.MaxInt32 bound in reduce.go: it is a representability limit, not a game
@@ -175,6 +182,9 @@ export function applyEvent(state: RoomState, event: ScoreEvent): void {
       return
     case EventTypes.PresetDelete:
       applyPresetDelete(state, event)
+      return
+    case EventTypes.ClockSet:
+      applyClockSet(state, event)
       return
     default:
       throw new Error(`domain: unknown event type: ${JSON.stringify(event.type)}`)
@@ -295,6 +305,7 @@ function applyGameStarted(state: RoomState, event: ScoreEvent): void {
     rounds: [],
     counters: {},
     categories: {},
+    clocks: {},
     started_at: p.started_at ?? '',
   }
 }
@@ -732,4 +743,39 @@ function applyPresetDelete(state: RoomState, event: ScoreEvent): void {
   // afterwards cannot resurrect the preset. A genuinely newer save can.
   if (!claimLWW(state, `preset:${name}`, event.event_id)) return
   delete state.presets[name]
+}
+
+/**
+ * Table-scale bounds on a clock, mirroring reduce.go: a day of remaining time, an
+ * hour of increment, a wall-clock timestamp before 2100. A press writes the whole
+ * snapshot, so the three fields are required together -- a partial write could
+ * leave a clock running against a stale remainder.
+ */
+const MAX_CLOCK_REMAINING_MS = 86_400_000
+const MAX_CLOCK_INCREMENT_MS = 3_600_000
+const MAX_CLOCK_STARTED_AT = 4_102_444_800_000
+
+function clockMS(value: unknown, max: number, field: string): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > max) {
+    throw new Error(`domain: CLOCK_SET ${field} ${JSON.stringify(value)} out of range`)
+  }
+  return value
+}
+
+function applyClockSet(state: RoomState, event: ScoreEvent): void {
+  const game = state.active_game
+  if (!game) return
+  const p = payload<ClockSetPayload>(event)
+  const seat = p.player_id
+  if (typeof seat !== 'string' || seat === '' || forbiddenKey(seat)) {
+    throw new Error(`domain: CLOCK_SET invalid player_id ${JSON.stringify(seat)}`)
+  }
+  if (p.remaining_ms === undefined || p.started_at === undefined || p.increment_ms === undefined) {
+    throw new Error('domain: CLOCK_SET requires remaining_ms, started_at and increment_ms')
+  }
+  const remaining = clockMS(p.remaining_ms, MAX_CLOCK_REMAINING_MS, 'remaining_ms')
+  const increment = clockMS(p.increment_ms, MAX_CLOCK_INCREMENT_MS, 'increment_ms')
+  const started = clockMS(p.started_at, MAX_CLOCK_STARTED_AT, 'started_at')
+  if (!claimLWW(state, `clock:${game.game_id}:${seat}`, event.event_id)) return
+  game.clocks[seat] = { remaining_ms: remaining, started_at: started, increment_ms: increment }
 }

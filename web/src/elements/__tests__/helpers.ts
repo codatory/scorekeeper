@@ -17,6 +17,7 @@ export function game(partial: Partial<ActiveGame> = {}): ActiveGame {
     rounds: [],
     counters: {},
     categories: {},
+    clocks: {},
     started_at: '',
     ...partial,
   }

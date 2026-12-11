@@ -77,6 +77,7 @@ routes by engine in both languages.
 | `dealer` | interprets canonical `dealer_index` | `elements/dealer.ts` |
 | `teams` | `teams` (id, name, colour, members) | `elements/teams.ts` |
 | `bank` | `bank_mode`, blinds, ante, `denominations`, `allow_negative`, `starting_stack` | `elements/bank.ts` |
+| `timer` | `chess_clock`, `turn_seconds`, `increment_seconds`, `round_seconds` | `elements/timer.ts` |
 | `euchre` | `euchre_scoring` | `elements/euchre.ts` |
 | `win` | `win_condition`, `target_score`, `game_over_at` | `elements/win.ts` |
 | `elimination` | `all_eliminated`, `death_threshold`, `death_direction`, `thresholds`, `eliminate_at`, `eliminate_direction` | `elements/elimination.ts` |
@@ -109,6 +110,7 @@ Room-scope selectors (`eveningStandings`, `nightRecap`) stay in
 | Race to Target | `live_counter` | tracks, elimination, win |
 | Poker | `bank` | bank, dealer, win |
 | Board-game Bank | `bank` | bank, win |
+| Chess Clock | `round_ledger` | timer, win, rounds |
 | Wingspan | `category_tally` | categories, rounds, win |
 | 7 Wonders | `category_tally` | categories, win |
 | Freeform | `freeform` | rounds, win |
@@ -381,6 +383,53 @@ The e2e gained a leg: a six-player hand with a main pot and two side pots, playe
 with the server down, awarded offline, converged on the other phone after a restart,
 then finished and settled to zero.
 
+## The Phase 5 pass (clocks and turn tools)
+
+**A clock is a snapshot, not a ticking value.** `ActiveGame.Clocks` maps a seat to
+`{remaining_ms, started_at, increment_ms}`, written by one `CLOCK_SET` event under
+LWW `clock:<game>:<seat>`. `started_at > 0` means running; the live remainder is
+`remaining_ms − (now − started_at)`, derived locally on every peer. Nothing ticks
+on the wire, so a restart mid-game replays the snapshot and the clock is exactly
+where it was.
+
+**Skew, documented rather than hidden.** Wall-clock is the one thing the reducer
+cannot own. A press computes the remainder from the *pressing* phone's clock —
+the only clock that knows when the tap happened — so two phones with different
+system clocks read slightly different remainders for the same running clock. The
+press that lands last wins the snapshot, so the table converges on one number
+rather than averaging two. The drift is bounded by the difference between the
+phones' system clocks, not by the network. Offline start is allowed: the event
+carries the local timestamp and queues, and on reconnect the sequence wins.
+
+**A press is two writes** — freeze mine with the increment, start theirs —
+appended together so the turn passes as one outbox batch. `CLOCK_SET` is a
+coalescing barrier: two presses must never merge into one. The undo restores the
+previous snapshot; arming a clock that did not exist has no undo, because there is
+no "absent" write to send back.
+
+**Bounds** are table-scale and validated before the slot is claimed: a day of
+remaining time, an hour of increment, a timestamp before 2100. The three fields
+are required together — a partial write could leave a clock running against a
+stale remainder.
+
+**The first-player picker is an event.** `pickFirstPlayer` rolls on the picking
+peer and emits `ROUND_STATE_SET` with the chosen `dealer_index`, reusing Phase 0's
+canonical pointer. Nobody rolls locally and disagrees.
+
+**At zero**: the seat takes the existing `.flash` animation, which the
+`prefers-reduced-motion` media query already switches off, and buzzes once through
+a lazily created WebAudio context. Mute is a per-device preference
+(`scorekeeper:sound`), not a room setting — silencing your phone does not silence
+the table.
+
+**Fixture migration.** Every active game in the corpus gained `"clocks": {}`
+(17 blocks across 13 files). New fixtures: `chess_clock_press` (including a stale
+press that must not rewind a newer one) and `clock_malformed_rejected`.
+
+The e2e gained a leg: arm a chess clock, start it, stop the server, press offline,
+restart, and verify both phones and the wall converge on the same snapshot with
+the turn on the other seat.
+
 ## Two readings of "out"
 
 `isOut(row)` (the board badge) only badges a track the game actually tracks.
@@ -502,9 +551,10 @@ The seams the roadmap's phases need now exist, and none of them is stubbed:
 - **Phase 4 (bank)** — landed. A `bank` element over a new canonical `bank`
   engine that routes to the same counters map a live counter uses, so there is no
   new event type. Side pots, the odd chip and settlement are derived. See below.
-- **Phase 5 (timers)** — a new `timer` element; `initialPhase`/`preview` show the
-  contract already accommodates an element that contributes setup and behaviour
-  without a new engine.
+- **Phase 5 (timers)** — landed. A `timer` element over a canonical `Clocks` map
+  and one `CLOCK_SET` event; no new engine. The first-player picker reuses
+  `ROUND_STATE_SET`. See below.
+- **Phase 6 (cribbage)** and **Phase 7 (brackets)** — in progress.
 
 Per the roadmap's own rule, no UI is stubbed for an unbuilt engine.
 

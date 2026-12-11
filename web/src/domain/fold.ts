@@ -99,6 +99,10 @@ export function normalizeState(state: RoomState): RoomState {
     for (const [player, cats] of Object.entries(active.categories)) {
       if (cats == null) active.categories[player] = {}
     }
+    active.clocks ??= {}
+    for (const [seat, clock] of Object.entries(active.clocks)) {
+      if (clock == null) active.clocks[seat] = { remaining_ms: 0, started_at: 0, increment_ms: 0 }
+    }
     for (let i = 0; i < active.rounds.length; i++) {
       let rd = active.rounds[i]
       if (rd == null) {

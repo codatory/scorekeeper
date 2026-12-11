@@ -45,7 +45,7 @@ make build && ./bin/scorekeeper --listen :8080
 
 ## What you get
 
-Seventeen templates, each a composition of reusable game elements over six engine
+Eighteen templates, each a composition of reusable game elements over six engine
 kinds, so the setup form is rendered from data rather than a per-game screen:
 
 | Template | Engine | |
@@ -64,12 +64,19 @@ kinds, so the setup form is rendered from data rather than a per-game screen:
 | Race to Target | live counter | Count up; the first seat to reach the target wins |
 | Poker | bank | Buy-ins, blinds, pots. Side pots and the odd chip are derived; settlement ends the night |
 | Board-game Bank | bank | Monopoly-style transfers, negative stacks allowed, no pot |
+| Chess Clock | round ledger | Two seats, one running clock; a press passes the turn and adds the increment |
 | Wingspan | category tally | End-of-game sheet: food, eggs, birds and one column per round bonus |
 | 7 Wonders | category tally | Science, guilds, military, wonders, gold; per-age conflict entry |
 | Freeform | freeform | A blank grid; name the rounds, tap in the numbers |
 
 Across every game:
 
+- **Clocks that survive a restart.** A chess clock or a shared round timer is a
+  canonical snapshot, not a ticking value, so a press made offline replays and
+  every peer — including the television — renders the same turn. At zero the seat
+  flashes and buzzes once, unless the phone is muted; reduced-motion switches the
+  flash off. The first-player picker emits its result as an event, so nobody
+  rolls locally and disagrees.
 - **Settle up at the end of the night.** A bank game derives who pays whom from
   buy-ins against final stacks, on the table, on the television and in the recap.
   Side pots, the odd chip and the chip breakdown are derived too — no balance is

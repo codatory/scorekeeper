@@ -93,6 +93,7 @@
         "p_bram": { "food": 6 },
         "p_cy": { "birds": 9 }
       },
+      "clocks": {},
       "started_at": "2026-12-08T22:30:00Z"
     },
     "lww": {

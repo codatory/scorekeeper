@@ -63,6 +63,11 @@ const GENERIC_DEFAULTS: Record<string, unknown> = {
   denominations: '1,5,25,100',
   allow_negative: false,
   starting_stack: 100,
+  timer_enabled: false,
+  chess_clock: false,
+  turn_seconds: 300,
+  increment_seconds: 0,
+  round_seconds: 0,
 }
 
 /**

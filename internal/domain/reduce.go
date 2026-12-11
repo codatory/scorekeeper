@@ -41,6 +41,8 @@ func ApplyEvent(s *RoomState, ev ScoreEvent) error {
 		return applyPresetUpsert(s, ev)
 	case EvtPresetDelete:
 		return applyPresetDelete(s, ev)
+	case EvtClockSet:
+		return applyClockSet(s, ev)
 	default:
 		return fmt.Errorf("%w: %q", ErrUnknownEventType, ev.Type)
 	}
@@ -196,6 +198,7 @@ func applyGameStarted(s *RoomState, ev ScoreEvent) error {
 		Rounds:       []*RoundData{},
 		Counters:     map[string]map[string]float64{},
 		Categories:   map[string]map[string]float64{},
+		Clocks:       map[string]*Clock{},
 		StartedAt:    p.StartedAt,
 	}
 	if p.Config != nil {
@@ -651,6 +654,51 @@ func applyPresetDelete(s *RoomState, ev ScoreEvent) error {
 		return nil
 	}
 	delete(s.Presets, p.Name)
+	return nil
+}
+
+// Table-scale bounds on a clock: a day of remaining time, an hour of increment,
+// and a wall-clock timestamp before 2100. A press writes the whole snapshot, so
+// the three fields are required together -- a partial write could leave a clock
+// running against a stale remainder.
+const (
+	maxClockRemainingMS = 86_400_000
+	maxClockIncrementMS = 3_600_000
+	maxClockStartedAt   = 4_102_444_800_000
+)
+
+func applyClockSet(s *RoomState, ev ScoreEvent) error {
+	g := s.ActiveGame
+	if g == nil {
+		return nil
+	}
+	var p clockSetPayload
+	if err := decodePayload(ev, &p); err != nil {
+		return err
+	}
+	if p.PlayerID == "" || forbiddenKey(p.PlayerID) {
+		return fmt.Errorf("domain: CLOCK_SET invalid player_id %q", p.PlayerID)
+	}
+	if p.RemainingMS == nil || p.StartedAt == nil || p.IncrementMS == nil {
+		return errors.New("domain: CLOCK_SET requires remaining_ms, started_at and increment_ms")
+	}
+	if *p.RemainingMS < 0 || *p.RemainingMS > maxClockRemainingMS {
+		return fmt.Errorf("domain: CLOCK_SET remaining_ms %d out of range", *p.RemainingMS)
+	}
+	if *p.IncrementMS < 0 || *p.IncrementMS > maxClockIncrementMS {
+		return fmt.Errorf("domain: CLOCK_SET increment_ms %d out of range", *p.IncrementMS)
+	}
+	if *p.StartedAt < 0 || *p.StartedAt > maxClockStartedAt {
+		return fmt.Errorf("domain: CLOCK_SET started_at %d out of range", *p.StartedAt)
+	}
+	if !claimLWW(s, "clock:"+g.GameID+":"+p.PlayerID, ev.EventID) {
+		return nil
+	}
+	g.Clocks[p.PlayerID] = &Clock{
+		RemainingMS: *p.RemainingMS,
+		StartedAt:   *p.StartedAt,
+		IncrementMS: *p.IncrementMS,
+	}
 	return nil
 }
 

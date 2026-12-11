@@ -9,6 +9,7 @@ import { ulid } from '../sync/ulid'
 const CLIENT_KEY = 'scorekeeper:client'
 const LOCAL_KEY = 'scorekeeper:local-room'
 const LAST_KEY = 'scorekeeper:last-room'
+const SOUND_KEY = 'scorekeeper:sound'
 
 function read(key: string): string | null {
   try {
@@ -63,4 +64,17 @@ export function lastRoom(): string | null {
 
 export function rememberRoom(code: string): void {
   write(LAST_KEY, code)
+}
+
+/**
+ * Whether this phone buzzes when a clock runs out. On by default -- a timer
+ * nobody hears is just a clock -- and remembered per device, not per room, so
+ * muting is a personal choice that does not silence the table.
+ */
+export function soundEnabled(): boolean {
+  return read(SOUND_KEY) !== 'off'
+}
+
+export function setSoundEnabled(on: boolean): void {
+  write(SOUND_KEY, on ? null : 'off')
 }

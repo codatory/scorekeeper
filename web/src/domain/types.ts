@@ -39,6 +39,7 @@ export const EventTypes = {
   GameFinished: 'GAME_FINISHED',
   PresetUpsert: 'PRESET_UPSERT',
   PresetDelete: 'PRESET_DELETE',
+  ClockSet: 'CLOCK_SET',
 } as const
 
 export type EventType = (typeof EventTypes)[keyof typeof EventTypes]
@@ -104,6 +105,18 @@ export interface RoundData {
   notes: Record<string, string>
 }
 
+/**
+ * One countdown, stored as a snapshot rather than a ticking value. `remaining_ms`
+ * is the time left while stopped; `started_at` > 0 means running, and the live
+ * remainder is derived locally on every peer. Wall-clock is the one thing the
+ * reducer cannot own, so the timestamp is the pressing client's.
+ */
+export interface Clock {
+  remaining_ms: number
+  started_at: number
+  increment_ms: number
+}
+
 export interface ActiveGame {
   game_id: string
   template_id: string
@@ -117,6 +130,7 @@ export interface ActiveGame {
   rounds: RoundData[]
   counters: Record<string, Record<string, number>>
   categories: Record<string, Record<string, number>>
+  clocks: Record<string, Clock>
   started_at: string
 }
 

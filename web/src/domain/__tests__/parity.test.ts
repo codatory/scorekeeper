@@ -45,6 +45,7 @@ it('exercises every event type in the catalog', () => {
   const seen = new Set<string>()
   for (const { fixture } of fixtures) for (const event of fixture.events) seen.add(event.type)
   expect([...seen].sort()).toEqual([
+    'CLOCK_SET',
     'GAME_FINISHED',
     'GAME_STARTED',
     'PLAYER_UPSERT',

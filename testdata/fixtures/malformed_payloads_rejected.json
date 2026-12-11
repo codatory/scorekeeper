@@ -26,6 +26,7 @@
       "rounds": [],
       "counters": {},
       "categories": {},
+      "clocks": {},
       "started_at": "2026-12-08T20:00:00Z"
     },
     "lww": {
@@ -58,6 +59,7 @@
       "rounds": [],
       "counters": {},
       "categories": {},
+      "clocks": {},
       "started_at": "2026-12-08T20:00:00Z"
     },
     "lww": {

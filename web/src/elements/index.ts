@@ -23,6 +23,7 @@ import type { TemplateOption } from './options'
 import { progression } from './progression'
 import { rounds } from './rounds'
 import { teams } from './teams'
+import { timer } from './timer'
 import { tracks } from './tracks'
 import { upperBonus } from './upperBonus'
 import { wagering } from './wagering'
@@ -74,6 +75,7 @@ export const ELEMENTS: readonly Element[] = [
   dealer,
   teams,
   euchre,
+  timer,
   win,
   elimination,
   moon,

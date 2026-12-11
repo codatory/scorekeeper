@@ -158,6 +158,7 @@ var knownEventTypes = map[string]bool{
 	domain.EvtGameFinished:  true,
 	domain.EvtPresetUpsert:  true,
 	domain.EvtPresetDelete:  true,
+	domain.EvtClockSet:      true,
 }
 
 // ValidEventType reports whether typ is in the event catalog.

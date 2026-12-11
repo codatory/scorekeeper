@@ -19,6 +19,7 @@ import {
   RoundPhase,
   RoomState,
   ScoreEvent,
+  type Clock,
   type EngineKind,
 } from '../domain/types'
 import { ENGINE_SCORING, elementById, hasElement, initialPhaseFor } from '../elements'
@@ -27,6 +28,8 @@ import { eliminatedByScore, eliminationWinners, outSeats } from '../elements/eli
 import { expandWinners, perPlayerScores, teamById, teamsOf } from '../elements/teams'
 import { bossSeatOf } from '../elements/tracks'
 import { BUY_IN, CASH_OUT, XFER_IN, XFER_OUT, betTrack, foldTrack, parseBank, wonTrack } from '../elements/bank'
+import { TABLE_CLOCK, chessSeats, clockRemaining, parseTimer } from '../elements/timer'
+import { own } from '../lib/own'
 import { leaderFor } from '../elements/win'
 import { GameTemplate, configDefaults, elementsFor } from '../templates'
 import { colorForIndex } from '../lib/colors'
@@ -396,6 +399,151 @@ export function setTrack(state: RoomState, game: ActiveGame, playerID: string, t
     previous,
     `${nameOf(state, playerID)} ${track}`,
   )
+}
+
+// --- clocks ---------------------------------------------------------------
+
+/** The reducer's bound on a clock's remaining time; a press must not exceed it. */
+const MAX_CLOCK_MS = 86_400_000
+
+/**
+ * A clock write is a whole snapshot, last-write-wins per seat. The undo restores
+ * the previous snapshot; arming a clock that did not exist has no undo, because
+ * there is no "absent" write to send back.
+ */
+function clockWrite(game: ActiveGame, seat: string, next: Clock, label: string): Action {
+  const previous = own(game.clocks, seat)
+  const undo = previous
+    ? action(EventTypes.ClockSet, { player_id: seat, ...previous }, '', null)
+    : null
+  return action(EventTypes.ClockSet, { player_id: seat, ...next }, label, undo)
+}
+
+/** Arm every clock the composition asked for, stopped and full. */
+export function armClocks(game: ActiveGame): Action[] {
+  const config = parseTimer(game.config)
+  const out: Action[] = []
+  if (config.chess_clock) {
+    for (const seat of chessSeats(game)) {
+      out.push(
+        clockWrite(
+          game,
+          seat,
+          { remaining_ms: config.turn_seconds * 1000, started_at: 0, increment_ms: config.increment_seconds * 1000 },
+          'Clocks armed',
+        ),
+      )
+    }
+  }
+  if (config.round_seconds > 0) {
+    out.push(
+      clockWrite(
+        game,
+        TABLE_CLOCK,
+        { remaining_ms: config.round_seconds * 1000, started_at: 0, increment_ms: 0 },
+        'Round timer armed',
+      ),
+    )
+  }
+  return out
+}
+
+/**
+ * A press: freeze my clock at the local now, add the increment, and start the
+ * other seat. Two writes, appended together, so the turn passes atomically as
+ * far as the outbox is concerned.
+ */
+export function pressClock(game: ActiveGame, seat: string, now: number): Action[] {
+  const config = parseTimer(game.config)
+  const seats = chessSeats(game)
+  const other = seats.find((id) => id !== seat)
+  const mine = own(game.clocks, seat)
+  const increment = mine?.increment_ms ?? config.increment_seconds * 1000
+  const remaining = Math.min(MAX_CLOCK_MS, clockRemaining(mine, now) + increment)
+  const out = [clockWrite(game, seat, { remaining_ms: remaining, started_at: 0, increment_ms: increment }, 'Clock pressed')]
+  if (other !== undefined) {
+    const theirs = own(game.clocks, other)
+    out.push(
+      clockWrite(
+        game,
+        other,
+        {
+          remaining_ms: theirs ? clockRemaining(theirs, now) : config.turn_seconds * 1000,
+          started_at: now,
+          increment_ms: theirs?.increment_ms ?? config.increment_seconds * 1000,
+        },
+        'Turn passed',
+      ),
+    )
+  }
+  return out
+}
+
+/** Start (or resume) one seat's clock without passing the turn. */
+export function startClock(game: ActiveGame, seat: string, now: number): Action {
+  const config = parseTimer(game.config)
+  const clock = own(game.clocks, seat)
+  return clockWrite(
+    game,
+    seat,
+    {
+      remaining_ms: clock ? clockRemaining(clock, now) : config.turn_seconds * 1000,
+      started_at: now,
+      increment_ms: clock?.increment_ms ?? config.increment_seconds * 1000,
+    },
+    'Clock started',
+  )
+}
+
+export function pauseClock(game: ActiveGame, seat: string, now: number): Action {
+  const clock = own(game.clocks, seat)
+  const config = parseTimer(game.config)
+  return clockWrite(
+    game,
+    seat,
+    {
+      remaining_ms: clock ? clockRemaining(clock, now) : config.turn_seconds * 1000,
+      started_at: 0,
+      increment_ms: clock?.increment_ms ?? 0,
+    },
+    'Clock paused',
+  )
+}
+
+export function startTableTimer(game: ActiveGame, now: number): Action {
+  const config = parseTimer(game.config)
+  const clock = own(game.clocks, TABLE_CLOCK)
+  return clockWrite(
+    game,
+    TABLE_CLOCK,
+    {
+      remaining_ms: clock && clock.remaining_ms > 0 ? clockRemaining(clock, now) : config.round_seconds * 1000,
+      started_at: now,
+      increment_ms: 0,
+    },
+    'Round timer started',
+  )
+}
+
+export function resetTableTimer(game: ActiveGame): Action {
+  const config = parseTimer(game.config)
+  return clockWrite(
+    game,
+    TABLE_CLOCK,
+    { remaining_ms: config.round_seconds * 1000, started_at: 0, increment_ms: 0 },
+    'Round timer reset',
+  )
+}
+
+/**
+ * The first-player picker. The picking peer rolls and emits the result as an
+ * event, so every phone agrees on the same seat -- nobody rolls locally.
+ */
+export function pickFirstPlayer(game: ActiveGame): Action {
+  const seats = game.participants.length
+  if (seats === 0) return roundState(game, {}, 'No seats to pick from')
+  const index = Math.floor(Math.random() * seats)
+  return roundState(game, { dealer_index: index }, 'First player picked')
 }
 
 // --- presets --------------------------------------------------------------
