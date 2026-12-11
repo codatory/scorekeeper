@@ -59,6 +59,10 @@ export function normalizeState(state: RoomState): RoomState {
     preset.config ??= {}
   }
   state.lww ??= {}
+  if (state.bracket != null) {
+    state.bracket.players ??= []
+    state.bracket.results ??= {}
+  }
   for (const [id, pl] of Object.entries(state.roster)) {
     if (pl == null) {
       // applyPlayerUpsert reads fields straight off the map value. Go files the

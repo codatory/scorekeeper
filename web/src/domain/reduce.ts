@@ -3,6 +3,7 @@
 
 import {
   ActiveGame,
+  Bracket,
   CompletedGame,
   EngineKind,
   Engines,
@@ -88,6 +89,17 @@ interface ClockSetPayload {
   remaining_ms?: unknown
   started_at?: unknown
   increment_ms?: unknown
+}
+
+interface BracketSetPayload {
+  format?: string
+  players?: unknown
+  rounds?: unknown
+}
+
+interface BracketResultPayload {
+  match_id?: string
+  winner?: string
 }
 
 /**
@@ -185,6 +197,12 @@ export function applyEvent(state: RoomState, event: ScoreEvent): void {
       return
     case EventTypes.ClockSet:
       applyClockSet(state, event)
+      return
+    case EventTypes.BracketSet:
+      applyBracketSet(state, event)
+      return
+    case EventTypes.BracketResult:
+      applyBracketResult(state, event)
       return
     default:
       throw new Error(`domain: unknown event type: ${JSON.stringify(event.type)}`)
@@ -778,4 +796,71 @@ function applyClockSet(state: RoomState, event: ScoreEvent): void {
   const started = clockMS(p.started_at, MAX_CLOCK_STARTED_AT, 'started_at')
   if (!claimLWW(state, `clock:${game.game_id}:${seat}`, event.event_id)) return
   game.clocks[seat] = { remaining_ms: remaining, started_at: started, increment_ms: increment }
+}
+
+/**
+ * Table-scale bounds on a tournament, mirroring reduce.go. The pairings are
+ * derived, so the reducer only keeps the declaration and the results honest.
+ */
+const MAX_BRACKET_PLAYERS = 32
+const MAX_BRACKET_ROUNDS = 16
+const MAX_BRACKET_RESULTS = 256
+const BRACKET_FORMATS = ['single', 'double', 'swiss'] as const
+
+function applyBracketSet(state: RoomState, event: ScoreEvent): void {
+  const p = payload<BracketSetPayload>(event)
+  const format = p.format
+  if (typeof format !== 'string' || !(BRACKET_FORMATS as readonly string[]).includes(format)) {
+    throw new Error(`domain: BRACKET_SET unknown format ${JSON.stringify(format)}`)
+  }
+  if (!Array.isArray(p.players) || p.players.length < 2 || p.players.length > MAX_BRACKET_PLAYERS) {
+    throw new Error(`domain: BRACKET_SET needs 2 to ${MAX_BRACKET_PLAYERS} players`)
+  }
+  const players: string[] = []
+  for (const id of p.players) {
+    if (typeof id !== 'string' || id === '' || forbiddenKey(id)) {
+      throw new Error(`domain: BRACKET_SET invalid player id ${JSON.stringify(id)}`)
+    }
+    if (players.includes(id)) throw new Error(`domain: BRACKET_SET player ${JSON.stringify(id)} appears twice`)
+    players.push(id)
+  }
+  let rounds = 0
+  if (p.rounds !== undefined && p.rounds !== null) {
+    if (typeof p.rounds !== 'number' || !Number.isInteger(p.rounds)) {
+      throw new Error(`domain: BRACKET_SET rounds ${JSON.stringify(p.rounds)} must be an integer`)
+    }
+    rounds = p.rounds
+  }
+  if (format === 'swiss') {
+    if (rounds < 1 || rounds > MAX_BRACKET_ROUNDS) {
+      throw new Error(`domain: BRACKET_SET swiss needs 1 to ${MAX_BRACKET_ROUNDS} rounds`)
+    }
+  } else if (rounds !== 0) {
+    throw new Error('domain: BRACKET_SET an elimination bracket declares no round count')
+  }
+  if (!claimLWW(state, 'bracket', event.event_id)) return
+  // A new declaration is a new tournament: the old results do not carry over.
+  state.bracket = { format: format as Bracket['format'], players, rounds, results: {} }
+}
+
+function applyBracketResult(state: RoomState, event: ScoreEvent): void {
+  const bracket = state.bracket
+  if (!bracket) return
+  const p = payload<BracketResultPayload>(event)
+  const match = p.match_id
+  if (typeof match !== 'string' || match === '' || forbiddenKey(match)) {
+    throw new Error(`domain: BRACKET_RESULT invalid match_id ${JSON.stringify(match)}`)
+  }
+  const winner = p.winner
+  if (typeof winner !== 'string' || winner === '' || forbiddenKey(winner)) {
+    throw new Error(`domain: BRACKET_RESULT invalid winner ${JSON.stringify(winner)}`)
+  }
+  if (!bracket.players.includes(winner)) {
+    throw new Error(`domain: BRACKET_RESULT winner ${JSON.stringify(winner)} is not in the draw`)
+  }
+  if (!Object.hasOwn(bracket.results, match) && Object.keys(bracket.results).length >= MAX_BRACKET_RESULTS) {
+    throw new Error(`domain: BRACKET_RESULT a bracket holds at most ${MAX_BRACKET_RESULTS} results`)
+  }
+  if (!claimLWW(state, `bracketresult:${match}`, event.event_id)) return
+  bracket.results[match] = winner
 }

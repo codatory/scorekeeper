@@ -21,6 +21,7 @@ import { RoomState, generateRoomCode } from '../src/domain/types'
 import { OHHELL, MTG_COMMANDER, POKER, CHESS, configDefaults, genericTemplate } from '../src/templates'
 import { bankView, settleNets } from '../src/elements/bank'
 import { timerView } from '../src/elements/timer'
+import { bracketView } from '../src/elements/bracket'
 import { starterByName } from '../src/templates/presets'
 import { parsePresetFile, presetFileJson, presetFileProblem } from '../src/lib/presetFile'
 import { CREATE_ROOM_ENDPOINT, HEALTH_ENDPOINT, WS_ENDPOINT } from '../src/lib/api'
@@ -706,6 +707,44 @@ async function main(): Promise<void> {
       ...white.errors,
       ...black.errors,
       ...wall.errors,
+    ].join('; '))
+
+    // --- a tournament draws the same on every phone --------------------------
+    // The declaration and the results are events; the tree is derived. Recording
+    // every match on one phone must produce the identical draw on the other.
+    const cupCode = await createRoom('Cup night')
+    const cupHost = await peer(cupCode, 'cli_cup_host')
+    const cupGuest = await peer(cupCode, 'cli_cup_guest')
+    for (let seat = 0; seat < 8; seat++) act(cupHost, A.addPlayer(state(cupHost), `P${seat}`))
+    await until('the cup roster to settle', () => state(cupGuest).player_order.length === 8)
+    const field = state(cupHost).player_order
+    act(cupHost, A.setBracket('single', field, 0))
+    await until('the draw to reach the guest', () => state(cupGuest).bracket?.players.length === 8)
+    for (let pass = 0; pass < 4; pass++) {
+      const view = bracketView(state(cupHost).bracket!)
+      for (const m of view.matches) {
+        if (m.ready && m.winner === null && !m.bye) act(cupHost, A.recordMatchResult(m.id, m.a!))
+      }
+      await cupHost.client.settled()
+    }
+    await until(
+      'the cup results to converge',
+      () => JSON.stringify(state(cupGuest).bracket?.results) === JSON.stringify(state(cupHost).bracket?.results),
+    )
+    const hostTree = bracketView(state(cupHost).bracket!)
+    const guestTree = bracketView(state(cupGuest).bracket!)
+    check(
+      'an eight-player single elimination runs to a champion',
+      hostTree.champion === field[0] && guestTree.champion === field[0],
+      `${hostTree.champion} / ${guestTree.champion}`,
+    )
+    check(
+      'both phones derive the identical tree from the recorded results',
+      JSON.stringify(guestTree.matches) === JSON.stringify(hostTree.matches),
+    )
+    check('no peer reported a protocol error during the cup', cupHost.errors.length + cupGuest.errors.length === 0, [
+      ...cupHost.errors,
+      ...cupGuest.errors,
     ].join('; '))
 
     // Wrong door: the join gate under enumeration. Two misses get the plain

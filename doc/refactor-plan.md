@@ -463,6 +463,47 @@ Golden: the four live-counter templates gained the view's `primary` field and
 nothing else; cribbage's three entries are new, captured with a full game to 121
 and a skunk (the loser on 70).
 
+## The Phase 7 pass (brackets)
+
+**Only the declaration and the results are canonical.** `RoomState.Bracket` holds
+`{format, players, rounds, results}`, written by `BRACKET_SET` and
+`BRACKET_RESULT`. The reducer never computes a draw: seedings, byes, advancement,
+the losers-bracket routing, the grand-final reset and the swiss pairings are all
+derived in `elements/bracket.ts`, so an older precached shell draws the same tree
+from the same state, and two phones that recorded results offline converge once
+the events land.
+
+**Match ids are deterministic** (`W2-1`, `L3-0`, `S4-2`, `GF-0`), so a result
+recorded on one phone fills the same slot on every other. `BRACKET_RESULT` claims
+one LWW slot per match; `BRACKET_SET` claims the room's single bracket slot and
+clears the results, because a new declaration is a new tournament.
+
+**Bounds** are validated before any slot is claimed: a known format, 2–32 usable
+player ids with no duplicates, 1–16 swiss rounds (and none for elimination), a
+winner who is actually in the draw, and at most 256 results.
+
+**Single elimination** seeds so that 1 and 2 can only meet in the final
+(`(1,8),(4,5),(2,7),(3,6)` for eight), pads to a power of two, and advances a bye
+without a game. **Double elimination** alternates minor and major losers rounds,
+crossing the major round so an immediate rematch is avoided, and plays the bracket
+reset only when the losers side wins the first final — falling back to GF-0 there
+would crown the wrong side.
+
+**Swiss** draws a round only once the previous one is complete, pairs from the top
+of the standings, and gives the bye to the bottom seat. Pairing is a *bounded
+backtracking search for a complete no-rematch matching*, not a greedy pass: greedy
+alone painted itself into a corner in the eight-player four-round case, forcing a
+repeat where a clean schedule existed. The greedy fallback still runs when no
+clean matching exists — a repeat beats no game.
+
+**Fixture migration.** Every state in the corpus gained `"bracket": null` (34
+states across 25 files). New fixtures: `bracket_single_elim` (including a stale
+correction that must not rewind a newer result) and `bracket_malformed_rejected`.
+
+The e2e gained a leg: an eight-player single elimination recorded on one phone,
+converged on the other, with both deriving the identical tree and the same
+champion.
+
 ## Two readings of "out"
 
 `isOut(row)` (the board badge) only badges a track the game actually tracks.
@@ -589,7 +630,10 @@ The seams the roadmap's phases need now exist, and none of them is stubbed:
   `ROUND_STATE_SET`. See below.
 - **Phase 6 (cribbage)** — landed. A `cribbage` element over the live counter with
   a configurable primary track; no new engine and no new event type. See below.
-- **Phase 7 (brackets)** — in progress.
+- **Phase 7 (brackets)** — landed. A canonical declaration plus recorded results;
+  the whole draw is derived in `elements/bracket.ts`. See below.
+
+All seven roadmap phases are now implemented.
 
 Per the roadmap's own rule, no UI is stubbed for an unbuilt engine.
 

@@ -72,6 +72,10 @@ kinds, so the setup form is rendered from data rather than a per-game screen:
 
 Across every game:
 
+- **Tournaments over the night.** Single or double elimination, or swiss pairings
+  that avoid a rematch where one can be avoided. The declaration and the results
+  are events; the draw — seedings, byes, advancement, the losers bracket, the
+  grand-final reset — is derived, so every phone shows the same tree.
 - **Clocks that survive a restart.** A chess clock or a shared round timer is a
   canonical snapshot, not a ticking value, so a press made offline replays and
   every peer — including the television — renders the same turn. At zero the seat

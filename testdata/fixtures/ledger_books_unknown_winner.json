@@ -13,6 +13,7 @@
     },
     "completed_games": [],
     "presets": {},
+    "bracket": null,
     "active_game": {
       "game_id": "g_union_01",
       "template_id": "generic_round_ledger",
@@ -67,6 +68,7 @@
       }
     ],
     "presets": {},
+    "bracket": null,
     "active_game": null,
     "lww": {
       "game:g_union_01:start": "01JUNION000000000000000001",

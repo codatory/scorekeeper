@@ -29,6 +29,7 @@ import { expandWinners, perPlayerScores, teamById, teamsOf } from '../elements/t
 import { bossSeatOf } from '../elements/tracks'
 import { BUY_IN, CASH_OUT, XFER_IN, XFER_OUT, betTrack, foldTrack, parseBank, wonTrack } from '../elements/bank'
 import { TABLE_CLOCK, chessSeats, clockRemaining, parseTimer } from '../elements/timer'
+import type { BracketFormat } from '../elements/bracket'
 import { own } from '../lib/own'
 import { leaderFor } from '../elements/win'
 import { GameTemplate, configDefaults, elementsFor } from '../templates'
@@ -544,6 +545,21 @@ export function pickFirstPlayer(game: ActiveGame): Action {
   if (seats === 0) return roundState(game, {}, 'No seats to pick from')
   const index = Math.floor(Math.random() * seats)
   return roundState(game, { dealer_index: index }, 'First player picked')
+}
+
+// --- brackets -------------------------------------------------------------
+
+/**
+ * A tournament declaration and its results are structural: they change what the
+ * room is playing, not a score, so they clear the undo stack like a new game.
+ * The draw itself is derived -- see elements/bracket.ts.
+ */
+export function setBracket(format: BracketFormat, players: string[], rounds: number): Action {
+  return action(EventTypes.BracketSet, { format, players, rounds }, 'Tournament drawn', null)
+}
+
+export function recordMatchResult(matchId: string, winner: string): Action {
+  return action(EventTypes.BracketResult, { match_id: matchId, winner }, 'Result recorded', null)
 }
 
 // --- presets --------------------------------------------------------------

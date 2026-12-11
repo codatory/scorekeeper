@@ -87,6 +87,7 @@
       }
     ],
     "presets": {},
+    "bracket": null,
     "active_game": null,
     "lww": {
       "game:g_done_01:start": "01J1T819XZFN8TJW81C3T0GFMH",

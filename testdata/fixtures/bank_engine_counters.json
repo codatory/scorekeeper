@@ -137,6 +137,7 @@
       }
     ],
     "presets": {},
+    "bracket": null,
     "active_game": null,
     "lww": {
       "game:g_bank_01:start": "01JBANK00000000000000000001",

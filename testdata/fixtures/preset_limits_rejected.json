@@ -60,6 +60,7 @@
       "p48": { "name": "p48", "engine": "round_ledger", "config": {} },
       "p49": { "name": "p49", "engine": "round_ledger", "config": {} }
     },
+    "bracket": null,
     "active_game": null,
     "lww": {}
   },
@@ -132,6 +133,7 @@
       "p48": { "name": "p48", "engine": "round_ledger", "config": {} },
       "p49": { "name": "p49", "engine": "round_ledger", "config": {} }
     },
+    "bracket": null,
     "active_game": null,
     "lww": {
       "preset:p00": "01JPRESET0000000000000000007"

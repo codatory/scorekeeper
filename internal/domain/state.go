@@ -142,6 +142,17 @@ type GamePreset struct {
 	Config map[string]any `json:"config"`
 }
 
+// Bracket is a tournament over the night. Only the declaration and the recorded
+// results are canonical: pairings and advancement are derived in TypeScript from
+// them, so the reducer never computes a draw and an older shell agrees on the
+// part that is state. Results are keyed by a deterministic match id.
+type Bracket struct {
+	Format  string            `json:"format"`
+	Players []string          `json:"players"`
+	Rounds  int               `json:"rounds"`
+	Results map[string]string `json:"results"`
+}
+
 // RoomState is the canonical state both reducers produce. Every map and slice is
 // always non-nil so the serialised form never drifts between {} and null.
 type RoomState struct {
@@ -152,6 +163,7 @@ type RoomState struct {
 	EveningLedger  map[string]*EveningStats `json:"evening_ledger"`
 	CompletedGames []*CompletedGame         `json:"completed_games"`
 	Presets        map[string]*GamePreset   `json:"presets"`
+	Bracket        *Bracket                 `json:"bracket"`
 	ActiveGame     *ActiveGame              `json:"active_game"`
 	LWW            map[string]string        `json:"lww"`
 }
@@ -166,6 +178,7 @@ func NewRoomState(roomCode string) *RoomState {
 		EveningLedger:  map[string]*EveningStats{},
 		CompletedGames: []*CompletedGame{},
 		Presets:        map[string]*GamePreset{},
+		Bracket:        nil,
 		ActiveGame:     nil,
 		LWW:            map[string]string{},
 	}
@@ -191,6 +204,14 @@ func Normalize(s *RoomState) *RoomState {
 	}
 	if s.Presets == nil {
 		s.Presets = map[string]*GamePreset{}
+	}
+	if s.Bracket != nil {
+		if s.Bracket.Players == nil {
+			s.Bracket.Players = []string{}
+		}
+		if s.Bracket.Results == nil {
+			s.Bracket.Results = map[string]string{}
+		}
 	}
 	for name, preset := range s.Presets {
 		if preset == nil {

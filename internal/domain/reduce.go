@@ -43,6 +43,10 @@ func ApplyEvent(s *RoomState, ev ScoreEvent) error {
 		return applyPresetDelete(s, ev)
 	case EvtClockSet:
 		return applyClockSet(s, ev)
+	case EvtBracketSet:
+		return applyBracketSet(s, ev)
+	case EvtBracketResult:
+		return applyBracketResult(s, ev)
 	default:
 		return fmt.Errorf("%w: %q", ErrUnknownEventType, ev.Type)
 	}
@@ -699,6 +703,100 @@ func applyClockSet(s *RoomState, ev ScoreEvent) error {
 		StartedAt:   *p.StartedAt,
 		IncrementMS: *p.IncrementMS,
 	}
+	return nil
+}
+
+// Table-scale bounds on a tournament: a draw of at most 32, at most 16 swiss
+// rounds, and at most 256 recorded results. The pairings are derived, so the
+// reducer only has to keep the declaration and the results honest.
+const (
+	maxBracketPlayers = 32
+	maxBracketRounds  = 16
+	maxBracketResults = 256
+)
+
+func bracketFormatOK(format string) bool {
+	return format == "single" || format == "double" || format == "swiss"
+}
+
+func applyBracketSet(s *RoomState, ev ScoreEvent) error {
+	var p bracketSetPayload
+	if err := decodePayload(ev, &p); err != nil {
+		return err
+	}
+	if !bracketFormatOK(p.Format) {
+		return fmt.Errorf("domain: BRACKET_SET unknown format %q", p.Format)
+	}
+	if len(p.Players) < 2 || len(p.Players) > maxBracketPlayers {
+		return fmt.Errorf("domain: BRACKET_SET needs 2 to %d players", maxBracketPlayers)
+	}
+	seen := map[string]bool{}
+	for _, id := range p.Players {
+		if id == "" || forbiddenKey(id) {
+			return fmt.Errorf("domain: BRACKET_SET invalid player id %q", id)
+		}
+		if seen[id] {
+			return fmt.Errorf("domain: BRACKET_SET player %q appears twice", id)
+		}
+		seen[id] = true
+	}
+	rounds := 0
+	if p.Rounds != nil {
+		rounds = *p.Rounds
+	}
+	if p.Format == "swiss" {
+		if rounds < 1 || rounds > maxBracketRounds {
+			return fmt.Errorf("domain: BRACKET_SET swiss needs 1 to %d rounds", maxBracketRounds)
+		}
+	} else if rounds != 0 {
+		return errors.New("domain: BRACKET_SET an elimination bracket declares no round count")
+	}
+	if !claimLWW(s, "bracket", ev.EventID) {
+		return nil
+	}
+	// A new declaration is a new tournament: the results of the old one do not
+	// carry over into a different draw.
+	s.Bracket = &Bracket{
+		Format:  p.Format,
+		Players: append([]string{}, p.Players...),
+		Rounds:  rounds,
+		Results: map[string]string{},
+	}
+	return nil
+}
+
+func applyBracketResult(s *RoomState, ev ScoreEvent) error {
+	b := s.Bracket
+	if b == nil {
+		return nil
+	}
+	var p bracketResultPayload
+	if err := decodePayload(ev, &p); err != nil {
+		return err
+	}
+	if p.MatchID == "" || forbiddenKey(p.MatchID) {
+		return fmt.Errorf("domain: BRACKET_RESULT invalid match_id %q", p.MatchID)
+	}
+	if p.Winner == "" || forbiddenKey(p.Winner) {
+		return fmt.Errorf("domain: BRACKET_RESULT invalid winner %q", p.Winner)
+	}
+	inDraw := false
+	for _, id := range b.Players {
+		if id == p.Winner {
+			inDraw = true
+			break
+		}
+	}
+	if !inDraw {
+		return fmt.Errorf("domain: BRACKET_RESULT winner %q is not in the draw", p.Winner)
+	}
+	if _, exists := b.Results[p.MatchID]; !exists && len(b.Results) >= maxBracketResults {
+		return fmt.Errorf("domain: BRACKET_RESULT a bracket holds at most %d results", maxBracketResults)
+	}
+	if !claimLWW(s, "bracketresult:"+p.MatchID, ev.EventID) {
+		return nil
+	}
+	b.Results[p.MatchID] = p.Winner
 	return nil
 }
 

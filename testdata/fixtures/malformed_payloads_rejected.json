@@ -13,6 +13,7 @@
     },
     "completed_games": [],
     "presets": {},
+    "bracket": null,
     "active_game": {
       "game_id": "g_live_01",
       "template_id": "generic_round_ledger",
@@ -46,6 +47,7 @@
     },
     "completed_games": [],
     "presets": {},
+    "bracket": null,
     "active_game": {
       "game_id": "g_live_01",
       "template_id": "generic_round_ledger",

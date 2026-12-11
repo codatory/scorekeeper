@@ -1,0 +1,117 @@
+{
+  "name": "bracket_single_elim",
+  "description": "Phase 7's canonical contract: a tournament is a declaration (format, players, swiss round count) plus recorded results, both events. Pairings and advancement are DERIVED from those results in TypeScript -- the reducer never computes a bracket, so an older shell and a newer one agree on the canonical part and the draw is a pure function of it. BRACKET_SET replaces the declaration and clears the results; BRACKET_RESULT claims one slot per match, so a stale correction cannot undo a newer one.",
+  "initial_state": null,
+  "events": [
+    {
+      "event_id": "01JBRACKET000000000000000001",
+      "room_code": "K7M9",
+      "seq": 1,
+      "actor_id": "cli_a",
+      "type": "BRACKET_SET",
+      "payload": {
+        "format": "single",
+        "players": ["p_01", "p_02", "p_03", "p_04", "p_05", "p_06", "p_07", "p_08"],
+        "rounds": 0
+      }
+    },
+    {
+      "event_id": "01JBRACKET000000000000000002",
+      "room_code": "K7M9",
+      "seq": 2,
+      "actor_id": "cli_a",
+      "type": "BRACKET_RESULT",
+      "payload": { "match_id": "W1-0", "winner": "p_01" }
+    },
+    {
+      "event_id": "01JBRACKET000000000000000003",
+      "room_code": "K7M9",
+      "seq": 3,
+      "actor_id": "cli_a",
+      "type": "BRACKET_RESULT",
+      "payload": { "match_id": "W1-1", "winner": "p_04" }
+    },
+    {
+      "event_id": "01JBRACKET000000000000000004",
+      "room_code": "K7M9",
+      "seq": 4,
+      "actor_id": "cli_a",
+      "type": "BRACKET_RESULT",
+      "payload": { "match_id": "W1-2", "winner": "p_02" }
+    },
+    {
+      "event_id": "01JBRACKET000000000000000005",
+      "room_code": "K7M9",
+      "seq": 5,
+      "actor_id": "cli_a",
+      "type": "BRACKET_RESULT",
+      "payload": { "match_id": "W1-3", "winner": "p_03" }
+    },
+    {
+      "event_id": "01JBRACKET000000000000000006",
+      "room_code": "K7M9",
+      "seq": 6,
+      "actor_id": "cli_a",
+      "type": "BRACKET_RESULT",
+      "payload": { "match_id": "W2-0", "winner": "p_01" }
+    },
+    {
+      "event_id": "01JBRACKET000000000000000007",
+      "room_code": "K7M9",
+      "seq": 7,
+      "actor_id": "cli_a",
+      "type": "BRACKET_RESULT",
+      "payload": { "match_id": "W2-1", "winner": "p_02" }
+    },
+    {
+      "event_id": "01JBRACKET000000000000000008",
+      "room_code": "K7M9",
+      "seq": 8,
+      "actor_id": "cli_a",
+      "type": "BRACKET_RESULT",
+      "payload": { "match_id": "W3-0", "winner": "p_01" }
+    },
+    {
+      "event_id": "01JBRACKET000000000000000002",
+      "room_code": "K7M9",
+      "seq": 9,
+      "actor_id": "cli_b",
+      "type": "BRACKET_RESULT",
+      "payload": { "match_id": "W1-0", "winner": "p_08" }
+    }
+  ],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {},
+    "player_order": [],
+    "evening_ledger": {},
+    "completed_games": [],
+    "presets": {},
+    "bracket": {
+      "format": "single",
+      "players": ["p_01", "p_02", "p_03", "p_04", "p_05", "p_06", "p_07", "p_08"],
+      "rounds": 0,
+      "results": {
+        "W1-0": "p_01",
+        "W1-1": "p_04",
+        "W1-2": "p_02",
+        "W1-3": "p_03",
+        "W2-0": "p_01",
+        "W2-1": "p_02",
+        "W3-0": "p_01"
+      }
+    },
+    "active_game": null,
+    "lww": {
+      "bracket": "01JBRACKET000000000000000001",
+      "bracketresult:W1-0": "01JBRACKET000000000000000002",
+      "bracketresult:W1-1": "01JBRACKET000000000000000003",
+      "bracketresult:W1-2": "01JBRACKET000000000000000004",
+      "bracketresult:W1-3": "01JBRACKET000000000000000005",
+      "bracketresult:W2-0": "01JBRACKET000000000000000006",
+      "bracketresult:W2-1": "01JBRACKET000000000000000007",
+      "bracketresult:W3-0": "01JBRACKET000000000000000008"
+    }
+  }
+}

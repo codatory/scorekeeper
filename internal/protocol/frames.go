@@ -159,6 +159,8 @@ var knownEventTypes = map[string]bool{
 	domain.EvtPresetUpsert:  true,
 	domain.EvtPresetDelete:  true,
 	domain.EvtClockSet:      true,
+	domain.EvtBracketSet:    true,
+	domain.EvtBracketResult: true,
 }
 
 // ValidEventType reports whether typ is in the event catalog.

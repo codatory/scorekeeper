@@ -71,6 +71,7 @@
         "config": { "scoring_mode": "live_counter", "boss_pool": true, "starting_life": 120 }
       }
     },
+    "bracket": null,
     "active_game": null,
     "lww": {
       "preset:house_rummy": "01JPRESET0000000000000000003",

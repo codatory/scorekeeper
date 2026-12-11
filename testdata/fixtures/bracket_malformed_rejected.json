@@ -1,0 +1,139 @@
+{
+  "name": "bracket_malformed_rejected",
+  "description": "The tournament guardrails, validated before any slot is claimed: a known format, a usable player id, a field within the table-scale bounds, a swiss round count in range, and a result whose winner is actually in the draw. A rejected result must not consume the match slot, or the corrected result that follows would be dropped and the bracket would stop advancing. Both suites read this file.",
+  "initial_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {},
+    "player_order": [],
+    "evening_ledger": {},
+    "completed_games": [],
+    "presets": {},
+    "bracket": {
+      "format": "single",
+      "players": ["p_01", "p_02", "p_03", "p_04"],
+      "rounds": 0,
+      "results": { "W1-0": "p_01" }
+    },
+    "active_game": null,
+    "lww": {
+      "bracket": "01JBRACKET000000000000000001",
+      "bracketresult:W1-0": "01JBRACKET000000000000000002"
+    }
+  },
+  "events": [],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {},
+    "player_order": [],
+    "evening_ledger": {},
+    "completed_games": [],
+    "presets": {},
+    "bracket": {
+      "format": "single",
+      "players": ["p_01", "p_02", "p_03", "p_04"],
+      "rounds": 0,
+      "results": { "W1-0": "p_01" }
+    },
+    "active_game": null,
+    "lww": {
+      "bracket": "01JBRACKET000000000000000001",
+      "bracketresult:W1-0": "01JBRACKET000000000000000002"
+    }
+  },
+  "rejects": [
+    {
+      "event_id": "01JBRACKETREJ000000000000001",
+      "room_code": "K7M9",
+      "seq": 61,
+      "actor_id": "cli_a",
+      "type": "BRACKET_SET",
+      "payload": { "format": "round_robin", "players": ["p_01", "p_02"], "rounds": 0 }
+    },
+    {
+      "event_id": "01JBRACKETREJ000000000000002",
+      "room_code": "K7M9",
+      "seq": 62,
+      "actor_id": "cli_a",
+      "type": "BRACKET_SET",
+      "payload": { "format": "single", "players": [], "rounds": 0 }
+    },
+    {
+      "event_id": "01JBRACKETREJ000000000000003",
+      "room_code": "K7M9",
+      "seq": 63,
+      "actor_id": "cli_a",
+      "type": "BRACKET_SET",
+      "payload": { "format": "single", "players": ["p_01", "__proto__"], "rounds": 0 }
+    },
+    {
+      "event_id": "01JBRACKETREJ000000000000004",
+      "room_code": "K7M9",
+      "seq": 64,
+      "actor_id": "cli_a",
+      "type": "BRACKET_SET",
+      "payload": { "format": "single", "players": ["p_01", "p:02"], "rounds": 0 }
+    },
+    {
+      "event_id": "01JBRACKETREJ000000000000005",
+      "room_code": "K7M9",
+      "seq": 65,
+      "actor_id": "cli_a",
+      "type": "BRACKET_SET",
+      "payload": { "format": "swiss", "players": ["p_01", "p_02"], "rounds": 17 }
+    },
+    {
+      "event_id": "01JBRACKETREJ000000000000006",
+      "room_code": "K7M9",
+      "seq": 66,
+      "actor_id": "cli_a",
+      "type": "BRACKET_SET",
+      "payload": { "format": "swiss", "players": ["p_01", "p_02"], "rounds": 0 }
+    },
+    {
+      "event_id": "01JBRACKETREJ000000000000007",
+      "room_code": "K7M9",
+      "seq": 67,
+      "actor_id": "cli_a",
+      "type": "BRACKET_RESULT",
+      "payload": { "match_id": "", "winner": "p_01" }
+    },
+    {
+      "event_id": "01JBRACKETREJ000000000000008",
+      "room_code": "K7M9",
+      "seq": 68,
+      "actor_id": "cli_a",
+      "type": "BRACKET_RESULT",
+      "payload": { "match_id": "W1-1", "winner": "p_99" }
+    },
+    {
+      "event_id": "01JBRACKETREJ000000000000009",
+      "room_code": "K7M9",
+      "seq": 69,
+      "actor_id": "cli_a",
+      "type": "BRACKET_RESULT",
+      "payload": { "match_id": "W:1-1", "winner": "p_02" }
+    },
+    {
+      "event_id": "01JBRACKETREJ000000000000010",
+      "room_code": "K7M9",
+      "seq": 70,
+      "actor_id": "cli_a",
+      "type": "BRACKET_RESULT",
+      "payload": { "match_id": "W1-1", "winner": "" }
+    },
+    {
+      "event_id": "01JBRACKETREJ000000000000011",
+      "room_code": "K7M9",
+      "seq": 71,
+      "actor_id": "cli_a",
+      "type": "BRACKET_SET",
+      "payload": {
+        "format": "single",
+        "players": ["p00", "p01", "p02", "p03", "p04", "p05", "p06", "p07", "p08", "p09", "p10", "p11", "p12", "p13", "p14", "p15", "p16", "p17", "p18", "p19", "p20", "p21", "p22", "p23", "p24", "p25", "p26", "p27", "p28", "p29", "p30", "p31", "p32"],
+        "rounds": 0
+      }
+    }
+  ]
+}

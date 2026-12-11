@@ -58,6 +58,7 @@
         "config": { "round_count": 9, "win_condition": "lowest" }
       }
     },
+    "bracket": null,
     "active_game": null,
     "lww": {
       "preset:golf": "01JPRESET0000000000000000005",

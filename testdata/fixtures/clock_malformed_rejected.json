@@ -9,6 +9,7 @@
     "evening_ledger": {},
     "completed_games": [],
     "presets": {},
+    "bracket": null,
     "active_game": {
       "game_id": "g_clock_01",
       "template_id": "chess",
@@ -41,6 +42,7 @@
     "evening_ledger": {},
     "completed_games": [],
     "presets": {},
+    "bracket": null,
     "active_game": {
       "game_id": "g_clock_01",
       "template_id": "chess",

@@ -119,6 +119,7 @@
       }
     ],
     "presets": {},
+    "bracket": null,
     "active_game": {
       "game_id": "g_cascadia_01",
       "template_id": "cascadia",

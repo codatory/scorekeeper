@@ -18,6 +18,8 @@ const (
 	EvtPresetUpsert  = "PRESET_UPSERT"
 	EvtPresetDelete  = "PRESET_DELETE"
 	EvtClockSet      = "CLOCK_SET"
+	EvtBracketSet    = "BRACKET_SET"
+	EvtBracketResult = "BRACKET_RESULT"
 )
 
 // ScoreEvent is the immutable mutation envelope. Seq is 0 while an event is
@@ -148,4 +150,15 @@ type clockSetPayload struct {
 	RemainingMS *int64 `json:"remaining_ms"`
 	StartedAt   *int64 `json:"started_at"`
 	IncrementMS *int64 `json:"increment_ms"`
+}
+
+type bracketSetPayload struct {
+	Format  string   `json:"format"`
+	Players []string `json:"players"`
+	Rounds  *int     `json:"rounds"`
+}
+
+type bracketResultPayload struct {
+	MatchID string `json:"match_id"`
+	Winner  string `json:"winner"`
 }

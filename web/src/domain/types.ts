@@ -40,6 +40,8 @@ export const EventTypes = {
   PresetUpsert: 'PRESET_UPSERT',
   PresetDelete: 'PRESET_DELETE',
   ClockSet: 'CLOCK_SET',
+  BracketSet: 'BRACKET_SET',
+  BracketResult: 'BRACKET_RESULT',
 } as const
 
 export type EventType = (typeof EventTypes)[keyof typeof EventTypes]
@@ -146,6 +148,18 @@ export interface GamePreset {
 }
 
 /**
+ * A tournament over the night. Only the declaration and the recorded results are
+ * canonical: pairings and advancement are derived from them, so the reducer never
+ * computes a draw. Results are keyed by a deterministic match id.
+ */
+export interface Bracket {
+  format: 'single' | 'double' | 'swiss'
+  players: string[]
+  rounds: number
+  results: Record<string, string>
+}
+
+/**
  * Canonical state. Every map and array is always non-null so the serialised form
  * never drifts between {} and null across the two implementations.
  */
@@ -157,6 +171,7 @@ export interface RoomState {
   evening_ledger: Record<string, EveningStats>
   completed_games: CompletedGame[]
   presets: Record<string, GamePreset>
+  bracket: Bracket | null
   active_game: ActiveGame | null
   /** field path -> winning event_id, for last-write-wins conflict resolution. */
   lww: Record<string, string>
@@ -171,6 +186,7 @@ export function newRoomState(roomCode: string): RoomState {
     evening_ledger: {},
     completed_games: [],
     presets: {},
+    bracket: null,
     active_game: null,
     lww: {},
   }

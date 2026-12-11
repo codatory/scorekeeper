@@ -31,6 +31,7 @@ import { BankBoard } from '../engines/BankBoard'
 import { BankTv } from '../elements/Bank'
 import { TimerPanel, TimerTv } from '../elements/Timer'
 import { CribbageTv } from '../elements/Cribbage'
+import { BracketPanel } from '../Bracket'
 import { CounterBoard } from '../engines/CounterBoard'
 import { LedgerBoard } from '../engines/LedgerBoard'
 import { WageringBoard } from '../engines/WageringBoard'
@@ -357,6 +358,50 @@ describe('the parameterized counter', () => {
     )
     expect(html).toContain('20')
     expect(html).not.toContain('\u221210')
+  })
+})
+
+describe('tournaments', () => {
+  function draw() {
+    const state = seated('Ana', 'Bram', 'Cy', 'Dov')
+    const ids = state.player_order
+    run(state, A.setBracket('single', ids, 0))
+    return { state, ids }
+  }
+
+  it('offers the formats before a draw exists', () => {
+    const state = seated('Ana', 'Bram')
+    const html = renderToStaticMarkup(<BracketPanel state={state} dispatch={() => undefined} />)
+    expect(html).toContain('Tournament')
+    expect(html).toContain('Draw one')
+  })
+
+  it('renders the draw with its matches and a way to record a winner', () => {
+    const { state } = draw()
+    const html = renderToStaticMarkup(<BracketPanel state={state} dispatch={() => undefined} />)
+    expect(html).toContain('Single elimination')
+    expect(html).toContain('W1-0')
+    expect(html).toContain('W2-0')
+    expect(html).toContain(`aria-label="Record Ana as the winner of W1-0"`)
+    expect(html).toContain('Play')
+  })
+
+  it('names the champion once the final is recorded', () => {
+    const { state, ids } = draw()
+    run(state, A.recordMatchResult('W1-0', ids[0]))
+    run(state, A.recordMatchResult('W1-1', ids[1]))
+    run(state, A.recordMatchResult('W2-0', ids[0]))
+    const html = renderToStaticMarkup(<BracketPanel state={state} dispatch={() => undefined} />)
+    expect(html).toContain('Champion: Ana')
+  })
+
+  it('shows the swiss standings', () => {
+    const state = seated('Ana', 'Bram', 'Cy', 'Dov')
+    run(state, A.setBracket('swiss', state.player_order, 3))
+    const html = renderToStaticMarkup(<BracketPanel state={state} dispatch={() => undefined} />)
+    expect(html).toContain('Swiss')
+    expect(html).toContain('Standings')
+    expect(html).toContain('S1-0')
   })
 })
 

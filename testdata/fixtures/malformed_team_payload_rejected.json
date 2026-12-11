@@ -15,6 +15,7 @@
     },
     "completed_games": [],
     "presets": {},
+    "bracket": null,
     "active_game": {
       "game_id": "g_team_01",
       "template_id": "euchre",
@@ -57,6 +58,7 @@
     },
     "completed_games": [],
     "presets": {},
+    "bracket": null,
     "active_game": {
       "game_id": "g_team_01",
       "template_id": "euchre",

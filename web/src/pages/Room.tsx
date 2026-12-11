@@ -5,6 +5,7 @@ import { useWakeLock } from '../lib/wakeLock'
 import { finishGame, gameResult } from '../state/actions'
 import { EngineView } from '../components/engines/EngineView'
 import { TimerPanel } from '../components/elements/Timer'
+import { BracketPanel } from '../components/Bracket'
 import { hasElement } from '../elements'
 import { elementsFor } from '../templates'
 import { GameSetup } from '../components/GameSetup'
@@ -133,6 +134,7 @@ export function RoomPage({ code, local }: { code: string; local: boolean }) {
             }}
           />
         ) : null}
+        <BracketPanel state={state} dispatch={room.dispatch} />
       </>
     )
   } else {
