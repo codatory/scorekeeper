@@ -26,6 +26,7 @@ import { nextDealerIndex } from '../elements/dealer'
 import { eliminatedByScore, eliminationWinners, outSeats } from '../elements/elimination'
 import { expandWinners, perPlayerScores, teamById, teamsOf } from '../elements/teams'
 import { bossSeatOf } from '../elements/tracks'
+import { BUY_IN, CASH_OUT, XFER_IN, XFER_OUT, betTrack, foldTrack, parseBank, wonTrack } from '../elements/bank'
 import { leaderFor } from '../elements/win'
 import { GameTemplate, configDefaults, elementsFor } from '../templates'
 import { colorForIndex } from '../lib/colors'
@@ -410,4 +411,112 @@ export function savePreset(name: string, engine: EngineKind, config: Record<stri
 
 export function deletePreset(name: string): Action {
   return action(EventTypes.PresetDelete, { name }, `Deleted ${name}`, null)
+}
+
+// --- bank -----------------------------------------------------------------
+
+/**
+ * Every bank write is an existing score event on a named track, so undo, offline
+ * coalescing and the outbox work unchanged. A hand is the game's current round;
+ * advancing it is nextRound, which also passes the deal.
+ *
+ * A transfer is two events, one per side. They are appended together and flush in
+ * order, and the outbox persists each, so a crash between them replays both. The
+ * window where one side has landed and the other has not is visible only on the
+ * peer that is mid-flush.
+ */
+export function buyIn(state: RoomState, playerID: string, amount: number): Action {
+  return scoreWrite(
+    EventTypes.ScoreDelta,
+    { player_id: playerID, track: BUY_IN, delta: amount },
+    'delta',
+    -amount,
+    `${nameOf(state, playerID)} bought in ${amount}`,
+  )
+}
+
+export function cashOut(state: RoomState, playerID: string, amount: number): Action {
+  return scoreWrite(
+    EventTypes.ScoreDelta,
+    { player_id: playerID, track: CASH_OUT, delta: amount },
+    'delta',
+    -amount,
+    `${nameOf(state, playerID)} cashed out ${amount}`,
+  )
+}
+
+export function bet(state: RoomState, game: ActiveGame, playerID: string, amount: number): Action {
+  return scoreWrite(
+    EventTypes.ScoreDelta,
+    { player_id: playerID, track: betTrack(game.current_round), delta: amount },
+    'delta',
+    -amount,
+    `${nameOf(state, playerID)} bet ${amount}`,
+  )
+}
+
+export function fold(state: RoomState, game: ActiveGame, playerID: string): Action {
+  const track = foldTrack(game.current_round)
+  const previous = game.counters[playerID]?.[track] ?? 0
+  return scoreWrite(
+    EventTypes.ScoreSet,
+    { player_id: playerID, track, value: 1 },
+    'value',
+    previous,
+    `${nameOf(state, playerID)} folded`,
+  )
+}
+
+/** Awarding a pot is one event per winner, so a split is undoable slice by slice. */
+export function awardPot(state: RoomState, hand: number, awards: { player_id: string; amount: number }[]): Action[] {
+  return awards
+    .filter((award) => award.amount !== 0)
+    .map((award) =>
+      scoreWrite(
+        EventTypes.ScoreDelta,
+        { player_id: award.player_id, track: wonTrack(hand), delta: award.amount },
+        'delta',
+        -award.amount,
+        `Pot ${award.amount} to ${nameOf(state, award.player_id)}`,
+      ),
+    )
+}
+
+export function transfer(state: RoomState, from: string, to: string, amount: number): Action[] {
+  return [
+    scoreWrite(
+      EventTypes.ScoreDelta,
+      { player_id: from, track: XFER_OUT, delta: amount },
+      'delta',
+      -amount,
+      `${nameOf(state, from)} paid ${nameOf(state, to)} ${amount}`,
+    ),
+    scoreWrite(
+      EventTypes.ScoreDelta,
+      { player_id: to, track: XFER_IN, delta: amount },
+      'delta',
+      -amount,
+      `${nameOf(state, to)} received ${amount}`,
+    ),
+  ]
+}
+
+/**
+ * One tap posts the blinds: the seats left of the dealer, in order. The picker
+ * peer emits the events so every phone agrees -- nobody rolls locally.
+ */
+export function postBlinds(state: RoomState, game: ActiveGame): Action[] {
+  const config = parseBank(game.config)
+  const seats = game.participants
+  if (seats.length < 2) return []
+  const at = (offset: number) => seats[(((game.dealer_index + offset) % seats.length) + seats.length) % seats.length]
+  const out: Action[] = []
+  const small = at(1)
+  const big = at(2)
+  if (config.ante > 0) {
+    for (const seat of seats) out.push(bet(state, game, seat, config.ante))
+  }
+  if (config.small_blind > 0 && small !== undefined) out.push(bet(state, game, small, config.small_blind))
+  if (config.big_blind > 0 && big !== undefined && big !== small) out.push(bet(state, game, big, config.big_blind))
+  return out
 }

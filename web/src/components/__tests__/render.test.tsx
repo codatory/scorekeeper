@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { applyEvent } from '../../domain/reduce'
 import { RoomState, newRoomState } from '../../domain/types'
 import {
+  BANK,
   BOSS_POOL,
   EUCHRE,
   GENERIC_ROUND_LEDGER,
@@ -10,6 +11,7 @@ import {
   LIFE_COUNTER,
   MTG_COMMANDER,
   OHHELL,
+  POKER,
   RACE_TO_TARGET,
   SPADES,
   WINGSPAN,
@@ -23,6 +25,8 @@ import { TeamSetup } from '../TeamSetup'
 import * as A from '../../state/actions'
 import { Home } from '../../pages/Home'
 import { CategoryBoard } from '../engines/CategoryBoard'
+import { BankBoard } from '../engines/BankBoard'
+import { BankTv } from '../elements/Bank'
 import { CounterBoard } from '../engines/CounterBoard'
 import { LedgerBoard } from '../engines/LedgerBoard'
 import { WageringBoard } from '../engines/WageringBoard'
@@ -349,6 +353,67 @@ describe('the parameterized counter', () => {
     )
     expect(html).toContain('20')
     expect(html).not.toContain('\u221210')
+  })
+})
+
+describe('the bank', () => {
+  function pokerTable(): { state: RoomState; game: NonNullable<RoomState['active_game']> } {
+    const state = seated('Ana', 'Bram', 'Cy')
+    const ids = state.player_order
+    run(state, A.startGame(state, POKER, ids, configDefaults(POKER, 3)))
+    const game = state.active_game!
+    for (const id of ids) run(state, A.buyIn(state, id, 100))
+    run(state, A.bet(state, game, ids[0], 40))
+    run(state, A.bet(state, game, ids[1], 40))
+    run(state, A.fold(state, game, ids[2]))
+    return { state, game }
+  }
+
+  it('shows the chips, the pot and the settlement', () => {
+    const { state, game } = pokerTable()
+    const html = renderToStaticMarkup(<BankBoard state={state} game={game} dispatch={() => undefined} />)
+    expect(html).toContain('Hand 1')
+    expect(html).toContain('Pot 80')
+    expect(html).toContain('Settle up')
+    expect(html).toContain('Post blinds')
+    expect(html).toContain('folded')
+    expect(html).toContain('100')
+  })
+
+  it('refuses a rebuy while chips are in the middle, and says why', () => {
+    const { state, game } = pokerTable()
+    const html = renderToStaticMarkup(<BankBoard state={state} game={game} dispatch={() => undefined} />)
+    expect(html).toContain('Rebuy waits for the pot to be awarded.')
+  })
+
+  it('offers the side pots with the players who can win them', () => {
+    const { state, game } = pokerTable()
+    const ids = state.player_order
+    run(state, A.bet(state, game, ids[0], 60))
+    const html = renderToStaticMarkup(<BankBoard state={state} game={game} dispatch={() => undefined} />)
+    expect(html).toContain('Pots')
+    expect(html).toContain('Split')
+  })
+
+  it('puts the stacks and the settlement on the television', () => {
+    const { state, game } = pokerTable()
+    const html = renderToStaticMarkup(<BankTv state={state} game={game} />)
+    expect(html).toContain('Hand 1')
+    expect(html).toContain('Pot 80')
+    expect(html).toContain('Ana')
+  })
+
+  it('a board-game bank offers transfers and allows a negative stack', () => {
+    const state = seated('Ana', 'Bram')
+    const ids = state.player_order
+    run(state, A.startGame(state, BANK, ids, configDefaults(BANK, 2)))
+    const game = state.active_game!
+    for (const id of ids) run(state, A.buyIn(state, id, 100))
+    for (const action of A.transfer(state, ids[0], ids[1], 250)) run(state, action)
+    const html = renderToStaticMarkup(<BankBoard state={state} game={game} dispatch={() => undefined} />)
+    expect(html).toContain('Transfer')
+    expect(html).toContain('-150')
+    expect(html).not.toContain('Post blinds')
   })
 })
 

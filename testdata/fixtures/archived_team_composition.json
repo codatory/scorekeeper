@@ -150,6 +150,7 @@
       {
         "game_id": "g_euchre_01",
         "template_id": "euchre",
+        "engine": "round_ledger",
         "title": "Euchre",
         "winners": ["p_ana", "p_bram"],
         "final_scores": { "p_ana": 2, "p_bram": 2, "p_cy": 0, "p_dov": 0 },
@@ -162,6 +163,7 @@
       {
         "game_id": "g_euchre_02",
         "template_id": "euchre",
+        "engine": "round_ledger",
         "title": "Euchre",
         "winners": ["p_bram", "p_dov"],
         "final_scores": { "p_ana": 0, "p_bram": 4, "p_cy": 0, "p_dov": 4 },

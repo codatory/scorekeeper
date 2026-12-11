@@ -14,6 +14,7 @@
 // silently coerced. The reducer still folds any config safely.
 
 import type { EngineKind } from '../domain/types'
+import { allowNegativeOption, bankModeOption, blindOptions, denominationsOption, startingStackOption } from './bank'
 import { boolOff, labelList, numberOf, pick } from './config'
 import { categoriesOption, agesOption } from './categories'
 import { deathDirectionOption, deathThresholdOption, eliminateAtOption, eliminateDirectionOption, thresholdsOption } from './elimination'
@@ -34,6 +35,7 @@ export const GENERIC_MODES = [
   { value: 'live_counter', label: 'Live counters — tap a value up and down' },
   { value: 'category_tally', label: 'Category tally — an end-of-game sheet' },
   { value: 'freeform', label: 'Freeform grid — name the columns yourself' },
+  { value: 'bank', label: 'Betting / bank — chips, pots, transfers' },
 ] as const
 
 export type ScoringMode = (typeof GENERIC_MODES)[number]['value']
@@ -47,6 +49,7 @@ const MODE_ENGINE: Record<ScoringMode, EngineKind> = {
   live_counter: 'live_counter',
   category_tally: 'category_tally',
   freeform: 'freeform',
+  bank: 'bank',
 }
 
 export function scoringModeOf(config: Record<string, unknown>): ScoringMode {
@@ -116,10 +119,22 @@ export function genericConfig(raw: Record<string, unknown>): Record<string, unkn
   }
   if (raw.dealer_rotation === true) out.dealer_rotation = true
 
-  const teamsOn = raw.teams_enabled === true && mode !== 'live_counter'
+  const teamsOn = raw.teams_enabled === true && mode !== 'live_counter' && mode !== 'bank'
   if (teamsOn) {
     out.teams_enabled = true
     out.teams = teamsOf({ teams: raw.teams })
+  }
+
+  if (mode === 'bank') {
+    out.bank_mode = pick(raw.bank_mode, ['poker', 'bank'], 'poker')
+    out.small_blind = numberOf(raw.small_blind) ?? 5
+    out.big_blind = numberOf(raw.big_blind) ?? 10
+    out.ante = numberOf(raw.ante) ?? 0
+    out.denominations = typeof raw.denominations === 'string' ? raw.denominations : '1,5,25,100'
+    // A board-game bank runs players negative by default; a poker stack does not.
+    out.allow_negative = raw.allow_negative === true || out.bank_mode === 'bank'
+    out.starting_stack = numberOf(raw.starting_stack) ?? 100
+    return out
   }
 
   if (mode === 'live_counter') {
@@ -174,6 +189,16 @@ export function genericConfig(raw: Record<string, unknown>): Record<string, unkn
 export function genericUses(config: Record<string, unknown>): ElementUse[] {
   const mode = scoringModeOf(config)
   const uses: ElementUse[] = []
+
+  if (mode === 'bank') {
+    uses.push({
+      id: 'bank',
+      options: [bankModeOption(), ...blindOptions(), denominationsOption(), allowNegativeOption(), startingStackOption()],
+    })
+    if (config.dealer_rotation === true) uses.push({ id: 'dealer' })
+    uses.push({ id: 'win', options: [winConditionOption()] })
+    return uses
+  }
 
   if (mode === 'live_counter') {
     uses.push({
@@ -240,6 +265,9 @@ export function genericProblem(raw: Record<string, unknown>, playerCount: number
   }
   if (raw.teams_enabled === true && mode === 'live_counter') {
     return 'Team life totals are not supported yet — a shared life pool needs its own track. Turn teams off or pick a scoring mode.'
+  }
+  if (raw.teams_enabled === true && mode === 'bank') {
+    return 'A bank game scores individuals, not partnerships. Turn teams off.'
   }
   if (mode === 'category_tally' && labelList(raw.categories).length === 0) {
     return 'A category tally needs at least one category.'

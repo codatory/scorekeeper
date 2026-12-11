@@ -31,6 +31,7 @@ const (
 	EngineLiveCounter   = "live_counter"
 	EngineCategoryTally = "category_tally"
 	EngineFreeform      = "freeform"
+	EngineBank          = "bank"
 )
 
 const (
@@ -71,6 +72,7 @@ type Team struct {
 type CompletedGame struct {
 	GameID      string             `json:"game_id"`
 	TemplateID  string             `json:"template_id"`
+	Engine      string             `json:"engine"`
 	Title       string             `json:"title"`
 	Winners     []string           `json:"winners"`
 	FinalScores map[string]float64 `json:"final_scores"`

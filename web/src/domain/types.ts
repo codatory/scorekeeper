@@ -11,6 +11,7 @@ export type EngineKind =
   | 'live_counter'
   | 'category_tally'
   | 'freeform'
+  | 'bank'
 
 export type RoundPhase = 'bidding' | 'scoring'
 
@@ -20,6 +21,7 @@ export const Engines = {
   LiveCounter: 'live_counter',
   CategoryTally: 'category_tally',
   Freeform: 'freeform',
+  Bank: 'bank',
 } as const satisfies Record<string, EngineKind>
 
 export const Phases = {
@@ -80,6 +82,8 @@ export interface Team {
 export interface CompletedGame {
   game_id: string
   template_id: string
+  /** A plain string: an archive can outlive the catalog that wrote it. */
+  engine: string
   title: string
   winners: string[]
   final_scores: Record<string, number>

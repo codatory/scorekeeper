@@ -6,6 +6,7 @@ import { useTheme } from '../state/useTheme'
 import { useWakeLock } from '../lib/wakeLock'
 import { CategoryTv } from '../components/elements/Categories'
 import { LedgerTv } from '../components/elements/Rounds'
+import { BankTv } from '../components/elements/Bank'
 import { TracksTv } from '../components/elements/Tracks'
 import { WageringTv } from '../components/elements/Wagering'
 import { TvPlayer } from '../components/tv'
@@ -81,6 +82,8 @@ function TvBoard({ state, game }: { state: RoomState; game: ActiveGame }): React
       return <TracksTv state={state} game={game} />
     case Engines.CategoryTally:
       return <CategoryTv state={state} game={game} />
+    case Engines.Bank:
+      return <BankTv state={state} game={game} />
     case Engines.RoundLedger:
     case Engines.Freeform:
       return <LedgerTv state={state} game={game} />

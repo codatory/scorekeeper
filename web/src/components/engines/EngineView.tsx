@@ -1,4 +1,5 @@
 import { Engines } from '../../domain/types'
+import { BankBoard } from './BankBoard'
 import { CategoryBoard } from './CategoryBoard'
 import { CounterBoard } from './CounterBoard'
 import { LedgerBoard } from './LedgerBoard'
@@ -18,6 +19,8 @@ export function EngineView(props: BoardProps) {
       return <CounterBoard {...props} />
     case Engines.CategoryTally:
       return <CategoryBoard {...props} />
+    case Engines.Bank:
+      return <BankBoard {...props} />
     default:
       return <LedgerBoard {...props} />
   }

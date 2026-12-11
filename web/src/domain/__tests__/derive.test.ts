@@ -8,6 +8,7 @@ function completedGame(game_id: string, finished_at: string): CompletedGame {
   return {
     game_id,
     template_id: 'generic_round_ledger',
+    engine: 'round_ledger',
     title: game_id,
     winners: [],
     final_scores: { p_ana: 10 },

@@ -45,7 +45,7 @@ make build && ./bin/scorekeeper --listen :8080
 
 ## What you get
 
-Fifteen templates, each a composition of reusable game elements over five engine
+Seventeen templates, each a composition of reusable game elements over six engine
 kinds, so the setup form is rendered from data rather than a per-game screen:
 
 | Template | Engine | |
@@ -62,12 +62,18 @@ kinds, so the setup form is rendered from data rather than a per-game screen:
 | Life Counter | live counter | Any HP game: start value, quick-tap amounts, a floor and a death threshold |
 | Boss Pool | live counter | One shared counter the whole table hits; everybody wins when it dies |
 | Race to Target | live counter | Count up; the first seat to reach the target wins |
+| Poker | bank | Buy-ins, blinds, pots. Side pots and the odd chip are derived; settlement ends the night |
+| Board-game Bank | bank | Monopoly-style transfers, negative stacks allowed, no pot |
 | Wingspan | category tally | End-of-game sheet: food, eggs, birds and one column per round bonus |
 | 7 Wonders | category tally | Science, guilds, military, wonders, gold; per-age conflict entry |
 | Freeform | freeform | A blank grid; name the rounds, tap in the numbers |
 
 Across every game:
 
+- **Settle up at the end of the night.** A bank game derives who pays whom from
+  buy-ins against final stacks, on the table, on the television and in the recap.
+  Side pots, the odd chip and the chip breakdown are derived too — no balance is
+  ever stored as truth, so two offline phones converge on the same arithmetic.
 - **Presets that belong to the room.** Save a configuration under a name and
   every phone at the table sees it; export the lot as JSON and import it into
   next week's room. A starter pack ships as data — Hearts, Golf, Rummy, Scrabble,

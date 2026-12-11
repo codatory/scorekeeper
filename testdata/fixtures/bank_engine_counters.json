@@ -1,0 +1,147 @@
+{
+  "name": "bank_engine_counters",
+  "description": "Phase 4's canonical contract: the bank engine routes score writes into the same counters map a live counter uses, so a buy-in, a bet, a fold, an award and a transfer are all existing SCORE_DELTA/SCORE_SET events on named tracks. No new event type, no mutable balance stored as truth -- the reducer folds the sums and TypeScript derives stacks, pots, side pots and settlement from them. A round carried on a track write is ignored: bank writes never touch the round grid. The finish archives the engine and the per-player net, which is what the recap's settlement reads.",
+  "initial_state": null,
+  "events": [
+    {
+      "event_id": "01JBANK00000000000000000001",
+      "room_code": "K7M9",
+      "seq": 1,
+      "actor_id": "cli_a",
+      "type": "GAME_STARTED",
+      "payload": {
+        "game_id": "g_bank_01",
+        "template_id": "poker",
+        "engine": "bank",
+        "title": "Poker",
+        "config": { "bank_mode": "poker", "small_blind": 5, "big_blind": 10 },
+        "participants": ["p_ana", "p_bram", "p_cy"],
+        "round_phase": "scoring",
+        "started_at": "2026-12-11T21:00:00Z"
+      }
+    },
+    {
+      "event_id": "01JBANK00000000000000000002",
+      "room_code": "K7M9",
+      "seq": 2,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "player_id": "p_ana", "track": "buy_in", "delta": 100 }
+    },
+    {
+      "event_id": "01JBANK00000000000000000003",
+      "room_code": "K7M9",
+      "seq": 3,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "player_id": "p_bram", "track": "buy_in", "delta": 100 }
+    },
+    {
+      "event_id": "01JBANK00000000000000000004",
+      "room_code": "K7M9",
+      "seq": 4,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "player_id": "p_cy", "track": "buy_in", "delta": 100 }
+    },
+    {
+      "event_id": "01JBANK00000000000000000005",
+      "room_code": "K7M9",
+      "seq": 5,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "player_id": "p_ana", "track": "bet_1", "delta": 10 }
+    },
+    {
+      "event_id": "01JBANK00000000000000000006",
+      "room_code": "K7M9",
+      "seq": 6,
+      "actor_id": "cli_b",
+      "type": "SCORE_DELTA",
+      "payload": { "player_id": "p_bram", "track": "bet_1", "delta": 10 }
+    },
+    {
+      "event_id": "01JBANK00000000000000000007",
+      "room_code": "K7M9",
+      "seq": 7,
+      "actor_id": "cli_c",
+      "type": "SCORE_SET",
+      "payload": { "player_id": "p_cy", "track": "fold_1", "value": 1 }
+    },
+    {
+      "event_id": "01JBANK00000000000000000008",
+      "room_code": "K7M9",
+      "seq": 8,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "player_id": "p_ana", "track": "won_1", "delta": 20 }
+    },
+    {
+      "event_id": "01JBANK00000000000000000009",
+      "room_code": "K7M9",
+      "seq": 9,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "player_id": "p_ana", "track": "xfer_out", "delta": 25 }
+    },
+    {
+      "event_id": "01JBANK00000000000000000010",
+      "room_code": "K7M9",
+      "seq": 10,
+      "actor_id": "cli_b",
+      "type": "SCORE_DELTA",
+      "payload": { "player_id": "p_bram", "track": "xfer_in", "delta": 25 }
+    },
+    {
+      "event_id": "01JBANK00000000000000000011",
+      "room_code": "K7M9",
+      "seq": 11,
+      "actor_id": "cli_a",
+      "type": "SCORE_DELTA",
+      "payload": { "round": 5, "player_id": "p_ana", "track": "buy_in", "delta": 5 }
+    },
+    {
+      "event_id": "01JBANK00000000000000000012",
+      "room_code": "K7M9",
+      "seq": 12,
+      "actor_id": "cli_a",
+      "type": "GAME_FINISHED",
+      "payload": {
+        "game_id": "g_bank_01",
+        "winners": ["p_bram"],
+        "final_scores": { "p_ana": -15, "p_bram": 15, "p_cy": 0 },
+        "finished_at": "2026-12-11T23:00:00Z"
+      }
+    }
+  ],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {},
+    "player_order": [],
+    "evening_ledger": {
+      "p_ana": { "wins": 0, "losses": 1, "draws": 0, "games_played": 1 },
+      "p_bram": { "wins": 1, "losses": 0, "draws": 0, "games_played": 1 },
+      "p_cy": { "wins": 0, "losses": 1, "draws": 0, "games_played": 1 }
+    },
+    "completed_games": [
+      {
+        "game_id": "g_bank_01",
+        "template_id": "poker",
+        "engine": "bank",
+        "title": "Poker",
+        "winners": ["p_bram"],
+        "final_scores": { "p_ana": -15, "p_bram": 15, "p_cy": 0 },
+        "finished_at": "2026-12-11T23:00:00Z",
+        "teams": []
+      }
+    ],
+    "presets": {},
+    "active_game": null,
+    "lww": {
+      "game:g_bank_01:start": "01JBANK00000000000000000001",
+      "num:g_bank_01:c:p_cy:fold_1": "01JBANK00000000000000000007",
+      "finish:g_bank_01": "01JBANK00000000000000000012"
+    }
+  }
+}

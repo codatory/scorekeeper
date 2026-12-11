@@ -37,6 +37,8 @@ const FORM: Record<string, string[]> = {
   life_counter: ['starting_life', 'quick_deltas', 'floor'],
   boss_pool: ['boss_pool', 'boss_name', 'starting_life', 'quick_deltas', 'floor'],
   race_to_target: ['starting_life', 'death_threshold', 'death_direction', 'quick_deltas'],
+  poker: ['bank_mode', 'small_blind', 'big_blind', 'ante', 'denominations', 'allow_negative', 'starting_stack'],
+  bank: ['bank_mode', 'small_blind', 'big_blind', 'ante', 'denominations', 'allow_negative', 'starting_stack'],
   wingspan: ['categories', 'round_count'],
   seven_wonders: ['categories', 'ages'],
   freeform: ['round_labels', 'delta_entry'],

@@ -72,7 +72,7 @@ export function normalizeState(state: RoomState): RoomState {
   for (let i = 0; i < state.completed_games.length; i++) {
     let game = state.completed_games[i]
     if (game == null) {
-      game = { game_id: '', template_id: '', title: '', winners: [], final_scores: {}, finished_at: '', teams: [] }
+      game = { game_id: '', template_id: '', engine: '', title: '', winners: [], final_scores: {}, finished_at: '', teams: [] }
       state.completed_games[i] = game
     }
     game.winners ??= []

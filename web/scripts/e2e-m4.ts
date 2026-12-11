@@ -18,7 +18,8 @@ import { IDBPersistence } from '../src/sync/idb'
 import { MemoryPersistence } from '../src/sync/persistence'
 import { SyncClient } from '../src/sync/sync'
 import { RoomState, generateRoomCode } from '../src/domain/types'
-import { OHHELL, MTG_COMMANDER, genericTemplate } from '../src/templates'
+import { OHHELL, MTG_COMMANDER, POKER, configDefaults, genericTemplate } from '../src/templates'
+import { bankView, settleNets } from '../src/elements/bank'
 import { starterByName } from '../src/templates/presets'
 import { parsePresetFile, presetFileJson, presetFileProblem } from '../src/lib/presetFile'
 import { CREATE_ROOM_ENDPOINT, HEALTH_ENDPOINT, WS_ENDPOINT } from '../src/lib/api'
@@ -550,6 +551,90 @@ async function main(): Promise<void> {
     check('no peer reported a protocol error during the preset round', host.errors.length + guest.errors.length === 0, [
       ...host.errors,
       ...guest.errors,
+    ].join('; '))
+
+    // --- a six-player hand with side pots, played offline and settled --------
+    // The bank's canonical truth is the folded sums, so a hand played with the
+    // server down derives the same pots on the other phone once it reconnects.
+    const bankCode = await createRoom('Bank night')
+    const dealer = await peer(bankCode, 'cli_dealer')
+    const table = await peer(bankCode, 'cli_table')
+    for (const name of ['Ana', 'Bram', 'Cy', 'Dov', 'Eli', 'Fay']) act(dealer, A.addPlayer(state(dealer), name))
+    await until('the bank roster to settle', () => state(table).player_order.length === 6)
+    const seats = state(dealer).player_order
+    act(dealer, A.startGame(state(dealer), POKER, seats, configDefaults(POKER, 6)))
+    await until('the bank game to start on both phones', () => state(table).active_game?.engine === 'bank')
+    const bankGame = () => state(dealer).active_game!
+    for (const id of seats) act(dealer, A.buyIn(state(dealer), id, 300))
+    await dealer.client.settled()
+
+    await server.stop()
+    const bets = [50, 150, 300, 300, 50, 0]
+    seats.forEach((id, index) => {
+      if (bets[index] > 0) act(dealer, A.bet(state(dealer), bankGame(), id, bets[index]))
+    })
+    act(dealer, A.fold(state(dealer), bankGame(), seats[4]))
+    act(dealer, A.fold(state(dealer), bankGame(), seats[5]))
+    await dealer.client.settled()
+    const offlinePots = bankView(bankGame()).side_pots
+    check(
+      'an offline six-player hand derives a main pot and two side pots',
+      offlinePots.length === 3 && offlinePots[0].amount === 250 && offlinePots[1].amount === 300 && offlinePots[2].amount === 300,
+      JSON.stringify(offlinePots),
+    )
+    for (const [index, amount] of [[0, 250], [1, 300], [2, 300]] as const) {
+      for (const action of A.awardPot(state(dealer), 1, [{ player_id: seats[index], amount }])) act(dealer, action)
+    }
+    await dealer.client.settled()
+    const offlineStacks = bankView(bankGame()).rows.map((row) => row.stack)
+    check(
+      'the offline hand conserves chips and empties the pot',
+      bankView(bankGame()).pot === 0 && offlineStacks.reduce((sum, stack) => sum + stack, 0) === 1800,
+      JSON.stringify(offlineStacks),
+    )
+
+    await server.start()
+    const bankNudger = setInterval(() => {
+      dealer.client.retryNow()
+      table.client.retryNow()
+    }, 250)
+    try {
+      await until(
+        'the bank table back online',
+        () => dealer.client.status === 'online' && table.client.status === 'online',
+        30_000,
+      )
+    } finally {
+      clearInterval(bankNudger)
+    }
+    await until(
+      'the side-pot hand to converge on the other phone',
+      () => JSON.stringify(bankView(state(table).active_game!).rows.map((row) => row.stack)) === JSON.stringify(offlineStacks),
+    )
+    check(
+      'a side-pot hand played offline converges on the other phone',
+      JSON.stringify(bankView(state(table).active_game!).rows.map((row) => row.stack)) === JSON.stringify(offlineStacks),
+      JSON.stringify(bankView(state(table).active_game!).rows.map((row) => row.stack)),
+    )
+
+    act(dealer, A.finishGame(bankGame()))
+    await until('the bank game to finish on both phones', () => state(table).active_game === null)
+    const bankArchive = state(table).completed_games.find((game) => game.engine === 'bank')
+    const nets = Object.entries(bankArchive?.final_scores ?? {}).map(([player_id, net]) => ({ player_id, net }))
+    const transfers = settleNets(nets)
+    const balanced = new Map(nets.map((entry) => [entry.player_id, entry.net]))
+    for (const transfer of transfers) {
+      balanced.set(transfer.from, (balanced.get(transfer.from) ?? 0) + transfer.amount)
+      balanced.set(transfer.to, (balanced.get(transfer.to) ?? 0) - transfer.amount)
+    }
+    check(
+      'the night’s settlement zeroes every player out',
+      nets.length === 6 && [...balanced.values()].every((value) => Math.abs(value) < 1e-9),
+      JSON.stringify(transfers),
+    )
+    check('no peer reported a protocol error during the bank hand', dealer.errors.length + table.errors.length === 0, [
+      ...dealer.errors,
+      ...table.errors,
     ].join('; '))
 
     // Wrong door: the join gate under enumeration. Two misses get the plain

@@ -266,6 +266,32 @@ export const RACE_TO_TARGET: GameTemplate = defineTemplate({
   ],
 })
 
+/**
+ * The bank engine: chips in, chips out. Poker and a board-game bank are presets
+ * of the same element -- the difference is whether there is a pot and whether a
+ * stack may go negative. Side pots, the odd chip and settlement are derived.
+ */
+export const POKER: GameTemplate = defineTemplate({
+  id: 'poker',
+  title: 'Poker',
+  engine: 'bank',
+  blurb: 'Buy-ins, blinds and pots. Side pots and the odd chip are derived; settlement ends the night.',
+  accent: '♦',
+  elements: [{ id: 'bank' }, { id: 'dealer' }, { id: 'win', options: [] }],
+})
+
+export const BANK: GameTemplate = defineTemplate({
+  id: 'bank',
+  title: 'Board-game Bank',
+  engine: 'bank',
+  blurb: 'Monopoly-style transfers between players. Negative stacks allowed, no pot.',
+  accent: '♦',
+  elements: [
+    { id: 'bank', defaults: { bank_mode: 'bank', allow_negative: true } },
+    { id: 'win', options: [] },
+  ],
+})
+
 export const WINGSPAN: GameTemplate = defineTemplate({
   id: 'wingspan',
   title: 'Wingspan',
@@ -329,6 +355,8 @@ export const TEMPLATES: readonly GameTemplate[] = [
   LIFE_COUNTER,
   BOSS_POOL,
   RACE_TO_TARGET,
+  POKER,
+  BANK,
   WINGSPAN,
   SEVEN_WONDERS,
   FREEFORM,

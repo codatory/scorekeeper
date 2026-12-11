@@ -25,6 +25,7 @@ import { categoryTallyView } from '../../elements/categories'
 import { cardProgression, roundCount } from '../../elements/progression'
 import { roundLedgerView } from '../../elements/rounds'
 import { liveCounterView } from '../../elements/tracks'
+import { bankView } from '../../elements/bank'
 import { parseWageringConfig, wageringRoundView, wageringStandings } from '../../elements/wagering'
 import { defaultTeams, entityIds, teamsOf } from '../../elements/teams'
 import { gameResult } from '../../state/actions'
@@ -132,6 +133,16 @@ class Script {
     }
   }
 
+  bank(ids: string[]): void {
+    for (const id of ids) this.emit(EventTypes.ScoreDelta, { player_id: id, track: 'buy_in', delta: 100 })
+    this.emit(EventTypes.ScoreDelta, { player_id: ids[0], track: 'bet_1', delta: 40 })
+    this.emit(EventTypes.ScoreDelta, { player_id: ids[1], track: 'bet_1', delta: 40 })
+    if (ids[2] !== undefined) this.emit(EventTypes.ScoreSet, { player_id: ids[2], track: 'fold_1', value: 1 })
+    this.emit(EventTypes.ScoreDelta, { player_id: ids[0], track: 'won_1', delta: 80 })
+    this.emit(EventTypes.ScoreDelta, { player_id: ids[0], track: 'xfer_out', delta: 25 })
+    this.emit(EventTypes.ScoreDelta, { player_id: ids[1], track: 'xfer_in', delta: 25 })
+  }
+
   ledger(seats: string[]): void {
     for (let round = 1; round <= 3; round++) {
       for (let i = 0; i < seats.length; i++) {
@@ -164,6 +175,9 @@ function capture(template: GameTemplate, count: number): Golden {
     case 'category_tally':
       script.categories(game, seats)
       break
+    case 'bank':
+      script.bank(ids)
+      break
     default:
       script.ledger(seats)
   }
@@ -184,6 +198,9 @@ function capture(template: GameTemplate, count: number): Golden {
       break
     case 'category_tally':
       out.view = categoryTallyView(current)
+      break
+    case 'bank':
+      out.view = bankView(current)
       break
     default:
       out.view = roundLedgerView(current)

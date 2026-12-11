@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRoom } from '../state/useRoom'
 import { nightRecap } from '../domain/derive'
+import { settleNets } from '../elements/bank'
 import { formatDate, formatClock } from '../lib/format'
 import { copyText } from '../lib/clipboard'
 import { navigate, roomPath } from '../lib/router'
@@ -21,6 +22,16 @@ export function RecapPage({ code }: { code: string }) {
   const played = ranked.filter((row) => row.games_played > 0)
   const date = recap.finished_at || new Date().toISOString()
 
+  // The night's chip position: every bank game archived each player's net, and
+  // nets sum to zero per game, so adding them up is the whole night's position.
+  const bankNets = new Map<string, number>()
+  for (const game of room.state.completed_games) {
+    if (game.engine !== 'bank') continue
+    for (const [id, net] of Object.entries(game.final_scores)) bankNets.set(id, (bankNets.get(id) ?? 0) + net)
+  }
+  const settle = settleNets([...bankNets].map(([player_id, net]) => ({ player_id, net })))
+  const nameOf = (id: string) => room.state.roster[id]?.name || id
+
   // Leaving the recap mid-flash must not leave a timer behind to fire into a
   // tree that is gone, and a second copy restarts rather than shortens the first.
   useEffect(
@@ -34,6 +45,7 @@ export function RecapPage({ code }: { code: string }) {
     `${recap.name || 'Game night'} (${recap.room_code}) \u2014 ${formatDate(date)}`,
     ...played.map((row) => `${row.name}: ${row.wins}W\u2013${row.losses}L${row.draws ? `, ${row.draws}D` : ''} in ${row.games_played} games`),
     ...recap.games.map((game) => `${game.title}: ${game.winners.join(', ') || 'draw'}`),
+    ...settle.map((transfer) => `${nameOf(transfer.from)} pays ${nameOf(transfer.to)} ${transfer.amount}`),
   ].join('\n')
 
   return (
@@ -103,6 +115,25 @@ export function RecapPage({ code }: { code: string }) {
             </ol>
           )}
         </section>
+
+        {settle.length > 0 ? (
+          <section className="border-t border-rule px-5 py-4">
+            <h2 className="display mb-1 text-lg">Settle up</h2>
+            <p className="mb-2 text-xs text-muted">Who pays whom to zero the night out.</p>
+            <ol className="flex flex-col gap-1">
+              {settle.map((transfer, index) => (
+                <li key={`${transfer.from}-${transfer.to}-${index}`} className="ruled flex items-baseline gap-2 py-1.5 text-sm">
+                  <span className="min-w-0 flex-1 truncate">
+                    {nameOf(transfer.from)}
+                    <span className="text-muted"> pays </span>
+                    {nameOf(transfer.to)}
+                  </span>
+                  <span className="num text-lg font-semibold">{transfer.amount}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ) : null}
 
         {recap.teams.length > 0 ? (
           <section className="border-t border-rule px-5 py-4">

@@ -238,6 +238,7 @@
       {
         "game_id": "g_ohhell_01",
         "template_id": "oh_hell",
+        "engine": "bid_and_trick",
         "title": "Oh Hell!",
         "winners": ["p_bram"],
         "final_scores": { "p_ana": 9, "p_bram": 32, "p_cy": 8 },

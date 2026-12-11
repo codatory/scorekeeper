@@ -20,6 +20,7 @@ const ENGINE_LABEL: Record<EngineKind, string> = {
   [Engines.LiveCounter]: 'Live counters',
   [Engines.CategoryTally]: 'Category tally',
   [Engines.Freeform]: 'Freeform',
+  [Engines.Bank]: 'Bank',
 }
 
 /**
@@ -55,6 +56,13 @@ const GENERIC_DEFAULTS: Record<string, unknown> = {
   queen_of_spades: 13,
   eliminate_at: 100,
   eliminate_direction: 'at_or_above',
+  bank_mode: 'poker',
+  small_blind: 5,
+  big_blind: 10,
+  ante: 0,
+  denominations: '1,5,25,100',
+  allow_negative: false,
+  starting_stack: 100,
 }
 
 /**

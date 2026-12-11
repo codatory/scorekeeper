@@ -117,6 +117,7 @@ describe('normalizeState', () => {
     expect(got.completed_games[0]).toEqual({
       game_id: '',
       template_id: '',
+      engine: '',
       title: '',
       winners: [],
       final_scores: {},

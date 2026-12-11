@@ -78,6 +78,7 @@
       {
         "game_id": "g_done_01",
         "template_id": "generic_round_ledger",
+        "engine": "round_ledger",
         "title": "Rummy",
         "winners": ["p_ana"],
         "final_scores": { "p_ana": 9, "p_bram": 0 },

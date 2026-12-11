@@ -327,7 +327,11 @@ function applyScoreWrite(state: RoomState, event: ScoreEvent, isDelta: boolean):
   // event must consume no LWW slot, and an overflowed Infinity would poison
   // every later Clone of the room.
   switch (game.engine) {
-    case Engines.LiveCounter: {
+    case Engines.LiveCounter:
+    // The bank folds the same sums a live counter does: buy-ins, bets, awards and
+    // transfers are named tracks. No mutable balance is stored as truth -- stacks,
+    // pots, side pots and settlement are derived in the elements.
+    case Engines.Bank: {
       const current = game.counters[playerID]?.[track] ?? 0
       if (!Number.isFinite(isDelta ? current + amount : amount)) {
         throw new Error(`domain: score write for track ${JSON.stringify(track)} overflowed to a non-finite value`)
@@ -597,6 +601,7 @@ function applyGameFinished(state: RoomState, event: ScoreEvent): void {
   const archived: CompletedGame = {
     game_id: game.game_id,
     template_id: game.template_id,
+    engine: game.engine,
     title: game.title,
     winners,
     final_scores: finalScores,

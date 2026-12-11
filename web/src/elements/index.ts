@@ -14,6 +14,7 @@ import { Phases, type ActiveGame, type EngineKind, type RoundPhase } from '../do
 import { categories } from './categories'
 import { dealer } from './dealer'
 import { elimination } from './elimination'
+import { bank } from './bank'
 import { euchre } from './euchre'
 import { formula, zeroBid } from './formula'
 import { hook } from './hook'
@@ -64,6 +65,7 @@ export const ELEMENTS: readonly Element[] = [
   rounds,
   tracks,
   categories,
+  bank,
   wagering,
   progression,
   formula,
@@ -191,6 +193,7 @@ export const ENGINE_SCORING: Record<EngineKind, string> = {
   bid_and_trick: 'wagering',
   live_counter: 'tracks',
   category_tally: 'categories',
+  bank: 'bank',
 }
 
 /**
@@ -213,4 +216,5 @@ export const ENGINE_DEFAULTS: Record<EngineKind, readonly ElementUse[]> = {
   ],
   live_counter: [{ id: 'tracks' }, { id: 'elimination' }, { id: 'win', options: [] }],
   category_tally: [{ id: 'categories' }, { id: 'win', options: [] }],
+  bank: [{ id: 'bank' }, { id: 'dealer' }, { id: 'win', options: [] }],
 }

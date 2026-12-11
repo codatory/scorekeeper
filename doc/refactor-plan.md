@@ -76,6 +76,7 @@ routes by engine in both languages.
 | `hook` | `hook` | `elements/hook.ts` |
 | `dealer` | interprets canonical `dealer_index` | `elements/dealer.ts` |
 | `teams` | `teams` (id, name, colour, members) | `elements/teams.ts` |
+| `bank` | `bank_mode`, blinds, ante, `denominations`, `allow_negative`, `starting_stack` | `elements/bank.ts` |
 | `euchre` | `euchre_scoring` | `elements/euchre.ts` |
 | `win` | `win_condition`, `target_score`, `game_over_at` | `elements/win.ts` |
 | `elimination` | `all_eliminated`, `death_threshold`, `death_direction`, `thresholds`, `eliminate_at`, `eliminate_direction` | `elements/elimination.ts` |
@@ -106,6 +107,8 @@ Room-scope selectors (`eveningStandings`, `nightRecap`) stay in
 | Life Counter | `live_counter` | tracks, elimination, win |
 | Boss Pool | `live_counter` | tracks, elimination, win |
 | Race to Target | `live_counter` | tracks, elimination, win |
+| Poker | `bank` | bank, dealer, win |
+| Board-game Bank | `bank` | bank, win |
 | Wingspan | `category_tally` | categories, rounds, win |
 | 7 Wonders | `category_tally` | categories, win |
 | Freeform | `freeform` | rounds, win |
@@ -331,6 +334,53 @@ table arguing about which rules are in — and its name rule mirrors the reducer
 The e2e gained a leg: save a preset on one phone, see it on the other and the TV,
 export it, create a fresh room, import it, start it and score a cell.
 
+## The Phase 4 pass (the bank engine)
+
+**No new event type.** A buy-in, a bet, a fold, an award, a transfer and a cash-out
+are all existing `SCORE_DELTA`/`SCORE_SET` writes on named tracks (`buy_in`,
+`bet_<hand>`, `fold_<hand>`, `won_<hand>`, `xfer_in`, `xfer_out`, `cash_out`). The
+new canonical `bank` engine routes them into `counters`, exactly as `live_counter`
+does. Undo, offline coalescing and the outbox therefore work unchanged: a burst of
+bet taps still merges into one delta, and a compensating event still unwinds it.
+
+**What compaction costs, and why it is enough.** The log is discarded at
+compaction, so the ordered bet *sequence* is not retained and street-by-street
+history is gone. Side pots do not need it: the classic algorithm runs on each
+player's total contribution to the hand plus who folded, which the per-hand tracks
+preserve. A slice nobody live can win is dead money and stays with the pot below;
+adjacent slices with the same eligible players are one pot.
+
+**Stacks are derived, never stored.** `stackOf` sums what came in minus what went
+out, so the table conserves chips by construction and a compensating undo puts
+them back. `net = stack + cash_out − buy_in` is what the night settles on, and nets
+sum to zero per game — which is why the recap can add them across games.
+
+**Settlement** is greedy largest-debtor against largest-creditor. The exact minimum
+transfer set is NP-hard in general (it contains subset-sum) and unnecessary at table
+scale: greedy zeroes everyone out in at most n−1 transfers. The odd chip goes to
+the first live seat left of the dealer, read from canonical `dealer_index` and seat
+order, so no peer rolls anything locally.
+
+**Documented choices.** A rebuy while chips are in the middle is refused *at the
+table* with a plain-language reason; the reducer still folds a buy-in safely
+whenever one arrives, so a peer that disagrees cannot corrupt the stacks. A transfer
+is two events appended together — they flush in order and the outbox persists each,
+so a crash between them replays both. Denominations are display only.
+
+**The archive gained `engine`.** `CompletedGame.Engine` is what lets the recap derive
+a settlement after the game has left the table, including for a generic bank game
+whose config is not archived. Fixture migration: every archived game in the corpus
+gained its engine (11 entries across 7 files). `bank_engine_counters` is new and
+pins the routing, the ignored `round` on a track write, and the finish.
+
+**Betting is a generic scoring mode**, not a separate toggle: a toggle that the
+chosen mode silently ignores is exactly the inert control the element pass removed.
+Partnerships at a bank table are refused with a reason.
+
+The e2e gained a leg: a six-player hand with a main pot and two side pots, played
+with the server down, awarded offline, converged on the other phone after a restart,
+then finished and settled to zero.
+
 ## Two readings of "out"
 
 `isOut(row)` (the board badge) only badges a track the game actually tracks.
@@ -449,8 +499,9 @@ The seams the roadmap's phases need now exist, and none of them is stubbed:
 - **Phase 3 (Generic)** — landed. `elements/generic.ts` derives the composition
   from the config, `elementsFor` recovers it on any peer, and presets are
   canonical room state (`PRESET_UPSERT`/`PRESET_DELETE`). See below.
-- **Phase 4 (bank)** — a new `bank` element with its own events; side pots and
-  settlement are derived, and the odd-chip rule reads `dealer`.
+- **Phase 4 (bank)** — landed. A `bank` element over a new canonical `bank`
+  engine that routes to the same counters map a live counter uses, so there is no
+  new event type. Side pots, the odd chip and settlement are derived. See below.
 - **Phase 5 (timers)** — a new `timer` element; `initialPhase`/`preview` show the
   contract already accommodates an element that contributes setup and behaviour
   without a new engine.

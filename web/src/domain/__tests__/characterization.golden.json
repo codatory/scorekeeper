@@ -21,6 +21,7 @@
         {
           "game_id": "g_char",
           "template_id": "generic",
+          "engine": "round_ledger",
           "title": "Custom game",
           "winners": [
             "p_bram"
@@ -130,6 +131,7 @@
         {
           "game_id": "g_char",
           "template_id": "generic",
+          "engine": "round_ledger",
           "title": "Custom game",
           "winners": [
             "p_dov"
@@ -292,6 +294,7 @@
         {
           "game_id": "g_char",
           "template_id": "generic",
+          "engine": "round_ledger",
           "title": "Custom game",
           "winners": [
             "p_eli"
@@ -479,6 +482,7 @@
         {
           "game_id": "g_char",
           "template_id": "oh_hell",
+          "engine": "bid_and_trick",
           "title": "Oh Hell!",
           "winners": [
             "p_ana"
@@ -622,6 +626,7 @@
         {
           "game_id": "g_char",
           "template_id": "oh_hell",
+          "engine": "bid_and_trick",
           "title": "Oh Hell!",
           "winners": [
             "p_cyd",
@@ -810,6 +815,7 @@
         {
           "game_id": "g_char",
           "template_id": "oh_hell",
+          "engine": "bid_and_trick",
           "title": "Oh Hell!",
           "winners": [
             "p_cyd",
@@ -1030,6 +1036,7 @@
         {
           "game_id": "g_char",
           "template_id": "spades",
+          "engine": "bid_and_trick",
           "title": "Spades",
           "winners": [
             "p_bram"
@@ -1201,6 +1208,7 @@
         {
           "game_id": "g_char",
           "template_id": "spades",
+          "engine": "bid_and_trick",
           "title": "Spades",
           "winners": [
             "p_bram",
@@ -1406,6 +1414,7 @@
         {
           "game_id": "g_char",
           "template_id": "spades",
+          "engine": "bid_and_trick",
           "title": "Spades",
           "winners": [
             "p_ana",
@@ -1601,6 +1610,7 @@
         {
           "game_id": "g_char",
           "template_id": "generic_round_ledger",
+          "engine": "round_ledger",
           "title": "Round Ledger",
           "winners": [
             "p_bram"
@@ -1709,6 +1719,7 @@
         {
           "game_id": "g_char",
           "template_id": "generic_round_ledger",
+          "engine": "round_ledger",
           "title": "Round Ledger",
           "winners": [
             "p_dov"
@@ -1870,6 +1881,7 @@
         {
           "game_id": "g_char",
           "template_id": "generic_round_ledger",
+          "engine": "round_ledger",
           "title": "Round Ledger",
           "winners": [
             "p_eli"
@@ -2074,6 +2086,7 @@
         {
           "game_id": "g_char",
           "template_id": "team_round_ledger",
+          "engine": "round_ledger",
           "title": "Team Ledger",
           "winners": [
             "p_bram"
@@ -2220,6 +2233,7 @@
         {
           "game_id": "g_char",
           "template_id": "team_round_ledger",
+          "engine": "round_ledger",
           "title": "Team Ledger",
           "winners": [
             "p_bram",
@@ -2385,6 +2399,7 @@
         {
           "game_id": "g_char",
           "template_id": "team_round_ledger",
+          "engine": "round_ledger",
           "title": "Team Ledger",
           "winners": [
             "p_bram",
@@ -2535,6 +2550,7 @@
         {
           "game_id": "g_char",
           "template_id": "hearts",
+          "engine": "round_ledger",
           "title": "Hearts",
           "winners": [
             "p_ana"
@@ -2643,6 +2659,7 @@
         {
           "game_id": "g_char",
           "template_id": "hearts",
+          "engine": "round_ledger",
           "title": "Hearts",
           "winners": [
             "p_ana"
@@ -2804,6 +2821,7 @@
         {
           "game_id": "g_char",
           "template_id": "hearts",
+          "engine": "round_ledger",
           "title": "Hearts",
           "winners": [
             "p_ana"
@@ -3009,6 +3027,7 @@
         {
           "game_id": "g_char",
           "template_id": "euchre",
+          "engine": "round_ledger",
           "title": "Euchre",
           "winners": [
             "p_bram"
@@ -3156,6 +3175,7 @@
         {
           "game_id": "g_char",
           "template_id": "euchre",
+          "engine": "round_ledger",
           "title": "Euchre",
           "winners": [
             "p_bram",
@@ -3322,6 +3342,7 @@
         {
           "game_id": "g_char",
           "template_id": "euchre",
+          "engine": "round_ledger",
           "title": "Euchre",
           "winners": [
             "p_bram",
@@ -3471,6 +3492,7 @@
         {
           "game_id": "g_char",
           "template_id": "yahtzee",
+          "engine": "round_ledger",
           "title": "Yahtzee",
           "winners": [
             "p_bram"
@@ -3671,6 +3693,7 @@
         {
           "game_id": "g_char",
           "template_id": "yahtzee",
+          "engine": "round_ledger",
           "title": "Yahtzee",
           "winners": [
             "p_dov"
@@ -4006,6 +4029,7 @@
         {
           "game_id": "g_char",
           "template_id": "yahtzee",
+          "engine": "round_ledger",
           "title": "Yahtzee",
           "winners": [
             "p_eli"
@@ -4408,6 +4432,7 @@
         {
           "game_id": "g_char",
           "template_id": "mtg_commander",
+          "engine": "live_counter",
           "title": "Commander",
           "winners": [
             "p_ana"
@@ -4507,6 +4532,7 @@
         {
           "game_id": "g_char",
           "template_id": "mtg_commander",
+          "engine": "live_counter",
           "title": "Commander",
           "winners": [
             "p_ana",
@@ -4663,6 +4689,7 @@
         {
           "game_id": "g_char",
           "template_id": "mtg_commander",
+          "engine": "live_counter",
           "title": "Commander",
           "winners": [
             "p_ana",
@@ -4843,6 +4870,7 @@
         {
           "game_id": "g_char",
           "template_id": "life_counter",
+          "engine": "live_counter",
           "title": "Life Counter",
           "winners": [
             "p_ana"
@@ -4942,6 +4970,7 @@
         {
           "game_id": "g_char",
           "template_id": "life_counter",
+          "engine": "live_counter",
           "title": "Life Counter",
           "winners": [
             "p_ana",
@@ -5099,6 +5128,7 @@
         {
           "game_id": "g_char",
           "template_id": "life_counter",
+          "engine": "live_counter",
           "title": "Life Counter",
           "winners": [
             "p_ana",
@@ -5277,6 +5307,7 @@
         {
           "game_id": "g_char",
           "template_id": "boss_pool",
+          "engine": "live_counter",
           "title": "Boss Pool",
           "winners": [],
           "final_scores": {},
@@ -5344,6 +5375,7 @@
         {
           "game_id": "g_char",
           "template_id": "boss_pool",
+          "engine": "live_counter",
           "title": "Boss Pool",
           "winners": [],
           "final_scores": {},
@@ -5423,6 +5455,7 @@
         {
           "game_id": "g_char",
           "template_id": "boss_pool",
+          "engine": "live_counter",
           "title": "Boss Pool",
           "winners": [],
           "final_scores": {},
@@ -5514,6 +5547,7 @@
         {
           "game_id": "g_char",
           "template_id": "race_to_target",
+          "engine": "live_counter",
           "title": "Race to Target",
           "winners": [
             "p_ana"
@@ -5612,6 +5646,7 @@
         {
           "game_id": "g_char",
           "template_id": "race_to_target",
+          "engine": "live_counter",
           "title": "Race to Target",
           "winners": [
             "p_ana"
@@ -5765,6 +5800,7 @@
         {
           "game_id": "g_char",
           "template_id": "race_to_target",
+          "engine": "live_counter",
           "title": "Race to Target",
           "winners": [
             "p_ana"
@@ -5923,6 +5959,796 @@
       }
     }
   },
+  "poker": {
+    "2": {
+      "config": {
+        "bank_mode": "poker",
+        "small_blind": 5,
+        "big_blind": 10,
+        "ante": 0,
+        "denominations": "1,5,25,100",
+        "allow_negative": false,
+        "starting_stack": 100
+      },
+      "result": {
+        "winners": [
+          "p_ana"
+        ],
+        "final_scores": {
+          "p_ana": 15,
+          "p_bram": -15
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "poker",
+          "engine": "bank",
+          "title": "Poker",
+          "winners": [
+            "p_ana"
+          ],
+          "final_scores": {
+            "p_ana": 15,
+            "p_bram": -15
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "hand": 1,
+        "mode": "poker",
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "stack": 115,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 40,
+            "won": 80,
+            "folded": false,
+            "net": 15
+          },
+          {
+            "player_id": "p_bram",
+            "stack": 85,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 40,
+            "won": 0,
+            "folded": false,
+            "net": -15
+          }
+        ],
+        "pot": 0,
+        "side_pots": [
+          {
+            "amount": 80,
+            "eligible": [
+              "p_ana",
+              "p_bram"
+            ]
+          }
+        ],
+        "config": {
+          "mode": "poker",
+          "ante": 0,
+          "small_blind": 5,
+          "big_blind": 10,
+          "denominations": [
+            1,
+            5,
+            25,
+            100
+          ],
+          "allow_negative": false,
+          "starting_stack": 100
+        }
+      }
+    },
+    "4": {
+      "config": {
+        "bank_mode": "poker",
+        "small_blind": 5,
+        "big_blind": 10,
+        "ante": 0,
+        "denominations": "1,5,25,100",
+        "allow_negative": false,
+        "starting_stack": 100
+      },
+      "result": {
+        "winners": [
+          "p_ana"
+        ],
+        "final_scores": {
+          "p_ana": 15,
+          "p_bram": -15,
+          "p_cyd": 0,
+          "p_dov": 0
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "poker",
+          "engine": "bank",
+          "title": "Poker",
+          "winners": [
+            "p_ana"
+          ],
+          "final_scores": {
+            "p_ana": 15,
+            "p_bram": -15,
+            "p_cyd": 0,
+            "p_dov": 0
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "hand": 1,
+        "mode": "poker",
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "stack": 115,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 40,
+            "won": 80,
+            "folded": false,
+            "net": 15
+          },
+          {
+            "player_id": "p_bram",
+            "stack": 85,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 40,
+            "won": 0,
+            "folded": false,
+            "net": -15
+          },
+          {
+            "player_id": "p_cyd",
+            "stack": 100,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 0,
+            "won": 0,
+            "folded": true,
+            "net": 0
+          },
+          {
+            "player_id": "p_dov",
+            "stack": 100,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 0,
+            "won": 0,
+            "folded": false,
+            "net": 0
+          }
+        ],
+        "pot": 0,
+        "side_pots": [
+          {
+            "amount": 80,
+            "eligible": [
+              "p_ana",
+              "p_bram"
+            ]
+          }
+        ],
+        "config": {
+          "mode": "poker",
+          "ante": 0,
+          "small_blind": 5,
+          "big_blind": 10,
+          "denominations": [
+            1,
+            5,
+            25,
+            100
+          ],
+          "allow_negative": false,
+          "starting_stack": 100
+        }
+      }
+    },
+    "5": {
+      "config": {
+        "bank_mode": "poker",
+        "small_blind": 5,
+        "big_blind": 10,
+        "ante": 0,
+        "denominations": "1,5,25,100",
+        "allow_negative": false,
+        "starting_stack": 100
+      },
+      "result": {
+        "winners": [
+          "p_ana"
+        ],
+        "final_scores": {
+          "p_ana": 15,
+          "p_bram": -15,
+          "p_cyd": 0,
+          "p_dov": 0,
+          "p_eli": 0
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "poker",
+          "engine": "bank",
+          "title": "Poker",
+          "winners": [
+            "p_ana"
+          ],
+          "final_scores": {
+            "p_ana": 15,
+            "p_bram": -15,
+            "p_cyd": 0,
+            "p_dov": 0,
+            "p_eli": 0
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_eli": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "hand": 1,
+        "mode": "poker",
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "stack": 115,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 40,
+            "won": 80,
+            "folded": false,
+            "net": 15
+          },
+          {
+            "player_id": "p_bram",
+            "stack": 85,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 40,
+            "won": 0,
+            "folded": false,
+            "net": -15
+          },
+          {
+            "player_id": "p_cyd",
+            "stack": 100,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 0,
+            "won": 0,
+            "folded": true,
+            "net": 0
+          },
+          {
+            "player_id": "p_dov",
+            "stack": 100,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 0,
+            "won": 0,
+            "folded": false,
+            "net": 0
+          },
+          {
+            "player_id": "p_eli",
+            "stack": 100,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 0,
+            "won": 0,
+            "folded": false,
+            "net": 0
+          }
+        ],
+        "pot": 0,
+        "side_pots": [
+          {
+            "amount": 80,
+            "eligible": [
+              "p_ana",
+              "p_bram"
+            ]
+          }
+        ],
+        "config": {
+          "mode": "poker",
+          "ante": 0,
+          "small_blind": 5,
+          "big_blind": 10,
+          "denominations": [
+            1,
+            5,
+            25,
+            100
+          ],
+          "allow_negative": false,
+          "starting_stack": 100
+        }
+      }
+    }
+  },
+  "bank": {
+    "2": {
+      "config": {
+        "bank_mode": "bank",
+        "small_blind": 5,
+        "big_blind": 10,
+        "ante": 0,
+        "denominations": "1,5,25,100",
+        "allow_negative": true,
+        "starting_stack": 100
+      },
+      "result": {
+        "winners": [
+          "p_ana"
+        ],
+        "final_scores": {
+          "p_ana": 15,
+          "p_bram": -15
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "bank",
+          "engine": "bank",
+          "title": "Board-game Bank",
+          "winners": [
+            "p_ana"
+          ],
+          "final_scores": {
+            "p_ana": 15,
+            "p_bram": -15
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "hand": 1,
+        "mode": "bank",
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "stack": 115,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 40,
+            "won": 80,
+            "folded": false,
+            "net": 15
+          },
+          {
+            "player_id": "p_bram",
+            "stack": 85,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 40,
+            "won": 0,
+            "folded": false,
+            "net": -15
+          }
+        ],
+        "pot": 0,
+        "side_pots": [
+          {
+            "amount": 80,
+            "eligible": [
+              "p_ana",
+              "p_bram"
+            ]
+          }
+        ],
+        "config": {
+          "mode": "bank",
+          "ante": 0,
+          "small_blind": 5,
+          "big_blind": 10,
+          "denominations": [
+            1,
+            5,
+            25,
+            100
+          ],
+          "allow_negative": true,
+          "starting_stack": 100
+        }
+      }
+    },
+    "4": {
+      "config": {
+        "bank_mode": "bank",
+        "small_blind": 5,
+        "big_blind": 10,
+        "ante": 0,
+        "denominations": "1,5,25,100",
+        "allow_negative": true,
+        "starting_stack": 100
+      },
+      "result": {
+        "winners": [
+          "p_ana"
+        ],
+        "final_scores": {
+          "p_ana": 15,
+          "p_bram": -15,
+          "p_cyd": 0,
+          "p_dov": 0
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "bank",
+          "engine": "bank",
+          "title": "Board-game Bank",
+          "winners": [
+            "p_ana"
+          ],
+          "final_scores": {
+            "p_ana": 15,
+            "p_bram": -15,
+            "p_cyd": 0,
+            "p_dov": 0
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "hand": 1,
+        "mode": "bank",
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "stack": 115,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 40,
+            "won": 80,
+            "folded": false,
+            "net": 15
+          },
+          {
+            "player_id": "p_bram",
+            "stack": 85,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 40,
+            "won": 0,
+            "folded": false,
+            "net": -15
+          },
+          {
+            "player_id": "p_cyd",
+            "stack": 100,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 0,
+            "won": 0,
+            "folded": true,
+            "net": 0
+          },
+          {
+            "player_id": "p_dov",
+            "stack": 100,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 0,
+            "won": 0,
+            "folded": false,
+            "net": 0
+          }
+        ],
+        "pot": 0,
+        "side_pots": [
+          {
+            "amount": 80,
+            "eligible": [
+              "p_ana",
+              "p_bram"
+            ]
+          }
+        ],
+        "config": {
+          "mode": "bank",
+          "ante": 0,
+          "small_blind": 5,
+          "big_blind": 10,
+          "denominations": [
+            1,
+            5,
+            25,
+            100
+          ],
+          "allow_negative": true,
+          "starting_stack": 100
+        }
+      }
+    },
+    "5": {
+      "config": {
+        "bank_mode": "bank",
+        "small_blind": 5,
+        "big_blind": 10,
+        "ante": 0,
+        "denominations": "1,5,25,100",
+        "allow_negative": true,
+        "starting_stack": 100
+      },
+      "result": {
+        "winners": [
+          "p_ana"
+        ],
+        "final_scores": {
+          "p_ana": 15,
+          "p_bram": -15,
+          "p_cyd": 0,
+          "p_dov": 0,
+          "p_eli": 0
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "bank",
+          "engine": "bank",
+          "title": "Board-game Bank",
+          "winners": [
+            "p_ana"
+          ],
+          "final_scores": {
+            "p_ana": 15,
+            "p_bram": -15,
+            "p_cyd": 0,
+            "p_dov": 0,
+            "p_eli": 0
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_eli": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "hand": 1,
+        "mode": "bank",
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "stack": 115,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 40,
+            "won": 80,
+            "folded": false,
+            "net": 15
+          },
+          {
+            "player_id": "p_bram",
+            "stack": 85,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 40,
+            "won": 0,
+            "folded": false,
+            "net": -15
+          },
+          {
+            "player_id": "p_cyd",
+            "stack": 100,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 0,
+            "won": 0,
+            "folded": true,
+            "net": 0
+          },
+          {
+            "player_id": "p_dov",
+            "stack": 100,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 0,
+            "won": 0,
+            "folded": false,
+            "net": 0
+          },
+          {
+            "player_id": "p_eli",
+            "stack": 100,
+            "buy_in": 100,
+            "cash_out": 0,
+            "bet": 0,
+            "won": 0,
+            "folded": false,
+            "net": 0
+          }
+        ],
+        "pot": 0,
+        "side_pots": [
+          {
+            "amount": 80,
+            "eligible": [
+              "p_ana",
+              "p_bram"
+            ]
+          }
+        ],
+        "config": {
+          "mode": "bank",
+          "ante": 0,
+          "small_blind": 5,
+          "big_blind": 10,
+          "denominations": [
+            1,
+            5,
+            25,
+            100
+          ],
+          "allow_negative": true,
+          "starting_stack": 100
+        }
+      }
+    }
+  },
   "wingspan": {
     "2": {
       "config": {
@@ -5942,6 +6768,7 @@
         {
           "game_id": "g_char",
           "template_id": "wingspan",
+          "engine": "category_tally",
           "title": "Wingspan",
           "winners": [
             "p_bram"
@@ -6035,6 +6862,7 @@
         {
           "game_id": "g_char",
           "template_id": "wingspan",
+          "engine": "category_tally",
           "title": "Wingspan",
           "winners": [
             "p_dov"
@@ -6169,6 +6997,7 @@
         {
           "game_id": "g_char",
           "template_id": "wingspan",
+          "engine": "category_tally",
           "title": "Wingspan",
           "winners": [
             "p_eli"
@@ -6322,6 +7151,7 @@
         {
           "game_id": "g_char",
           "template_id": "seven_wonders",
+          "engine": "category_tally",
           "title": "7 Wonders",
           "winners": [
             "p_bram"
@@ -6412,6 +7242,7 @@
         {
           "game_id": "g_char",
           "template_id": "seven_wonders",
+          "engine": "category_tally",
           "title": "7 Wonders",
           "winners": [
             "p_dov"
@@ -6541,6 +7372,7 @@
         {
           "game_id": "g_char",
           "template_id": "seven_wonders",
+          "engine": "category_tally",
           "title": "7 Wonders",
           "winners": [
             "p_eli"
@@ -6688,6 +7520,7 @@
         {
           "game_id": "g_char",
           "template_id": "freeform",
+          "engine": "freeform",
           "title": "Freeform",
           "winners": [
             "p_bram"
@@ -6794,6 +7627,7 @@
         {
           "game_id": "g_char",
           "template_id": "freeform",
+          "engine": "freeform",
           "title": "Freeform",
           "winners": [
             "p_dov"
@@ -6953,6 +7787,7 @@
         {
           "game_id": "g_char",
           "template_id": "freeform",
+          "engine": "freeform",
           "title": "Freeform",
           "winners": [
             "p_eli"

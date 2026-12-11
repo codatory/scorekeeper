@@ -17,6 +17,7 @@
       {
         "game_id": "g_ohhell_00",
         "template_id": "oh_hell",
+        "engine": "bid_and_trick",
         "title": "Oh Hell!",
         "winners": ["p_ana"],
         "final_scores": { "p_ana": 31, "p_bram": 22 },
@@ -123,6 +124,7 @@
       {
         "game_id": "g_ohhell_00",
         "template_id": "oh_hell",
+        "engine": "bid_and_trick",
         "title": "Oh Hell!",
         "winners": ["p_ana"],
         "final_scores": { "p_ana": 31, "p_bram": 22 },
@@ -132,6 +134,7 @@
       {
         "game_id": "g_yahtzee_01",
         "template_id": "yahtzee",
+        "engine": "round_ledger",
         "title": "Yahtzee",
         "winners": ["p_bram"],
         "final_scores": { "p_ana": 97, "p_bram": 102 },

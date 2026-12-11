@@ -57,6 +57,7 @@
       {
         "game_id": "g_union_01",
         "template_id": "generic_round_ledger",
+        "engine": "round_ledger",
         "title": "Union",
         "winners": ["p_bram", "p_ana"],
         "final_scores": {},

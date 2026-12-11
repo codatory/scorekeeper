@@ -271,7 +271,10 @@ func applyScoreWrite(s *RoomState, ev ScoreEvent, isDelta bool) error {
 	// event must consume no LWW slot, and an overflowed +Inf would poison every
 	// later Clone of the room.
 	switch g.Engine {
-	case EngineLiveCounter:
+	case EngineLiveCounter, EngineBank:
+		// The bank folds the same sums a live counter does: buy-ins, bets, awards
+		// and transfers are named tracks. No mutable balance is stored as truth --
+		// stacks, pots, side pots and settlement are derived in TypeScript.
 		next, ok := trackNext(g.Counters, p.PlayerID, track, *amount, isDelta)
 		if !ok {
 			return fmt.Errorf("domain: score write for track %q overflowed to a non-finite value", track)
@@ -519,6 +522,7 @@ func applyGameFinished(s *RoomState, ev ScoreEvent) error {
 	s.CompletedGames = append(s.CompletedGames, &CompletedGame{
 		GameID:      g.GameID,
 		TemplateID:  g.TemplateID,
+		Engine:      g.Engine,
 		Title:       g.Title,
 		Winners:     winners,
 		FinalScores: scores,
@@ -687,7 +691,7 @@ func engineOrDefault(engine string) (string, error) {
 	switch engine {
 	case "":
 		return EngineRoundLedger, nil
-	case EngineRoundLedger, EngineBidAndTrick, EngineLiveCounter, EngineCategoryTally, EngineFreeform:
+	case EngineRoundLedger, EngineBidAndTrick, EngineLiveCounter, EngineCategoryTally, EngineFreeform, EngineBank:
 		return engine, nil
 	}
 	return "", fmt.Errorf("domain: unknown engine %q", engine)
