@@ -29,11 +29,13 @@ ARG TARGETARCH
 # The stamp has to be handed in: .dockerignore keeps .git out of the context, so
 # `git describe` cannot run here. release.yml passes the tag it is publishing;
 # a plain `docker build` gets dev, which is the honest answer for a build that
-# cannot know.
+# cannot know. The `:-dev` is not the same guard as the default: an explicit
+# `--build-arg VERSION=` from a compose file with an unset host variable arrives
+# as an empty string, and ARG only substitutes when the argument is absent.
 ARG VERSION=dev
 RUN CGO_ENABLED=0 GOOS=${TARGETOS:-linux} GOARCH=${TARGETARCH:-amd64} \
     go build -trimpath \
-      -ldflags "-s -w -X github.com/codatory/scorekeeper/internal/build.Version=${VERSION}" \
+      -ldflags "-s -w -X github.com/codatory/scorekeeper/internal/build.Version=${VERSION:-dev}" \
       -o /out/scorekeeper ./cmd/scorekeeper
 # distroless has no shell to mkdir in, so the db directory is made here and
 # copied across with the nonroot uid the final stage runs as.

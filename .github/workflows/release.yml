@@ -81,6 +81,40 @@ jobs:
           done
           (cd dist && sha256sum scorekeeper-* > checksums.txt && cat checksums.txt)
 
+      # A -X whose symbol path does not match is ignored without complaint: a
+      # moved package or a typo'd path would ship every artifact reading dev
+      # while the release notes claim a version. Only the stamp can prove the
+      # flag landed, so start the binary and ask it. The amd64 leg runs natively
+      # on this runner; both legs share one ldflags string, so proving it once
+      # proves it for both.
+      - name: verify the stamp
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          # Port 0: the runner may already be serving something, and the check
+          # reads the startup log rather than the socket.
+          "./dist/scorekeeper-${VERSION}-linux-amd64" \
+            --listen 127.0.0.1:0 --db-path "${work}/scorekeeper.db" \
+            >"${work}/log.txt" 2>&1 &
+          pid=$!
+          # Wait for the line instead of sleeping and hoping: a slow runner
+          # would otherwise fail a check that is really just slow.
+          for _ in $(seq 1 50); do
+            if grep -q 'msg="scorekeeper listening"' "${work}/log.txt" 2>/dev/null; then
+              break
+            fi
+            sleep 0.2
+          done
+          kill "$pid" 2>/dev/null || true
+          wait "$pid" 2>/dev/null || true
+          cat "${work}/log.txt"
+          if ! grep -q "version=v${VERSION}" "${work}/log.txt"; then
+            echo "the binary does not report v${VERSION}: the -X stamp did not land" >&2
+            exit 1
+          fi
+
       - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io

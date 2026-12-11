@@ -14,10 +14,17 @@ BIN    := bin/scorekeeper
 # in the app footer. `git describe` is the honest answer: the tag on a release
 # tree, the tag plus the commits since it in between, and -dirty when built from
 # uncommitted work. A tree with no git at all -- a source export -- reports dev,
-# which is the truth. Override with `make build VERSION=v9.9.9`.
-VERSION  ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+# which is the truth.
+#
+# The name is project-scoped on purpose. `VERSION` is a name CI wrappers and
+# release scripts export, and `?=` hands a stamp to whichever one happens to be
+# in the environment without a word. Override deliberately:
+# `make build SCOREKEEPER_VERSION=v9.9.9`.
+SCOREKEEPER_VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
+# An explicitly empty override is a mistake, not a request for a blank stamp.
+STAMP    = $(if $(SCOREKEEPER_VERSION),$(SCOREKEEPER_VERSION),dev)
 # Recursive, so `make test` does not pay for a git describe it never uses.
-LDFLAGS   = -s -w -X github.com/codatory/scorekeeper/internal/build.Version=$(VERSION)
+LDFLAGS  = -s -w -X github.com/codatory/scorekeeper/internal/build.Version=$(STAMP)
 
 .PHONY: build web test test-go test-web typecheck vet run lan e2e clean tidy help
 
@@ -26,6 +33,7 @@ help:
 
 ## build: compile the single self-contained binary (CGO off, frontend embedded)
 build: web
+	@echo "scorekeeper $(STAMP)"
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "$(LDFLAGS)" -o $(BIN) ./cmd/scorekeeper
 
 ## web: install frontend dependencies and build web/dist
