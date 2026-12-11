@@ -1,10 +1,14 @@
 import { useMemo, useState } from 'react'
 import { Engines, RoomState, type EngineKind, type Team } from '../domain/types'
-import { TEMPLATES, configDefaults, templateById, type TemplateOption } from '../templates'
+import { TEMPLATES, configDefaults, genericTemplate, templateById } from '../templates'
 import { hasElement, minPlayersFor, previewFor } from '../elements'
+import { GENERIC_ID, genericConfig, genericProblem, scoringModeOf } from '../elements/generic'
 import { defaultTeams, teamSetupProblem } from '../elements/teams'
-import { startGame, type Action } from '../state/actions'
-import { Button, Field, PlayerToken, Select, TextInput } from './ui'
+import { savePreset, startGame, type Action } from '../state/actions'
+import { Button, Field, PlayerToken } from './ui'
+import { GenericToggles } from './GenericSetup'
+import { OptionControl } from './OptionControl'
+import { Presets } from './Presets'
 import { TeamSetup } from './TeamSetup'
 import { cx } from '../lib/cx'
 
@@ -19,8 +23,45 @@ const ENGINE_LABEL: Record<EngineKind, string> = {
 }
 
 /**
+ * The raw form state a configurable game starts from. `genericConfig` sanitizes
+ * it into what gets stored: a key that does not apply is absent, not false.
+ */
+const GENERIC_DEFAULTS: Record<string, unknown> = {
+  scoring_mode: 'round_ledger',
+  game_title: 'Custom game',
+  win_condition: 'highest',
+  target_score: 500,
+  end_threshold: false,
+  game_over_at: 100,
+  dealer_rotation: false,
+  teams_enabled: false,
+  elimination: false,
+  shoot_the_moon: false,
+  bonus_above_63: false,
+  round_count: 0,
+  round_labels: '',
+  delta_entry: true,
+  categories: 'food,eggs,birds,end_round',
+  ages: 3,
+  starting_life: 20,
+  quick_deltas: '-10,-5,-3,-1,1,5',
+  floor: 0,
+  boss_pool: false,
+  boss_name: 'Boss',
+  death_threshold: 0,
+  death_direction: 'at_or_below',
+  thresholds: '',
+  all_eliminated: 'most_life',
+  queen_of_spades: 13,
+  eliminate_at: 100,
+  eliminate_direction: 'at_or_above',
+}
+
+/**
  * Starting a game is entirely data-driven: the template declares its options and
- * this form renders them, so adding a game never means adding a screen.
+ * this form renders them, so adding a game never means adding a screen. The
+ * configurable game is the same mechanism with its composition computed from the
+ * toggles rather than declared up front.
  */
 export function GameSetup({
   state,
@@ -45,7 +86,8 @@ export function GameSetup({
     return [...kept, ...seated.filter((id) => !order.includes(id))]
   }, [order, seated])
   const participants = seats.filter((id) => !out.includes(id))
-  const template = templateById(templateId) ?? TEMPLATES[0]
+  const baseTemplate = templateById(templateId) ?? TEMPLATES[0]
+  const isGeneric = baseTemplate.id === GENERIC_ID
   // Only the edits are state. Everything else follows the template and the seat
   // count, so a late arrival changes the hand size under an option nobody touched.
   const [edits, setEdits] = useState<Record<string, unknown>>({})
@@ -53,7 +95,10 @@ export function GameSetup({
   // across-the-table split for whoever is seated", so a late arrival or a seat
   // move re-splits until the host actually edits a team.
   const [teamDraft, setTeamDraft] = useState<Team[] | null>(null)
-  const usesTeams = hasElement(template.elements, 'teams')
+  const raw = useMemo(() => ({ ...GENERIC_DEFAULTS, ...edits }), [edits])
+  const usesTeams = isGeneric
+    ? raw.teams_enabled === true && scoringModeOf(raw) !== 'live_counter'
+    : hasElement(baseTemplate.elements, 'teams')
   const teams = useMemo(
     () =>
       (teamDraft ?? defaultTeams(seats)).map((team) => ({
@@ -63,10 +108,12 @@ export function GameSetup({
     [teamDraft, seats, participants],
   )
   const config = useMemo(() => {
-    const base: Record<string, unknown> = { ...configDefaults(template, participants.length), ...edits }
+    if (isGeneric) return genericConfig({ ...raw, teams })
+    const base: Record<string, unknown> = { ...configDefaults(baseTemplate, participants.length), ...edits }
     if (usesTeams) base.teams = teams
     return base
-  }, [template, participants.length, edits, usesTeams, teams])
+  }, [isGeneric, raw, teams, baseTemplate, participants.length, edits, usesTeams])
+  const template = isGeneric ? genericTemplate(config) : baseTemplate
   const setOption = (key: string, value: unknown) => setEdits((current) => ({ ...current, [key]: value }))
 
   // Both the preview and the seat minimum come from the composition, so a new
@@ -78,7 +125,8 @@ export function GameSetup({
 
   const needs = minPlayersFor(template.elements)
   const teamProblem = usesTeams ? teamSetupProblem(teams, participants) : null
-  const ready = participants.length >= needs && teamProblem === null
+  const setupProblem = isGeneric ? genericProblem(raw, participants.length) : null
+  const ready = participants.length >= needs && teamProblem === null && setupProblem === null
 
   const pick = (id: string) =>
     setOut((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]))
@@ -93,11 +141,20 @@ export function GameSetup({
     setOrder(next)
   }
 
+  const reason =
+    participants.length < needs
+      ? needs > 1
+        ? `This game needs at least ${needs} players.`
+        : 'Add at least one player.'
+      : (setupProblem ?? teamProblem)
+
   return (
     <div className="flex flex-col gap-4">
+      <Presets state={state} participants={participants} dispatch={dispatch} onStarted={onStarted} />
+
       <div className="grid gap-2 sm:grid-cols-2">
         {TEMPLATES.map((option) => {
-          const selected = option.id === template.id
+          const selected = option.id === templateId
           return (
             <button
               key={option.id}
@@ -108,10 +165,7 @@ export function GameSetup({
                 setEdits({})
                 setTeamDraft(null)
               }}
-              className={cx(
-                'card p-3 text-left transition',
-                selected && 'leader-ring',
-              )}
+              className={cx('card p-3 text-left transition', selected && 'leader-ring')}
             >
               <div className="flex items-baseline justify-between gap-2">
                 <span className="display text-lg">
@@ -128,6 +182,7 @@ export function GameSetup({
 
       <div className="card flex flex-col gap-3 p-3">
         <h3 className="display text-lg">Setup</h3>
+        {isGeneric ? <GenericToggles raw={raw} setOption={setOption} /> : null}
         <div className="grid gap-3 sm:grid-cols-2">
           {template.options.map((option) => (
             <Field key={option.key} label={option.label} hint={option.hint}>
@@ -136,6 +191,15 @@ export function GameSetup({
           ))}
         </div>
         {preview ? <p className="text-sm text-muted">{preview}</p> : null}
+        {isGeneric ? (
+          <Button
+            size="sm"
+            disabled={setupProblem !== null}
+            onClick={() => dispatch(savePreset(template.title, template.engine, config))}
+          >
+            Save as template
+          </Button>
+        ) : null}
       </div>
 
       <div className="card flex flex-col gap-3 p-3">
@@ -205,79 +269,7 @@ export function GameSetup({
       >
         Start {template.title}
       </Button>
-      {!ready ? (
-        <p className="text-sm text-crimson">
-          {participants.length < needs
-            ? needs > 1
-              ? `This game needs at least ${needs} players.`
-              : 'Add at least one player.'
-            : teamProblem}
-        </p>
-      ) : null}
+      {!ready ? <p className="text-sm text-crimson">{reason}</p> : null}
     </div>
-  )
-}
-
-/** The control for one declared option, so the form stays driven by the template. */
-function OptionControl({
-  option,
-  value,
-  onChange,
-}: {
-  option: TemplateOption
-  value: unknown
-  onChange: (key: string, value: unknown) => void
-}) {
-  if (option.kind === 'select') {
-    return (
-      <Select value={String(value ?? option.default)} onChange={(event) => onChange(option.key, event.target.value)}>
-        {option.choices.map((choice) => (
-          <option key={choice.value} value={choice.value}>
-            {choice.label}
-          </option>
-        ))}
-      </Select>
-    )
-  }
-  if (option.kind === 'toggle') {
-    const on = value !== false
-    return (
-      <button
-        type="button"
-        aria-pressed={on}
-        onClick={() => onChange(option.key, !on)}
-        className={cx('field flex items-center justify-between', on && 'bg-accent text-accent-ink')}
-      >
-        <span>{on ? 'On' : 'Off'}</span>
-        <span aria-hidden="true">{on ? '\u2713' : '\u2014'}</span>
-      </button>
-    )
-  }
-  const numOption = option.kind === 'number' ? option : null
-  return (
-    <TextInput
-      inputMode={numOption ? 'numeric' : undefined}
-      value={String(value ?? option.default)}
-      onChange={(event) => onChange(option.key, event.target.value)}
-      onBlur={
-        numOption
-          ? (event) => {
-              // The stepper clamps; free typing does not. Coerce and clamp on
-              // blur so the config that reaches GAME_STARTED carries the types
-              // the Go decoder expects ('8' would be refused as a whole event)
-              // and no out-of-range value the engine has to re-validate. Blur
-              // fires before the save click, so the stored config is never raw.
-              const parsed = Number(event.target.value.trim())
-              if (!Number.isFinite(parsed)) {
-                onChange(option.key, numOption.default)
-                return
-              }
-              const min = numOption.min ?? Number.MIN_SAFE_INTEGER
-              const max = numOption.max ?? Number.MAX_SAFE_INTEGER
-              onChange(option.key, Math.min(max, Math.max(min, Math.trunc(parsed))))
-            }
-          : undefined
-      }
-    />
   )
 }

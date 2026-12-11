@@ -91,6 +91,7 @@
     "player_order": [],
     "evening_ledger": {},
     "completed_games": [],
+    "presets": {},
     "active_game": {
       "game_id": "g_ohhell_02",
       "template_id": "oh_hell",

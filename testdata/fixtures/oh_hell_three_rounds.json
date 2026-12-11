@@ -245,6 +245,7 @@
         "teams": []
       }
     ],
+    "presets": {},
     "active_game": null,
     "lww": {
       "game:g_ohhell_01:start": "01J8VNQAH7N3EKAY8GM7EM2JVT",

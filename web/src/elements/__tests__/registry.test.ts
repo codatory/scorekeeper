@@ -25,6 +25,7 @@ import { Engines, Phases, type ActiveGame, type EngineKind } from '../../domain/
  * its thirteen categories.
  */
 const FORM: Record<string, string[]> = {
+  generic: ['round_count', 'round_labels', 'delta_entry', 'win_condition', 'target_score'],
   oh_hell: ['round_progression', 'max_cards', 'scoring_preset', 'hook', 'zero_bid_bonus'],
   spades: ['round_progression', 'max_cards', 'fixed_rounds', 'scoring_preset', 'win_condition', 'game_over_at'],
   generic_round_ledger: ['win_condition', 'target_score', 'round_count', 'delta_entry'],
@@ -153,7 +154,7 @@ describe('template defaults', () => {
 
   it('shares one round_count label across the templates that ask for one', () => {
     const labels = TEMPLATES.flatMap((t) => t.options.filter((o) => o.key === 'round_count').map((o) => o.label))
-    expect(labels).toHaveLength(5)
+    expect(labels).toHaveLength(6)
     expect(new Set(labels).size).toBe(1)
   })
 })

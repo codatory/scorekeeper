@@ -15,6 +15,8 @@ const (
 	EvtRoundFieldSet = "ROUND_FIELD_SET"
 	EvtRoundStateSet = "ROUND_STATE_SET"
 	EvtGameFinished  = "GAME_FINISHED"
+	EvtPresetUpsert  = "PRESET_UPSERT"
+	EvtPresetDelete  = "PRESET_DELETE"
 )
 
 // ScoreEvent is the immutable mutation envelope. Seq is 0 while an event is
@@ -128,4 +130,14 @@ type gameFinishedPayload struct {
 	FinalScores map[string]float64 `json:"final_scores"`
 	FinishedAt  string             `json:"finished_at"`
 	Teams       []Team             `json:"teams"`
+}
+
+type presetUpsertPayload struct {
+	Name   string         `json:"name"`
+	Engine string         `json:"engine"`
+	Config map[string]any `json:"config"`
+}
+
+type presetDeletePayload struct {
+	Name string `json:"name"`
 }

@@ -161,6 +161,7 @@ func TestFixturesCoverEveryEventType(t *testing.T) {
 	for _, typ := range []string{
 		EvtPlayerUpsert, EvtGameStarted, EvtScoreDelta, EvtScoreSet,
 		EvtRoundFieldSet, EvtRoundStateSet, EvtGameFinished,
+		EvtPresetUpsert, EvtPresetDelete,
 	} {
 		if seen[typ] == 0 {
 			t.Errorf("no fixture exercises %s", typ)

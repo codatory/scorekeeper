@@ -48,6 +48,8 @@ it('exercises every event type in the catalog', () => {
     'GAME_FINISHED',
     'GAME_STARTED',
     'PLAYER_UPSERT',
+    'PRESET_DELETE',
+    'PRESET_UPSERT',
     'ROUND_FIELD_SET',
     'ROUND_STATE_SET',
     'SCORE_DELTA',

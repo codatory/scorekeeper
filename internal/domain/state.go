@@ -116,6 +116,17 @@ type ActiveGame struct {
 	StartedAt    string                        `json:"started_at"`
 }
 
+// GamePreset is a saved configuration of the configurable game, kept in room
+// state so every peer at the table sees the same house rules. It evaporates with
+// the room: there is no profile and no history across nights. The config is
+// opaque, exactly as ActiveGame.Config is -- every rule in it is derived in
+// TypeScript.
+type GamePreset struct {
+	Name   string         `json:"name"`
+	Engine string         `json:"engine"`
+	Config map[string]any `json:"config"`
+}
+
 // RoomState is the canonical state both reducers produce. Every map and slice is
 // always non-nil so the serialised form never drifts between {} and null.
 type RoomState struct {
@@ -125,6 +136,7 @@ type RoomState struct {
 	PlayerOrder    []string                 `json:"player_order"`
 	EveningLedger  map[string]*EveningStats `json:"evening_ledger"`
 	CompletedGames []*CompletedGame         `json:"completed_games"`
+	Presets        map[string]*GamePreset   `json:"presets"`
 	ActiveGame     *ActiveGame              `json:"active_game"`
 	LWW            map[string]string        `json:"lww"`
 }
@@ -138,6 +150,7 @@ func NewRoomState(roomCode string) *RoomState {
 		PlayerOrder:    []string{},
 		EveningLedger:  map[string]*EveningStats{},
 		CompletedGames: []*CompletedGame{},
+		Presets:        map[string]*GamePreset{},
 		ActiveGame:     nil,
 		LWW:            map[string]string{},
 	}
@@ -160,6 +173,20 @@ func Normalize(s *RoomState) *RoomState {
 	}
 	if s.CompletedGames == nil {
 		s.CompletedGames = []*CompletedGame{}
+	}
+	if s.Presets == nil {
+		s.Presets = map[string]*GamePreset{}
+	}
+	for name, preset := range s.Presets {
+		if preset == nil {
+			// Nothing to repair and nothing to play: drop it rather than
+			// materialise a phantom preset. The TypeScript mirror deletes too.
+			delete(s.Presets, name)
+			continue
+		}
+		if preset.Config == nil {
+			preset.Config = map[string]any{}
+		}
 	}
 	if s.LWW == nil {
 		s.LWW = map[string]string{}

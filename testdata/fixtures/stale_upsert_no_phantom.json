@@ -12,6 +12,7 @@
       "p_ana": { "wins": 0, "losses": 0, "draws": 0, "games_played": 0 }
     },
     "completed_games": [],
+    "presets": {},
     "active_game": null,
     "lww": {
       "player:p_ghost:name": "01JZSTALE000000000000000",
@@ -40,6 +41,7 @@
       "p_ana": { "wins": 0, "losses": 0, "draws": 0, "games_played": 0 }
     },
     "completed_games": [],
+    "presets": {},
     "active_game": null,
     "lww": {
       "player:p_ghost:name": "01JZSTALE000000000000000",

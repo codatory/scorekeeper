@@ -1,0 +1,67 @@
+{
+  "name": "preset_delete_stale_upsert",
+  "description": "Deleting a preset claims the same slot an upsert does, so a stale save flushed after the delete cannot resurrect it -- while a genuinely newer save can. Deleting a name that was never saved is a no-op that still claims the slot, and leaves the rest of the room alone.",
+  "initial_state": null,
+  "events": [
+    {
+      "event_id": "01JPRESET0000000000000000003",
+      "room_code": "K7M9",
+      "seq": 1,
+      "actor_id": "cli_a",
+      "type": "PRESET_UPSERT",
+      "payload": { "name": "golf", "engine": "round_ledger", "config": { "round_count": 9 } }
+    },
+    {
+      "event_id": "01JPRESET0000000000000000004",
+      "room_code": "K7M9",
+      "seq": 2,
+      "actor_id": "cli_a",
+      "type": "PRESET_DELETE",
+      "payload": { "name": "golf" }
+    },
+    {
+      "event_id": "01JPRESET0000000000000000002",
+      "room_code": "K7M9",
+      "seq": 3,
+      "actor_id": "cli_b",
+      "type": "PRESET_UPSERT",
+      "payload": { "name": "golf", "engine": "round_ledger", "config": { "round_count": 18 } }
+    },
+    {
+      "event_id": "01JPRESET0000000000000000005",
+      "room_code": "K7M9",
+      "seq": 4,
+      "actor_id": "cli_b",
+      "type": "PRESET_UPSERT",
+      "payload": { "name": "golf", "engine": "round_ledger", "config": { "round_count": 9, "win_condition": "lowest" } }
+    },
+    {
+      "event_id": "01JPRESET0000000000000000006",
+      "room_code": "K7M9",
+      "seq": 5,
+      "actor_id": "cli_a",
+      "type": "PRESET_DELETE",
+      "payload": { "name": "never_saved" }
+    }
+  ],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {},
+    "player_order": [],
+    "evening_ledger": {},
+    "completed_games": [],
+    "presets": {
+      "golf": {
+        "name": "golf",
+        "engine": "round_ledger",
+        "config": { "round_count": 9, "win_condition": "lowest" }
+      }
+    },
+    "active_game": null,
+    "lww": {
+      "preset:golf": "01JPRESET0000000000000000005",
+      "preset:never_saved": "01JPRESET0000000000000000006"
+    }
+  }
+}

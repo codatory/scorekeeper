@@ -59,6 +59,7 @@
     "player_order": [],
     "evening_ledger": {},
     "completed_games": [],
+    "presets": {},
     "active_game": {
       "game_id": "g_golf_01",
       "template_id": "generic_round_ledger",

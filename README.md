@@ -45,11 +45,12 @@ make build && ./bin/scorekeeper --listen :8080
 
 ## What you get
 
-Fourteen templates, each a composition of reusable game elements over five engine
+Fifteen templates, each a composition of reusable game elements over five engine
 kinds, so the setup form is rendered from data rather than a per-game screen:
 
 | Template | Engine | |
 | --- | --- | --- |
+| Custom game | any of the four below | Build it from toggles: scoring mode, teams, dealer, elimination, house rules |
 | Oh Hell! | bid & trick | Two-phase rounds, rotating dealer, the Hook rule, four scoring presets |
 | Spades | bid & trick | Partnerships bid together; nil is a side bet and ten bags cost 100 |
 | Round Ledger | round ledger | Players × rounds grid with running totals, a declared round count, win direction and target — Rummy, Scrabble, Golf |
@@ -67,6 +68,11 @@ kinds, so the setup form is rendered from data rather than a per-game screen:
 
 Across every game:
 
+- **Presets that belong to the room.** Save a configuration under a name and
+  every phone at the table sees it; export the lot as JSON and import it into
+  next week's room. A starter pack ships as data — Hearts, Golf, Rummy, Scrabble,
+  Farkle, Phase 10, Skip-Bo, Uno, Mexican Train, Qwirkle, Wingspan, 7 Wonders —
+  and Hearts and Wingspan score identically to the built-in templates.
 - **An editable seat order.** The setup form numbers the seats and moves them;
   that order is the dealing order, and the dealer chip passes over a seat the
   game has already eliminated.

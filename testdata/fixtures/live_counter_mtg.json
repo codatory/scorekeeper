@@ -75,6 +75,7 @@
     "player_order": [],
     "evening_ledger": {},
     "completed_games": [],
+    "presets": {},
     "active_game": {
       "game_id": "g_mtg_01",
       "template_id": "mtg_commander",

@@ -37,6 +37,10 @@ func ApplyEvent(s *RoomState, ev ScoreEvent) error {
 		return applyRoundStateSet(s, ev)
 	case EvtGameFinished:
 		return applyGameFinished(s, ev)
+	case EvtPresetUpsert:
+		return applyPresetUpsert(s, ev)
+	case EvtPresetDelete:
+		return applyPresetDelete(s, ev)
 	default:
 		return fmt.Errorf("%w: %q", ErrUnknownEventType, ev.Type)
 	}
@@ -595,6 +599,57 @@ func validateTeams(teams []Team) error {
 	return nil
 }
 
+// maxPresets bounds a room's saved house rules. The list is a night's working
+// set, not a library: presets evaporate with the room, and an unbounded map would
+// grow every snapshot. The 51st save is refused explicitly rather than silently
+// evicting somebody's rules.
+const maxPresets = 50
+
+func applyPresetUpsert(s *RoomState, ev ScoreEvent) error {
+	var p presetUpsertPayload
+	if err := decodePayload(ev, &p); err != nil {
+		return err
+	}
+	// A preset name is a map key and an LWW path component, so it is held to the
+	// same rule as a player id.
+	if p.Name == "" || forbiddenKey(p.Name) {
+		return fmt.Errorf("domain: PRESET_UPSERT invalid preset name %q", p.Name)
+	}
+	engine, err := engineOrDefault(p.Engine)
+	if err != nil {
+		return err
+	}
+	if _, exists := s.Presets[p.Name]; !exists && len(s.Presets) >= maxPresets {
+		return fmt.Errorf("domain: PRESET_UPSERT a room holds at most %d presets", maxPresets)
+	}
+	if !claimLWW(s, "preset:"+p.Name, ev.EventID) {
+		return nil
+	}
+	config := map[string]any{}
+	if p.Config != nil {
+		config = p.Config
+	}
+	s.Presets[p.Name] = &GamePreset{Name: p.Name, Engine: engine, Config: config}
+	return nil
+}
+
+func applyPresetDelete(s *RoomState, ev ScoreEvent) error {
+	var p presetDeletePayload
+	if err := decodePayload(ev, &p); err != nil {
+		return err
+	}
+	if p.Name == "" || forbiddenKey(p.Name) {
+		return fmt.Errorf("domain: PRESET_DELETE invalid preset name %q", p.Name)
+	}
+	// The delete claims the same slot an upsert does, so a stale save flushed
+	// afterwards cannot resurrect the preset. A genuinely newer save can.
+	if !claimLWW(s, "preset:"+p.Name, ev.EventID) {
+		return nil
+	}
+	delete(s.Presets, p.Name)
+	return nil
+}
+
 // ensureRound returns the round entry, creating it if absent. Maps are
 // normalised because state arriving from bbolt or a hand-written fixture may
 // carry nulls where the constructors always wrote {}.
@@ -635,7 +690,7 @@ func engineOrDefault(engine string) (string, error) {
 	case EngineRoundLedger, EngineBidAndTrick, EngineLiveCounter, EngineCategoryTally, EngineFreeform:
 		return engine, nil
 	}
-	return "", fmt.Errorf("domain: GAME_STARTED unknown engine %q", engine)
+	return "", fmt.Errorf("domain: unknown engine %q", engine)
 }
 
 // finishedGame reports whether a match is already archived, which is what stops a

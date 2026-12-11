@@ -15,7 +15,9 @@ import {
   WINGSPAN,
   YAHTZEE,
   configDefaults,
+  genericTemplate,
 } from '../../templates'
+import { starterByName } from '../../templates/presets'
 import { defaultTeams } from '../../elements/teams'
 import { TeamSetup } from '../TeamSetup'
 import * as A from '../../state/actions'
@@ -347,6 +349,39 @@ describe('the parameterized counter', () => {
     )
     expect(html).toContain('20')
     expect(html).not.toContain('\u221210')
+  })
+})
+
+describe('the configurable game', () => {
+  it('renders the toggle groups and the save action', () => {
+    const state = seated('Ana', 'Bram')
+    const html = renderToStaticMarkup(<GameSetup state={state} dispatch={() => undefined} />)
+    expect(html).toContain('Scoring mode')
+    expect(html).toContain('Play in teams')
+    expect(html).toContain('Rotate the dealer')
+    expect(html).toContain('Save as template')
+  })
+
+  it('lists the room presets and the starter pack', () => {
+    const state = seated('Ana', 'Bram')
+    run(state, A.savePreset('House Rummy', 'round_ledger', { scoring_mode: 'round_ledger', game_title: 'House Rummy' }))
+    const html = renderToStaticMarkup(<GameSetup state={state} dispatch={() => undefined} />)
+    expect(html).toContain('House Rummy')
+    expect(html).toContain('Starter games')
+    expect(html).toContain('Mexican Train')
+    expect(html).toContain('aria-label="Delete House Rummy"')
+  })
+
+  it('starts a preset as a generic game', () => {
+    const state = seated('Ana', 'Bram')
+    const preset = starterByName('Golf')!
+    run(state, A.startGame(state, genericTemplate(preset.config), state.player_order, preset.config))
+    const game = state.active_game!
+    expect(game.template_id).toBe('generic')
+    expect(game.title).toBe('Golf')
+    const html = renderToStaticMarkup(<LedgerBoard state={state} game={game} dispatch={() => undefined} />)
+    expect(html).toContain('Lowest total wins')
+    expect(html).toContain('All 9 rounds are on the sheet.')
   })
 })
 

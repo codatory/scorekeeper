@@ -1,0 +1,80 @@
+{
+  "name": "preset_upsert_lww",
+  "description": "Saved presets are room state, shared by every peer: PRESET_UPSERT claims preset:<name> by ULID, so a stale flush cannot resurrect a configuration a newer save replaced, and two names never share a slot. The config is opaque, exactly as GAME_STARTED's is.",
+  "initial_state": null,
+  "events": [
+    {
+      "event_id": "01JPRESET0000000000000000002",
+      "room_code": "K7M9",
+      "seq": 1,
+      "actor_id": "cli_a",
+      "type": "PRESET_UPSERT",
+      "payload": {
+        "name": "house_rummy",
+        "engine": "round_ledger",
+        "config": { "scoring_mode": "round_ledger", "win_condition": "highest", "round_count": 7 }
+      }
+    },
+    {
+      "event_id": "01JPRESET0000000000000000001",
+      "room_code": "K7M9",
+      "seq": 2,
+      "actor_id": "cli_b",
+      "type": "PRESET_UPSERT",
+      "payload": {
+        "name": "house_rummy",
+        "engine": "round_ledger",
+        "config": { "scoring_mode": "round_ledger", "round_count": 3 }
+      }
+    },
+    {
+      "event_id": "01JPRESET0000000000000000003",
+      "room_code": "K7M9",
+      "seq": 3,
+      "actor_id": "cli_a",
+      "type": "PRESET_UPSERT",
+      "payload": {
+        "name": "house_rummy",
+        "engine": "round_ledger",
+        "config": { "scoring_mode": "round_ledger", "win_condition": "lowest", "round_count": 9 }
+      }
+    },
+    {
+      "event_id": "01JPRESET0000000000000000004",
+      "room_code": "K7M9",
+      "seq": 4,
+      "actor_id": "cli_b",
+      "type": "PRESET_UPSERT",
+      "payload": {
+        "name": "boss_night",
+        "engine": "live_counter",
+        "config": { "scoring_mode": "live_counter", "boss_pool": true, "starting_life": 120 }
+      }
+    }
+  ],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {},
+    "player_order": [],
+    "evening_ledger": {},
+    "completed_games": [],
+    "presets": {
+      "house_rummy": {
+        "name": "house_rummy",
+        "engine": "round_ledger",
+        "config": { "scoring_mode": "round_ledger", "win_condition": "lowest", "round_count": 9 }
+      },
+      "boss_night": {
+        "name": "boss_night",
+        "engine": "live_counter",
+        "config": { "scoring_mode": "live_counter", "boss_pool": true, "starting_life": 120 }
+      }
+    },
+    "active_game": null,
+    "lww": {
+      "preset:house_rummy": "01JPRESET0000000000000000003",
+      "preset:boss_night": "01JPRESET0000000000000000004"
+    }
+  }
+}

@@ -35,6 +35,8 @@ export const EventTypes = {
   RoundFieldSet: 'ROUND_FIELD_SET',
   RoundStateSet: 'ROUND_STATE_SET',
   GameFinished: 'GAME_FINISHED',
+  PresetUpsert: 'PRESET_UPSERT',
+  PresetDelete: 'PRESET_DELETE',
 } as const
 
 export type EventType = (typeof EventTypes)[keyof typeof EventTypes]
@@ -115,6 +117,17 @@ export interface ActiveGame {
 }
 
 /**
+ * A saved configuration of the configurable game, kept in room state so every
+ * peer sees the same house rules. It evaporates with the room: no profile, no
+ * history across nights. The config is opaque, exactly as ActiveGame.config is.
+ */
+export interface GamePreset {
+  name: string
+  engine: EngineKind
+  config: Record<string, unknown>
+}
+
+/**
  * Canonical state. Every map and array is always non-null so the serialised form
  * never drifts between {} and null across the two implementations.
  */
@@ -125,6 +138,7 @@ export interface RoomState {
   player_order: string[]
   evening_ledger: Record<string, EveningStats>
   completed_games: CompletedGame[]
+  presets: Record<string, GamePreset>
   active_game: ActiveGame | null
   /** field path -> winning event_id, for last-write-wins conflict resolution. */
   lww: Record<string, string>
@@ -138,6 +152,7 @@ export function newRoomState(roomCode: string): RoomState {
     player_order: [],
     evening_ledger: {},
     completed_games: [],
+    presets: {},
     active_game: null,
     lww: {},
   }

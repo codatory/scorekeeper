@@ -94,6 +94,7 @@ Room-scope selectors (`eveningStandings`, `nightRecap`) stay in
 
 | Template | Engine | Elements |
 | --- | --- | --- |
+| Custom game | any of the four | derived from its config by `genericUses` |
 | Oh Hell! | `bid_and_trick` | wagering, progression, formula, hook, zero_bid, dealer, win |
 | Spades | `bid_and_trick` | wagering, progression, formula, teams, dealer, win |
 | Round Ledger | `round_ledger` | win, rounds |
@@ -284,6 +285,52 @@ no team semantics yet — two-headed giant needs a shared life total, a differen
 track shape — so the setup form does not offer it rather than scoring one
 member's taps for both.
 
+## The Phase 3 pass (the configurable game and presets)
+
+**Two functions own the generic config.** `genericConfig(raw)` sanitizes what the
+form produced into what gets stored: a key that does not apply is *absent*, not
+false, because the derived rules read presence. A stray `game_over_at` would end a
+game nobody asked to end; a stray `teams` array would turn a solo grid into
+partnerships. `genericUses(config)` reads that config back into an `ElementUse[]`,
+and `elementsFor` calls it for `template_id === 'generic'` — so an older precached
+shell joining a newer room still interprets the game from canonical state alone.
+Sanitizing is idempotent, which `generic.test.ts` pins for every starter preset.
+
+**The guardrail reads the raw form, not the sanitized config.** Sanitizing drops a
+rule that does not apply to the chosen mode, so a host who toggles "shoot the moon"
+on a category tally would otherwise watch it silently do nothing. `genericProblem`
+explains the combination and disables Start; nothing is coerced. Team life totals
+are refused with a reason (a shared life pool needs its own track shape).
+
+**Presets are canonical room state.** `RoomState.Presets` plus `PRESET_UPSERT` and
+`PRESET_DELETE`, in both reducers, the protocol allow-list, the fixture coverage
+list and the outbox's barrier set. A delete claims the same LWW slot an upsert
+does, so a stale save flushed afterwards cannot resurrect a preset; a genuinely
+newer save can. Bounds: a usable name (non-empty, no prototype member, no `:`), a
+catalog engine, an object config, and at most 50 presets — the 51st is refused
+explicitly, while updating an existing preset at the cap is still allowed. The
+config itself is bounded by the 64 KiB frame limit, exactly as `GAME_STARTED`'s is;
+a second size rule would be a second place for the two reducers to disagree.
+
+**Fixture migration.** Every state in the corpus gained `"presets": {}` (26 states
+across 19 files). Three fixtures are new: `preset_upsert_lww`,
+`preset_delete_stale_upsert`, `preset_limits_rejected`.
+
+**The starter pack is data, not state.** `templates/presets.ts` ships twelve games
+as generic configs. Hearts and Wingspan are pinned to score *identically* to the
+code templates on the same event script, through the real reducer, in one room so
+the player ids match. Oh Hell, Yahtzee and Spades stay code templates: two-phase
+rounds, the fixed thirteen-category sheet and the partnership bag fold are real
+engine logic, not toggles.
+
+**Export/import** (`lib/presetFile.ts`) is a versioned JSON file. Import validates
+the whole file before dispatching any of it — a half-applied import would leave the
+table arguing about which rules are in — and its name rule mirrors the reducer's
+(`Object.hasOwn(Object.prototype, name)` is exactly the forbidden set).
+
+The e2e gained a leg: save a preset on one phone, see it on the other and the TV,
+export it, create a fresh room, import it, start it and score a cell.
+
 ## Two readings of "out"
 
 `isOut(row)` (the board badge) only badges a track the game actually tracks.
@@ -399,9 +446,9 @@ The seams the roadmap's phases need now exist, and none of them is stubbed:
   the entity key in the existing score maps, so no new score-write shape was
   needed. The one canonical addition is the archived composition on
   `CompletedGame` (see below). Spades, Euchre and Team Ledger compose it.
-- **Phase 3 (Generic)** — the setup form is already driven entirely by the
-  composition, so a toggle screen is a template whose `ElementUse` list is
-  edited at runtime, plus preset save/export in room state.
+- **Phase 3 (Generic)** — landed. `elements/generic.ts` derives the composition
+  from the config, `elementsFor` recovers it on any peer, and presets are
+  canonical room state (`PRESET_UPSERT`/`PRESET_DELETE`). See below.
 - **Phase 4 (bank)** — a new `bank` element with its own events; side pots and
   settlement are derived, and the odd-chip rule reads `dealer`.
 - **Phase 5 (timers)** — a new `timer` element; `initialPhase`/`preview` show the

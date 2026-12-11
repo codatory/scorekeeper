@@ -151,4 +151,15 @@ describe('normalizeState', () => {
       { id: 't_north', name: 'North', color: 'navy', members: [] },
     ])
   })
+
+  it('drops a nil preset rather than materialising a phantom one', () => {
+    const raw = JSON.parse(`{
+      "presets": { "gone": null, "golf": { "name": "golf", "engine": "round_ledger", "config": null } }
+    }`) as RoomState
+
+    const got = normalizeState(raw)
+
+    expect(Object.keys(got.presets)).toEqual(['golf'])
+    expect(got.presets.golf.config).toEqual({})
+  })
 })

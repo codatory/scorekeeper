@@ -59,6 +59,7 @@
       "p_cy": { "wins": 0, "losses": 0, "draws": 0, "games_played": 0 }
     },
     "completed_games": [],
+    "presets": {},
     "active_game": null,
     "lww": {
       "player:p_ana:name": "01J0M9VBVD5VP1TWHTF4QP2QD4",

@@ -19,6 +19,7 @@ import {
   RoundPhase,
   RoomState,
   ScoreEvent,
+  type EngineKind,
 } from '../domain/types'
 import { ENGINE_SCORING, elementById, hasElement, initialPhaseFor } from '../elements'
 import { nextDealerIndex } from '../elements/dealer'
@@ -230,10 +231,13 @@ function dealerSkips(game: ActiveGame): ReadonlySet<string> {
   if (game.engine === Engines.LiveCounter) return outSeats(game)
   const scoring = elementById(ENGINE_SCORING[game.engine])
   const scores = scoring?.scores?.(game) ?? {}
-  return eliminatedByScore(
+  const out = eliminatedByScore(
     Object.entries(scores).map(([player_id, value]) => ({ player_id, value })),
     game.config,
   )
+  // A team game eliminates the partnership, so every member sits out the deal.
+  // expandWinners passes a player id through unchanged.
+  return new Set(expandWinners(game, [...out]))
 }
 
 export function nextRound(game: ActiveGame): Action {
@@ -391,4 +395,19 @@ export function setTrack(state: RoomState, game: ActiveGame, playerID: string, t
     previous,
     `${nameOf(state, playerID)} ${track}`,
   )
+}
+
+// --- presets --------------------------------------------------------------
+
+/**
+ * Saving a preset is structural: it changes what the room offers, not the game
+ * on the table, so it clears the undo stack like a new game does. The config is
+ * stored opaquely -- every rule in it is derived, on every peer.
+ */
+export function savePreset(name: string, engine: EngineKind, config: Record<string, unknown>): Action {
+  return action(EventTypes.PresetUpsert, { name, engine, config }, `Saved ${name}`, null)
+}
+
+export function deletePreset(name: string): Action {
+  return action(EventTypes.PresetDelete, { name }, `Deleted ${name}`, null)
 }

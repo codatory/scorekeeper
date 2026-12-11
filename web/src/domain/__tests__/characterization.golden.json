@@ -1,4 +1,462 @@
 {
+  "generic": {
+    "2": {
+      "config": {
+        "round_count": 0,
+        "round_labels": "",
+        "delta_entry": true,
+        "win_condition": "highest",
+        "target_score": 500
+      },
+      "result": {
+        "winners": [
+          "p_bram"
+        ],
+        "final_scores": {
+          "p_ana": 65,
+          "p_bram": 69
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "generic",
+          "title": "Custom game",
+          "winners": [
+            "p_bram"
+          ],
+          "final_scores": {
+            "p_ana": 65,
+            "p_bram": 69
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              }
+            ],
+            "total": 65,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_bram",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              }
+            ],
+            "total": 69,
+            "bonus": 0
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_bram"
+          ],
+          "tied": false,
+          "value": 69
+        },
+        "win_condition": "highest",
+        "target": 500,
+        "bonus": {},
+        "bonus_active": false,
+        "bonus_note": null
+      }
+    },
+    "4": {
+      "config": {
+        "round_count": 0,
+        "round_labels": "",
+        "delta_entry": true,
+        "win_condition": "highest",
+        "target_score": 500
+      },
+      "result": {
+        "winners": [
+          "p_dov"
+        ],
+        "final_scores": {
+          "p_ana": 65,
+          "p_bram": 69,
+          "p_cyd": 78,
+          "p_dov": 87
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "generic",
+          "title": "Custom game",
+          "winners": [
+            "p_dov"
+          ],
+          "final_scores": {
+            "p_ana": 65,
+            "p_bram": 69,
+            "p_cyd": 78,
+            "p_dov": 87
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              }
+            ],
+            "total": 65,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_bram",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              }
+            ],
+            "total": 69,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_cyd",
+            "cells": [
+              {
+                "round": 1,
+                "value": 16
+              },
+              {
+                "round": 2,
+                "value": 26
+              },
+              {
+                "round": 3,
+                "value": 36
+              }
+            ],
+            "total": 78,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_dov",
+            "cells": [
+              {
+                "round": 1,
+                "value": 19
+              },
+              {
+                "round": 2,
+                "value": 29
+              },
+              {
+                "round": 3,
+                "value": 39
+              }
+            ],
+            "total": 87,
+            "bonus": 0
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_dov"
+          ],
+          "tied": false,
+          "value": 87
+        },
+        "win_condition": "highest",
+        "target": 500,
+        "bonus": {},
+        "bonus_active": false,
+        "bonus_note": null
+      }
+    },
+    "5": {
+      "config": {
+        "round_count": 0,
+        "round_labels": "",
+        "delta_entry": true,
+        "win_condition": "highest",
+        "target_score": 500
+      },
+      "result": {
+        "winners": [
+          "p_eli"
+        ],
+        "final_scores": {
+          "p_ana": 65,
+          "p_bram": 69,
+          "p_cyd": 78,
+          "p_dov": 87,
+          "p_eli": 96
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "generic",
+          "title": "Custom game",
+          "winners": [
+            "p_eli"
+          ],
+          "final_scores": {
+            "p_ana": 65,
+            "p_bram": 69,
+            "p_cyd": 78,
+            "p_dov": 87,
+            "p_eli": 96
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_eli": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "rounds": [
+          1,
+          2,
+          3
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "cells": [
+              {
+                "round": 1,
+                "value": 10
+              },
+              {
+                "round": 2,
+                "value": 25
+              },
+              {
+                "round": 3,
+                "value": 30
+              }
+            ],
+            "total": 65,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_bram",
+            "cells": [
+              {
+                "round": 1,
+                "value": 13
+              },
+              {
+                "round": 2,
+                "value": 23
+              },
+              {
+                "round": 3,
+                "value": 33
+              }
+            ],
+            "total": 69,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_cyd",
+            "cells": [
+              {
+                "round": 1,
+                "value": 16
+              },
+              {
+                "round": 2,
+                "value": 26
+              },
+              {
+                "round": 3,
+                "value": 36
+              }
+            ],
+            "total": 78,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_dov",
+            "cells": [
+              {
+                "round": 1,
+                "value": 19
+              },
+              {
+                "round": 2,
+                "value": 29
+              },
+              {
+                "round": 3,
+                "value": 39
+              }
+            ],
+            "total": 87,
+            "bonus": 0
+          },
+          {
+            "player_id": "p_eli",
+            "cells": [
+              {
+                "round": 1,
+                "value": 22
+              },
+              {
+                "round": 2,
+                "value": 32
+              },
+              {
+                "round": 3,
+                "value": 42
+              }
+            ],
+            "total": 96,
+            "bonus": 0
+          }
+        ],
+        "leader": {
+          "player_ids": [
+            "p_eli"
+          ],
+          "tied": false,
+          "value": 96
+        },
+        "win_condition": "highest",
+        "target": 500,
+        "bonus": {},
+        "bonus_active": false,
+        "bonus_note": null
+      }
+    }
+  },
   "oh_hell": {
     "2": {
       "config": {

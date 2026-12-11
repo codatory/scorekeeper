@@ -49,6 +49,15 @@ export function normalizeState(state: RoomState): RoomState {
   state.player_order ??= []
   state.evening_ledger ??= {}
   state.completed_games ??= []
+  state.presets ??= {}
+  for (const [name, preset] of Object.entries(state.presets)) {
+    if (preset == null) {
+      // Go drops a nil entry rather than materialising a phantom preset.
+      delete state.presets[name]
+      continue
+    }
+    preset.config ??= {}
+  }
   state.lww ??= {}
   for (const [id, pl] of Object.entries(state.roster)) {
     if (pl == null) {

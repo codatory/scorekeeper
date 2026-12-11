@@ -73,6 +73,16 @@ interface GameFinishedPayload {
   teams?: unknown
 }
 
+interface PresetUpsertPayload {
+  name?: string
+  engine?: string
+  config?: unknown
+}
+
+interface PresetDeletePayload {
+  name?: string
+}
+
 /**
  * Largest bid/trick value both a JS number and a Go int hold exactly. Mirrors the
  * math.MaxInt32 bound in reduce.go: it is a representability limit, not a game
@@ -159,6 +169,12 @@ export function applyEvent(state: RoomState, event: ScoreEvent): void {
       return
     case EventTypes.GameFinished:
       applyGameFinished(state, event)
+      return
+    case EventTypes.PresetUpsert:
+      applyPresetUpsert(state, event)
+      return
+    case EventTypes.PresetDelete:
+      applyPresetDelete(state, event)
       return
     default:
       throw new Error(`domain: unknown event type: ${JSON.stringify(event.type)}`)
@@ -657,7 +673,7 @@ function engineOrDefault(engine: string | undefined): EngineKind {
   for (const known of Object.values(Engines)) {
     if (known === value) return known
   }
-  throw new Error(`domain: GAME_STARTED unknown engine ${JSON.stringify(engine)}`)
+  throw new Error(`domain: unknown engine ${JSON.stringify(engine)}`)
 }
 
 /**
@@ -666,4 +682,49 @@ function engineOrDefault(engine: string | undefined): EngineKind {
  */
 function finishedGame(state: RoomState, gameID: string): boolean {
   return state.completed_games.some((cg) => cg.game_id === gameID)
+}
+
+/**
+ * Bounds a room's saved house rules, mirroring maxPresets in reduce.go. The list
+ * is a night's working set, not a library: presets evaporate with the room, and
+ * an unbounded map would grow every snapshot.
+ */
+const MAX_PRESETS = 50
+
+/** Go decodes the config into map[string]any, so anything but an object fails. */
+function presetConfig(raw: unknown): Record<string, unknown> {
+  if (raw === undefined || raw === null) return {}
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new Error('domain: PRESET_UPSERT config wants an object')
+  }
+  return raw as Record<string, unknown>
+}
+
+function applyPresetUpsert(state: RoomState, event: ScoreEvent): void {
+  const p = payload<PresetUpsertPayload>(event)
+  const name = p.name
+  // A preset name is a map key and an LWW path component, so it is held to the
+  // same rule as a player id.
+  if (typeof name !== 'string' || name === '' || forbiddenKey(name)) {
+    throw new Error(`domain: PRESET_UPSERT invalid preset name ${JSON.stringify(name)}`)
+  }
+  const engine = engineOrDefault(p.engine)
+  if (!Object.hasOwn(state.presets, name) && Object.keys(state.presets).length >= MAX_PRESETS) {
+    throw new Error(`domain: PRESET_UPSERT a room holds at most ${MAX_PRESETS} presets`)
+  }
+  const config = presetConfig(p.config)
+  if (!claimLWW(state, `preset:${name}`, event.event_id)) return
+  state.presets[name] = { name, engine, config }
+}
+
+function applyPresetDelete(state: RoomState, event: ScoreEvent): void {
+  const p = payload<PresetDeletePayload>(event)
+  const name = p.name
+  if (typeof name !== 'string' || name === '' || forbiddenKey(name)) {
+    throw new Error(`domain: PRESET_DELETE invalid preset name ${JSON.stringify(name)}`)
+  }
+  // The delete claims the same slot an upsert does, so a stale save flushed
+  // afterwards cannot resurrect the preset. A genuinely newer save can.
+  if (!claimLWW(state, `preset:${name}`, event.event_id)) return
+  delete state.presets[name]
 }

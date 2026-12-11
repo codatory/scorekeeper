@@ -9,7 +9,20 @@
 // rule an element interprets is derived view state.
 
 import type { ActiveGame, EngineKind } from '../domain/types'
-import { composeDefaults, composeOptions, elementById, ENGINE_DEFAULTS, type ElementUse } from '../elements'
+import {
+  composeDefaults,
+  composeOptions,
+  elementById,
+  ENGINE_DEFAULTS,
+  type ElementUse,
+} from '../elements'
+import {
+  GENERIC_ID,
+  genericConfig,
+  genericEngine,
+  genericTitleOf,
+  genericUses,
+} from '../elements/generic'
 import { categoriesOption, agesOption } from '../elements/categories'
 import { deathDirectionOption, deathThresholdOption } from '../elements/elimination'
 import { scoringPresetOption, teamScoringPresetOption, zeroBidBonusOption } from '../elements/formula'
@@ -288,7 +301,23 @@ export const FREEFORM: GameTemplate = defineTemplate({
   ],
 })
 
+/**
+ * The configurable game. Its composition is not fixed: the toggles in its config
+ * select the elements, so `genericTemplate` builds the runtime template and
+ * `elementsFor` recovers the same composition from canonical state on any peer.
+ * The declaration here is the default composition, which is what the setup screen
+ * starts from.
+ */
+export const GENERIC: GameTemplate = defineTemplate({
+  id: GENERIC_ID,
+  title: 'Custom game',
+  engine: 'round_ledger',
+  blurb: 'Build it from toggles: scoring mode, teams, dealer, elimination, house rules.',
+  elements: genericUses(genericConfig({})),
+})
+
 export const TEMPLATES: readonly GameTemplate[] = [
+  GENERIC,
   OHHELL,
   SPADES,
   GENERIC_ROUND_LEDGER,
@@ -309,6 +338,19 @@ export function templateById(id: string): GameTemplate | undefined {
   return TEMPLATES.find((t) => t.id === id)
 }
 
+/** The runtime template a generic config resolves to: engine, title and form. */
+export function genericTemplate(config: Record<string, unknown>): GameTemplate {
+  const elements = genericUses(config)
+  return {
+    id: GENERIC_ID,
+    title: genericTitleOf(config),
+    engine: genericEngine(config),
+    blurb: GENERIC.blurb,
+    elements,
+    options: composeOptions(elements),
+  }
+}
+
 /** The config object a new GAME_STARTED carries for this template. */
 export function configDefaults(template: GameTemplate, playerCount: number): Record<string, unknown> {
   return composeDefaults(template.elements, template.options, playerCount)
@@ -321,6 +363,9 @@ export function configDefaults(template: GameTemplate, playerCount: number): Rec
  * engine's own element set is the fallback. Canonical state alone is enough.
  */
 export function elementsFor(game: ActiveGame): readonly ElementUse[] {
+  // A configurable game's composition lives in its config, so canonical state
+  // alone is enough to interpret it -- including on an older precached shell.
+  if (game.template_id === GENERIC_ID) return genericUses(game.config)
   const template = templateById(game.template_id)
   if (template) return template.elements
   return ENGINE_DEFAULTS[game.engine] ?? []

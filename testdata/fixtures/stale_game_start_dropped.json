@@ -14,6 +14,7 @@
       "p_bram": { "wins": 0, "losses": 0, "draws": 0, "games_played": 0 }
     },
     "completed_games": [],
+    "presets": {},
     "active_game": {
       "game_id": "g_mtg_02",
       "template_id": "mtg_commander",
@@ -62,6 +63,7 @@
       "p_bram": { "wins": 0, "losses": 0, "draws": 0, "games_played": 0 }
     },
     "completed_games": [],
+    "presets": {},
     "active_game": {
       "game_id": "g_mtg_02",
       "template_id": "mtg_commander",

@@ -12,6 +12,7 @@
       "p_ana": { "wins": 0, "losses": 0, "draws": 0, "games_played": 0 }
     },
     "completed_games": [],
+    "presets": {},
     "active_game": {
       "game_id": "g_union_01",
       "template_id": "generic_round_ledger",
@@ -63,6 +64,7 @@
         "teams": []
       }
     ],
+    "presets": {},
     "active_game": null,
     "lww": {
       "game:g_union_01:start": "01JUNION000000000000000001",

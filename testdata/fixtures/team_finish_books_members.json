@@ -125,6 +125,7 @@
         ]
       }
     ],
+    "presets": {},
     "active_game": null,
     "lww": {
       "player:p_ana:name": "01JTEAM0000000000000000001",

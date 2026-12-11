@@ -24,6 +24,7 @@
         "teams": []
       }
     ],
+    "presets": {},
     "active_game": {
       "game_id": "g_yahtzee_01",
       "template_id": "yahtzee",
@@ -138,6 +139,7 @@
         "teams": []
       }
     ],
+    "presets": {},
     "active_game": null,
     "lww": {
       "game:g_ohhell_00:start": "01J0BFCP54QGG1Y6G6115HP2SJ",

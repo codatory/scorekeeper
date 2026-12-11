@@ -18,7 +18,9 @@ import { IDBPersistence } from '../src/sync/idb'
 import { MemoryPersistence } from '../src/sync/persistence'
 import { SyncClient } from '../src/sync/sync'
 import { RoomState, generateRoomCode } from '../src/domain/types'
-import { OHHELL, MTG_COMMANDER } from '../src/templates'
+import { OHHELL, MTG_COMMANDER, genericTemplate } from '../src/templates'
+import { starterByName } from '../src/templates/presets'
+import { parsePresetFile, presetFileJson, presetFileProblem } from '../src/lib/presetFile'
 import { CREATE_ROOM_ENDPOINT, HEALTH_ENDPOINT, WS_ENDPOINT } from '../src/lib/api'
 import * as A from '../src/state/actions'
 import type { Action } from '../src/state/actions'
@@ -504,6 +506,51 @@ async function main(): Promise<void> {
       state(promoted).active_game?.rounds[0]?.bids[state(promoted).player_order[0]] === 2,
     )
     check('the promoted client left nothing queued', promoted.client.pendingCount === 0)
+
+    // --- a saved preset is room state, and a file moves it to another night --
+    // The host saves a house-rules game; every peer sees it; a fresh room imports
+    // the exported file and plays it. Presets evaporate with the room, so the
+    // file is the only thing that crosses nights.
+    const golf = starterByName('Golf')!
+    act(ana, A.savePreset(golf.name, golf.engine, golf.config))
+    await until('the preset to reach the other phone', () => state(bram).presets[golf.name] != null)
+    check(
+      'a preset saved on one phone is room state on every peer',
+      state(bram).presets[golf.name]?.config.round_count === 9 && state(tv).presets[golf.name] != null,
+    )
+
+    const exported = presetFileJson([state(ana).presets[golf.name]])
+    check('the exported file is importable', presetFileProblem(exported) === null, presetFileProblem(exported) ?? '')
+    const imported = parsePresetFile(exported)
+
+    const freshCode = await createRoom('Next night')
+    const host = await peer(freshCode, 'cli_host')
+    const guest = await peer(freshCode, 'cli_guest')
+    act(host, A.addPlayer(state(host), 'Ana'))
+    act(host, A.addPlayer(state(host), 'Bram'))
+    await until('the fresh roster to settle', () => state(guest).player_order.length === 2)
+    for (const preset of imported) act(host, A.savePreset(preset.name, preset.engine, preset.config))
+    await until('the imported preset to reach the guest', () => state(guest).presets[golf.name] != null)
+
+    const freshIds = state(host).player_order
+    act(host, A.startGame(state(host), genericTemplate(imported[0].config), freshIds, imported[0].config))
+    await until('the imported game to start on both phones', () => state(guest).active_game?.title === golf.name)
+    const importedGame = state(host).active_game!
+    act(host, A.setCell(state(host), importedGame, freshIds[0], 1, 4))
+    await until(
+      'the imported game to score on both phones',
+      () => state(guest).active_game?.rounds[0]?.scores[freshIds[0]] === 4,
+    )
+    check(
+      'a wiped room plays the imported preset',
+      state(guest).active_game?.template_id === 'generic' &&
+        state(guest).active_game?.config.win_condition === 'lowest' &&
+        state(guest).active_game?.rounds[0]?.scores[freshIds[0]] === 4,
+    )
+    check('no peer reported a protocol error during the preset round', host.errors.length + guest.errors.length === 0, [
+      ...host.errors,
+      ...guest.errors,
+    ].join('; '))
 
     // Wrong door: the join gate under enumeration. Two misses get the plain
     // error; the third draws a hashcash challenge, and a client that keeps
