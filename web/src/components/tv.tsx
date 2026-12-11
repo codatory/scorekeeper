@@ -4,7 +4,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { RoomState } from '../domain/types'
-import { rosterColor, rosterName } from './roster'
+import { entityColor, entityName } from './roster'
 import { PlayerToken } from './ui'
 import { cx } from '../lib/cx'
 
@@ -15,19 +15,22 @@ import { cx } from '../lib/cx'
  */
 export function TvPlayer({
   state,
+  config = {},
   id,
   size = 'text-2xl',
   children,
 }: {
   state: RoomState
+  /** The game's config, when the seat might be one the table owns rather than a person. */
+  config?: Record<string, unknown>
   id: string
   size?: string
   children?: ReactNode
 }) {
   return (
     <span className="flex items-center gap-3">
-      <PlayerToken name={rosterName(state, id)} color={rosterColor(state, id)} large />
-      <span className={cx('truncate', size)}>{rosterName(state, id)}</span>
+      <PlayerToken name={entityName(state, config, id)} color={entityColor(state, config, id)} large />
+      <span className={cx('truncate', size)}>{entityName(state, config, id)}</span>
       {children}
     </span>
   )

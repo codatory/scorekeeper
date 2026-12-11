@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { liveCounterView, storedTrack } from '../../elements/tracks'
+import { clampTrackValue, liveCounterView, storedTrack } from '../../elements/tracks'
 import { bumpTrack, setTrack } from '../../state/actions'
 import { NumberSheet } from '../NumberSheet'
-import { rosterName } from '../roster'
+import { entityName } from '../roster'
 import { TrackTile, trackLabel } from '../elements/Tracks'
 import type { BoardProps } from './types'
 
 /**
  * Live counters. A thin shell over the track tile the television shares; the
- * shell owns only the entry sheet and the first-tap rule.
+ * shell owns only the entry sheet, the first-tap rule and the game's bounds.
  */
 export function CounterBoard({ state, game, dispatch, readOnly }: BoardProps) {
   const view = liveCounterView(game)
@@ -21,13 +21,20 @@ export function CounterBoard({ state, game, dispatch, readOnly }: BoardProps) {
    * derived view supplies. A delta must therefore become an absolute write until
    * the track has a value of its own, or the first tap would take a player from
    * 40 to -3 instead of 37.
+   *
+   * The floor and ceiling are enforced here, where a tap becomes an event: the
+   * reducer keeps summing deltas so concurrent offline taps still commute.
    */
   const bump = (player: string, track: string, delta: number) => {
+    const current = valueOf(player, track)
+    const target = clampTrackValue(game.config, track, current + delta)
     if (storedTrack(game, player, track) === undefined) {
-      dispatch(setTrack(state, game, player, track, valueOf(player, track) + delta))
+      dispatch(setTrack(state, game, player, track, target))
       return
     }
-    dispatch(bumpTrack(state, player, track, delta))
+    const adjusted = target - current
+    if (adjusted === 0) return
+    dispatch(bumpTrack(state, player, track, adjusted))
   }
 
   return (
@@ -36,6 +43,7 @@ export function CounterBoard({ state, game, dispatch, readOnly }: BoardProps) {
         <TrackTile
           key={row.player_id}
           state={state}
+          config={game.config}
           row={row}
           readOnly={readOnly}
           onBump={bump}
@@ -45,10 +53,14 @@ export function CounterBoard({ state, game, dispatch, readOnly }: BoardProps) {
 
       {editing ? (
         <NumberSheet
-          title={`${rosterName(state, editing.player)} \u2014 ${trackLabel(editing.track)}`}
+          title={`${entityName(state, game.config, editing.player)} \u2014 ${trackLabel(editing.track)}`}
           value={valueOf(editing.player, editing.track)}
           onDismiss={() => setEditing(null)}
-          onSave={(value) => dispatch(setTrack(state, game, editing.player, editing.track, value))}
+          onSave={(value) =>
+            dispatch(
+              setTrack(state, game, editing.player, editing.track, clampTrackValue(game.config, editing.track, value)),
+            )
+          }
         />
       ) : null}
     </div>

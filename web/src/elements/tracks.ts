@@ -9,7 +9,7 @@ import type { ActiveGame } from '../domain/types'
 import { numberOf } from './config'
 import { own, ownNumber } from '../lib/own'
 import type { Element } from './index'
-import { numberOption, toggleOption } from './options'
+import { numberOption, textOption, toggleOption } from './options'
 
 /**
  * The track names this element defines. The elimination element reads them to
@@ -35,6 +35,27 @@ export interface CounterRow {
 export interface CounterView {
   tracks: string[]
   rows: CounterRow[]
+}
+
+/**
+ * A seat owned by the table rather than by a person: the co-op boss pool is one
+ * counter everybody hits. It is declared in config, so it needs no roster row
+ * and no canonical state -- the reducer already accepts any entity id.
+ */
+export interface TableSeat {
+  id: string
+  name: string
+  color: string
+}
+
+/** Fixed, so a synced config and a local one name the same seat. */
+export const BOSS_SEAT_ID = 'table_boss'
+
+export function bossSeatOf(config: Record<string, unknown>): TableSeat | null {
+  if (config.boss_pool !== true) return null
+  const raw = config.boss_name
+  const name = typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : 'Boss'
+  return { id: BOSS_SEAT_ID, name, color: 'burgundy' }
 }
 
 /**
@@ -73,7 +94,12 @@ export function liveCounterView(game: ActiveGame): CounterView {
   if (game.config.poison === true) tracks.add(POISON_TRACK)
   const ordered = [...tracks]
 
-  const rows = game.participants.map((playerID) => {
+  // A boss pool is one shared counter: the table seat is the only row, and the
+  // humans are credited together when it dies.
+  const boss = bossSeatOf(game.config)
+  const rowIds = boss !== null ? [boss.id] : game.participants
+
+  const rows = rowIds.map((playerID) => {
     const tapped = game.counters[playerID] ?? {}
     const tracksOut: CounterCell[] = ordered.map((name) => {
       const tappedValue = ownNumber(tapped, name)
@@ -93,10 +119,48 @@ export function trackValue(row: CounterRow, name: string): number | null {
 }
 
 /**
- * The damage jumps a Commander table actually reaches for. A parameter of the
- * counter, not a property of one game: roadmap Phase 1 makes it configurable.
+ * The damage jumps a Commander table actually reaches for, and the default for
+ * any other counter. A parameter of the counter, not a property of one game.
  */
 export const QUICK_DELTAS = [-10, -5, -3, -1, 1, 5]
+
+/** A jump button holds three digits; a burst of taps is bounded by the count. */
+const MAX_QUICK_DELTA = 999
+const MAX_QUICK_DELTAS = 12
+
+/**
+ * The tap amounts this game offers. An absent or blank list keeps the Commander
+ * defaults rather than leaving the tile with no way to subtract.
+ */
+export function quickDeltasOf(config: Record<string, unknown>): number[] {
+  const raw = config.quick_deltas
+  const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : []
+  const out: number[] = []
+  for (const entry of list) {
+    const parsed = numberOf(entry)
+    if (parsed === null) continue
+    const delta = Math.trunc(parsed)
+    if (delta === 0 || Math.abs(delta) > MAX_QUICK_DELTA || out.includes(delta)) continue
+    out.push(delta)
+    if (out.length >= MAX_QUICK_DELTAS) break
+  }
+  return out.length > 0 ? out : [...QUICK_DELTAS]
+}
+
+/**
+ * The optional floor and ceiling of the primary counter. Enforced where a tap
+ * becomes an event, never in the reducer: a delta sum has to stay commutative,
+ * and a peer's out-of-bounds write must still fold safely.
+ */
+export function clampTrackValue(config: Record<string, unknown>, track: string, value: number): number {
+  if (track !== LIFE_TRACK || !Number.isFinite(value)) return value
+  const floor = numberOf(config.floor)
+  const ceiling = numberOf(config.ceiling)
+  let out = value
+  if (floor !== null) out = Math.max(floor, out)
+  if (ceiling !== null) out = Math.min(ceiling, out)
+  return out
+}
 
 /**
  * The value a track holds in canonical state, or undefined when nothing was
@@ -110,8 +174,8 @@ export function storedTrack(game: ActiveGame, playerID: string, track: string): 
     : undefined
 }
 
-export function startingLifeOption() {
-  return numberOption('starting_life', 'Starting life', 40, 1, 100)
+export function startingLifeOption(def = 40, min = 1, max = 100) {
+  return numberOption('starting_life', 'Starting life', def, min, max)
 }
 
 export function commanderDamageOption() {
@@ -122,14 +186,35 @@ export function poisonOption() {
   return toggleOption('poison', 'Track poison counters', true)
 }
 
+/** The tap amounts, for a game whose counter is not Commander life. */
+export function quickDeltasOption(def = QUICK_DELTAS.join(',')) {
+  return textOption('quick_deltas', 'Quick taps', def, 'Comma-separated, e.g. -5,-1,+1,+5.')
+}
+
+export function floorOption(def = 0) {
+  return numberOption('floor', 'Lowest value', def, -100000, 100000, 'Taps cannot take the counter below it.')
+}
+
+export function bossPoolOption() {
+  return toggleOption('boss_pool', 'One shared counter', false, 'The whole table hits the same pool; everyone wins when it dies.')
+}
+
+export function bossNameOption() {
+  return textOption('boss_name', 'Counter name', 'Boss')
+}
+
 export const tracks: Element = {
   id: 'tracks',
   options: [startingLifeOption(), commanderDamageOption(), poisonOption()],
   // A life game's final score is the life track. The elimination element decides
-  // who that score actually crowns.
+  // who that score actually crowns. A table seat is not a competitor: the boss's
+  // life is the table's progress, not a score anybody wins with.
   scores(game) {
+    const boss = bossSeatOf(game.config)
     return Object.fromEntries(
-      liveCounterView(game).rows.map((row) => [row.player_id, trackValue(row, LIFE_TRACK) ?? 0]),
+      liveCounterView(game)
+        .rows.filter((row) => row.player_id !== boss?.id)
+        .map((row) => [row.player_id, trackValue(row, LIFE_TRACK) ?? 0]),
     )
   },
 }

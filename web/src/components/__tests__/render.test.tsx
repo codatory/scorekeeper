@@ -2,7 +2,18 @@ import { describe, expect, it } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { applyEvent } from '../../domain/reduce'
 import { RoomState, newRoomState } from '../../domain/types'
-import { GENERIC_ROUND_LEDGER, HEARTS, MTG_COMMANDER, OHHELL, WINGSPAN, YAHTZEE, configDefaults } from '../../templates'
+import {
+  BOSS_POOL,
+  GENERIC_ROUND_LEDGER,
+  HEARTS,
+  LIFE_COUNTER,
+  MTG_COMMANDER,
+  OHHELL,
+  RACE_TO_TARGET,
+  WINGSPAN,
+  YAHTZEE,
+  configDefaults,
+} from '../../templates'
 import * as A from '../../state/actions'
 import { Home } from '../../pages/Home'
 import { CategoryBoard } from '../engines/CategoryBoard'
@@ -283,5 +294,54 @@ describe('the little contracts', () => {
     state.player_order.push('ghost')
     expect(() => renderToStaticMarkup(<RosterPanel state={state} dispatch={() => undefined} />)).not.toThrow()
     expect(() => renderToStaticMarkup(<GameSetup state={state} dispatch={() => undefined} />)).not.toThrow()
+  })
+})
+
+describe('the parameterized counter', () => {
+  it('offers the seat order the dealer chip will read', () => {
+    const state = seated('Ana Bo', 'Bram Cai', 'Cyd Dee')
+    const html = renderToStaticMarkup(<GameSetup state={state} dispatch={() => undefined} />)
+    expect(html).toContain('Seat order is the dealing order')
+    expect(html).toContain('aria-label="Move Ana Bo up a seat"')
+    expect(html).toContain('aria-label="Move Cyd Dee down a seat"')
+  })
+
+  it('seats the shared counter instead of the players in a boss pool', () => {
+    const state = seated('Ana', 'Bram')
+    run(state, A.startGame(state, BOSS_POOL, state.player_order))
+    const html = renderToStaticMarkup(
+      <CounterBoard state={state} game={state.active_game!} dispatch={() => undefined} />,
+    )
+    expect(html).toContain('Boss')
+    expect(html).toContain('100')
+    expect(html).not.toContain('Ana')
+  })
+
+  it('names the boss on the television too', () => {
+    const state = seated('Ana', 'Bram')
+    run(state, A.startGame(state, BOSS_POOL, state.player_order, { ...configDefaults(BOSS_POOL, 2), boss_name: 'Dragon' }))
+    const html = renderToStaticMarkup(<TracksTv state={state} game={state.active_game!} />)
+    expect(html).toContain('Dragon')
+    expect(html).not.toContain('Ana')
+  })
+
+  it('reads a reached target as reached, not as dead', () => {
+    const state = seated('Ana', 'Bram')
+    run(state, A.startGame(state, RACE_TO_TARGET, state.player_order))
+    const game = state.active_game!
+    run(state, A.setTrack(state, game, state.player_order[0], 'life', 100))
+    const html = renderToStaticMarkup(<CounterBoard state={state} game={game} dispatch={() => undefined} />)
+    expect(html).toContain('reached')
+    expect(html).toContain('text-brass')
+  })
+
+  it('offers the tap amounts the game declared', () => {
+    const state = seated('Ana', 'Bram')
+    run(state, A.startGame(state, LIFE_COUNTER, state.player_order, { ...configDefaults(LIFE_COUNTER, 2), quick_deltas: '-1,1' }))
+    const html = renderToStaticMarkup(
+      <CounterBoard state={state} game={state.active_game!} dispatch={() => undefined} />,
+    )
+    expect(html).toContain('20')
+    expect(html).not.toContain('\u221210')
   })
 })

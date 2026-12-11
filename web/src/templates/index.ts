@@ -11,12 +11,20 @@
 import type { ActiveGame, EngineKind } from '../domain/types'
 import { composeDefaults, composeOptions, elementById, ENGINE_DEFAULTS, type ElementUse } from '../elements'
 import { categoriesOption, agesOption } from '../elements/categories'
+import { deathDirectionOption, deathThresholdOption } from '../elements/elimination'
 import { scoringPresetOption, zeroBidBonusOption } from '../elements/formula'
 import { hookOption } from '../elements/hook'
 import { queenOfSpadesOption, shootTheMoonOption } from '../elements/moon'
 import type { TemplateOption } from '../elements/options'
 import { maxCardsOption, roundProgressionOption } from '../elements/progression'
 import { deltaEntryOption, roundCountOption, roundLabelsOption } from '../elements/rounds'
+import {
+  bossNameOption,
+  bossPoolOption,
+  floorOption,
+  quickDeltasOption,
+  startingLifeOption,
+} from '../elements/tracks'
 import { bonusAbove63Option } from '../elements/upperBonus'
 import { gameOverAtOption, winConditionOption, WIN_DIRECTIONS } from '../elements/win'
 
@@ -125,6 +133,65 @@ export const MTG_COMMANDER: GameTemplate = defineTemplate({
   elements: [{ id: 'tracks' }, { id: 'elimination' }, { id: 'win', options: [] }],
 })
 
+/**
+ * The parameterized counter Commander is a preset of: start value, tap amounts,
+ * a floor and a death threshold are config, so an HP game needs no screen.
+ */
+export const LIFE_COUNTER: GameTemplate = defineTemplate({
+  id: 'life_counter',
+  title: 'Life Counter',
+  engine: 'live_counter',
+  blurb: 'Any HP game. Pick a start value and tap damage — 20, 30, 50, your own.',
+  elements: [
+    { id: 'tracks', options: [startingLifeOption(20, 1, 999), quickDeltasOption(), floorOption()] },
+    { id: 'elimination', options: [] },
+    { id: 'win', options: [] },
+  ],
+})
+
+export const BOSS_POOL: GameTemplate = defineTemplate({
+  id: 'boss_pool',
+  title: 'Boss Pool',
+  engine: 'live_counter',
+  blurb: 'One shared counter the whole table hits. Everybody wins when it dies.',
+  elements: [
+    {
+      id: 'tracks',
+      options: [
+        bossPoolOption(),
+        bossNameOption(),
+        startingLifeOption(100, 1, 9999),
+        quickDeltasOption(),
+        floorOption(),
+      ],
+      defaults: { boss_pool: true },
+    },
+    { id: 'elimination', options: [] },
+    { id: 'win', options: [] },
+  ],
+})
+
+export const RACE_TO_TARGET: GameTemplate = defineTemplate({
+  id: 'race_to_target',
+  title: 'Race to Target',
+  engine: 'live_counter',
+  blurb: 'Count up; the first seat to reach the target wins. The death threshold, inverted.',
+  elements: [
+    {
+      id: 'tracks',
+      options: [
+        startingLifeOption(0, 0, 999),
+        deathThresholdOption(100, 1, 100000),
+        deathDirectionOption(),
+        quickDeltasOption('1,5,10'),
+      ],
+      defaults: { death_direction: 'at_or_above' },
+    },
+    { id: 'elimination', options: [] },
+    { id: 'win', options: [] },
+  ],
+})
+
 export const WINGSPAN: GameTemplate = defineTemplate({
   id: 'wingspan',
   title: 'Wingspan',
@@ -166,6 +233,9 @@ export const TEMPLATES: readonly GameTemplate[] = [
   HEARTS,
   YAHTZEE,
   MTG_COMMANDER,
+  LIFE_COUNTER,
+  BOSS_POOL,
+  RACE_TO_TARGET,
   WINGSPAN,
   SEVEN_WONDERS,
   FREEFORM,

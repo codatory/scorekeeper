@@ -6,11 +6,18 @@
 // elimination element rather than being recomputed per view.
 
 import type { ActiveGame, RoomState } from '../../domain/types'
-import { isOut } from '../../elements/elimination'
-import { COMMANDER_TRACK, LIFE_TRACK, POISON_TRACK, QUICK_DELTAS, liveCounterView, type CounterRow } from '../../elements/tracks'
+import { isOut, isRace, outLabel } from '../../elements/elimination'
+import {
+  COMMANDER_TRACK,
+  LIFE_TRACK,
+  POISON_TRACK,
+  liveCounterView,
+  quickDeltasOf,
+  type CounterRow,
+} from '../../elements/tracks'
 import { formatScore } from '../../lib/format'
 import { cx } from '../../lib/cx'
-import { rosterColor, rosterName } from '../roster'
+import { entityColor, entityName } from '../roster'
 import { Flash, TvPlayer, columnsFor } from '../tv'
 import { Button, PlayerToken } from '../ui'
 
@@ -32,29 +39,34 @@ export function trackLabel(track: string): string {
 
 export function TrackTile({
   state,
+  config,
   row,
   readOnly,
   onBump,
   onEdit,
 }: {
   state: RoomState
+  config: Record<string, unknown>
   row: CounterRow
   readOnly?: boolean
   onBump: (playerId: string, track: string, delta: number) => void
   onEdit: (playerId: string, track: string) => void
 }) {
-  const name = rosterName(state, row.player_id)
+  const name = entityName(state, config, row.player_id)
   const life = row.tracks.find((cell) => cell.name === LIFE_TRACK)
   const others = row.tracks.filter((cell) => cell.name !== LIFE_TRACK)
-  const out = isOut(row)
+  const out = isOut(row, config)
+  const deltas = quickDeltasOf(config)
 
   return (
     <div className="card p-3">
       <div className="flex items-center gap-3">
-        <PlayerToken name={name} color={rosterColor(state, row.player_id)} />
+        <PlayerToken name={name} color={entityColor(state, config, row.player_id)} />
         <div className="min-w-0 flex-1">
           <div className="truncate font-medium">{name}</div>
-          {out ? <div className="text-xs text-crimson">out</div> : null}
+          {out ? (
+            <div className={cx('text-xs', isRace(config) ? 'text-brass' : 'text-crimson')}>{outLabel(config)}</div>
+          ) : null}
         </div>
         {life ? (
           <button
@@ -71,7 +83,7 @@ export function TrackTile({
 
       {life ? (
         <div className="mt-2 flex flex-wrap gap-1.5">
-          {QUICK_DELTAS.map((delta) => (
+          {deltas.map((delta) => (
             <Button
               key={delta}
               size="sm"
@@ -134,20 +146,21 @@ export function TracksTv({ state, game }: { state: RoomState; game: ActiveGame }
         const others = row.tracks.filter((cell) => cell.name !== LIFE_TRACK)
         // The same elimination rule the phone tile badges, so a poison-out
         // player reads as out on the wall too.
-        const out = isOut(row)
+        const out = isOut(row, game.config)
+        const outTone = isRace(game.config) ? 'text-brass' : 'text-crimson'
         return (
           <div key={row.player_id} className="card flex flex-col items-center gap-2 p-5">
-            <TvPlayer state={state} id={row.player_id} />
+            <TvPlayer state={state} config={game.config} id={row.player_id} />
             {/* Crimson only when a life track exists and is at zero, or the
                 elimination rule says out: a game without one shows a plain
                 dash, never a dead-red "at zero". */}
             <Flash
               value={life?.value ?? null}
-              className={cx('num text-8xl font-semibold', out && 'text-crimson')}
+              className={cx('num text-8xl font-semibold', out && outTone)}
             >
               {life ? formatScore(life.value) : '\u2014'}
             </Flash>
-            {out ? <span className="text-lg text-crimson">out</span> : null}
+            {out ? <span className={cx('text-lg', outTone)}>{outLabel(game.config)}</span> : null}
             {others.length > 0 ? (
               <div className="flex flex-wrap justify-center gap-3 text-lg">
                 {others.map((cell) => (

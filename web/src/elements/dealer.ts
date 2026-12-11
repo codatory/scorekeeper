@@ -2,8 +2,8 @@
 //
 // dealer_index is canonical state (the reducer stores the pointer); everything
 // here is the interpretation of that pointer, which every rotating game shares.
-// Phase 0 of the roadmap grows this element with seat order and with skipping
-// eliminated players -- the consumers below do not change when it does.
+// Seat order is the participants array; skipping eliminated seats is a policy
+// the caller supplies, so this module stays pure pointer arithmetic.
 
 import type { ActiveGame } from '../domain/types'
 import type { Element } from './index'
@@ -22,8 +22,20 @@ export function dealerId(game: ActiveGame): string | null {
  * the round number: house rules skip players, so the rotation is an event.
  * Normalised the same way dealerId reads it, so a stray negative pointer cannot
  * produce a value the reducer would refuse and silently stop the rotation.
+ *
+ * `skipped` seats are passed over -- an eliminated player does not deal. When
+ * every seat is skipped the plain next pointer stands: a table with nobody left
+ * to deal still has to advance, and the loop must not spin.
  */
-export function nextDealerIndex(game: ActiveGame): number {
-  const len = Math.max(1, game.participants.length)
-  return (((game.dealer_index + 1) % len) + len) % len
+export function nextDealerIndex(game: ActiveGame, skipped?: ReadonlySet<string>): number {
+  const len = game.participants.length
+  if (len === 0) return 0
+  const plain = (((game.dealer_index + 1) % len) + len) % len
+  if (!skipped || skipped.size === 0) return plain
+  for (let step = 1; step <= len; step++) {
+    const index = (((game.dealer_index + step) % len) + len) % len
+    const seat = game.participants[index]
+    if (seat !== undefined && !skipped.has(seat)) return index
+  }
+  return plain
 }

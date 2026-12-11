@@ -12,6 +12,7 @@
 
 import {
   ActiveGame,
+  Engines,
   EventType,
   EventTypes,
   Phases,
@@ -21,7 +22,7 @@ import {
 } from '../domain/types'
 import { ENGINE_SCORING, elementById, hasElement, initialPhaseFor } from '../elements'
 import { nextDealerIndex } from '../elements/dealer'
-import { eliminationWinners } from '../elements/elimination'
+import { eliminatedByScore, eliminationWinners, outSeats } from '../elements/elimination'
 import { leaderFor } from '../elements/win'
 import { GameTemplate, configDefaults, elementsFor } from '../templates'
 import { colorForIndex } from '../lib/colors'
@@ -194,13 +195,30 @@ export function setPhase(game: ActiveGame, phase: RoundPhase): Action {
   return roundState(game, { round_phase: phase }, phase === Phases.Bidding ? 'Back to bidding' : 'Tricks')
 }
 
+/**
+ * Seats the chip passes over. A life game eliminates by its own thresholds; a
+ * scoring game only when it declared `eliminate_at`, and then by the same totals
+ * the finish ranks -- so the rotation and the podium cannot disagree about who
+ * is out. A game that composed no elimination element skips nobody.
+ */
+function dealerSkips(game: ActiveGame): ReadonlySet<string> {
+  if (!hasElement(elementsFor(game), 'elimination')) return new Set()
+  if (game.engine === Engines.LiveCounter) return outSeats(game)
+  const scoring = elementById(ENGINE_SCORING[game.engine])
+  const scores = scoring?.scores?.(game) ?? {}
+  return eliminatedByScore(
+    Object.entries(scores).map(([player_id, value]) => ({ player_id, value })),
+    game.config,
+  )
+}
+
 export function nextRound(game: ActiveGame): Action {
   const uses = elementsFor(game)
   const fields: Record<string, unknown> = { current_round: game.current_round + 1 }
   // A wagering round re-opens bidding and a rotating game passes the chip. Both
   // come from the composition, so a game gets them by declaring the elements.
   if (hasElement(uses, 'wagering')) fields.round_phase = initialPhaseFor(uses)
-  if (hasElement(uses, 'dealer')) fields.dealer_index = nextDealerIndex(game)
+  if (hasElement(uses, 'dealer')) fields.dealer_index = nextDealerIndex(game, dealerSkips(game))
   return roundState(game, fields, `Round ${game.current_round + 1}`)
 }
 
@@ -219,7 +237,7 @@ export function goToRound(game: ActiveGame, round: number): Action {
 }
 
 export function rotateDealer(game: ActiveGame): Action {
-  return roundState(game, { dealer_index: nextDealerIndex(game) }, 'Dealer passed')
+  return roundState(game, { dealer_index: nextDealerIndex(game, dealerSkips(game)) }, 'Dealer passed')
 }
 
 export function setCards(game: ActiveGame, cards: number): Action {

@@ -34,7 +34,15 @@ export function GameSetup({
   // Stored as an exclusion set so a player added while this form is open is
   // seated by default rather than silently left out.
   const [out, setOut] = useState<string[]>([])
-  const participants = seated.filter((id) => !out.includes(id))
+  // Seat order is the participants array the game starts with: the dealer chip
+  // and every board read it. Only explicit moves are stored, so a late arrival
+  // takes the next free seat instead of being dropped from the order.
+  const [order, setOrder] = useState<string[]>([])
+  const seats = useMemo(() => {
+    const kept = order.filter((id) => seated.includes(id))
+    return [...kept, ...seated.filter((id) => !order.includes(id))]
+  }, [order, seated])
+  const participants = seats.filter((id) => !out.includes(id))
   const template = templateById(templateId) ?? TEMPLATES[0]
   // Only the edits are state. Everything else follows the template and the seat
   // count, so a late arrival changes the hand size under an option nobody touched.
@@ -57,6 +65,16 @@ export function GameSetup({
 
   const pick = (id: string) =>
     setOut((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]))
+
+  const move = (id: string, direction: -1 | 1) => {
+    const from = seats.indexOf(id)
+    const to = from + direction
+    if (from < 0 || to < 0 || to >= seats.length) return
+    const next = [...seats]
+    next.splice(from, 1)
+    next.splice(to, 0, id)
+    setOrder(next)
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -107,24 +125,53 @@ export function GameSetup({
         {seated.length === 0 ? (
           <p className="text-sm text-muted">Add players to the roster first.</p>
         ) : (
-          <div className="flex flex-wrap gap-2">
-            {seated.map((id) => {
-              const player = state.roster[id]
-              const inGame = !out.includes(id)
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={inGame}
-                  onClick={() => pick(id)}
-                  className={cx('chip tap gap-2 px-3', !inGame && 'opacity-45')}
-                >
-                  <PlayerToken name={player.name} color={player.color} />
-                  {player.name}
-                </button>
-              )
-            })}
-          </div>
+          <>
+            <div className="flex flex-col gap-2">
+              {seats.map((id, index) => {
+                const player = state.roster[id]
+                const inGame = !out.includes(id)
+                return (
+                  <div key={id} className="flex items-center gap-2">
+                    <span className="num w-5 shrink-0 text-center text-sm text-muted" aria-hidden="true">
+                      {index + 1}
+                    </span>
+                    <button
+                      type="button"
+                      aria-pressed={inGame}
+                      onClick={() => pick(id)}
+                      className={cx('chip tap min-w-0 flex-1 justify-start gap-2 px-3', !inGame && 'opacity-45')}
+                    >
+                      <PlayerToken name={player.name} color={player.color} />
+                      <span className="truncate">{player.name}</span>
+                    </button>
+                    {seats.length > 1 ? (
+                      <>
+                        <Button
+                          size="sm"
+                          variant="quiet"
+                          disabled={index === 0}
+                          aria-label={`Move ${player.name} up a seat`}
+                          onClick={() => move(id, -1)}
+                        >
+                          &#8593;
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="quiet"
+                          disabled={index === seats.length - 1}
+                          aria-label={`Move ${player.name} down a seat`}
+                          onClick={() => move(id, 1)}
+                        >
+                          &#8595;
+                        </Button>
+                      </>
+                    ) : null}
+                  </div>
+                )
+              })}
+            </div>
+            <p className="text-xs text-muted">Seat order is the dealing order. Tap a name to sit them out.</p>
+          </>
         )}
       </div>
 

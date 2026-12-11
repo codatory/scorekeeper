@@ -2798,6 +2798,1097 @@
       }
     }
   },
+  "life_counter": {
+    "2": {
+      "config": {
+        "starting_life": 20,
+        "quick_deltas": "-10,-5,-3,-1,1,5",
+        "floor": 0
+      },
+      "result": {
+        "winners": [
+          "p_ana"
+        ],
+        "final_scores": {
+          "p_ana": 32,
+          "p_bram": 20
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "life_counter",
+          "title": "Life Counter",
+          "winners": [
+            "p_ana"
+          ],
+          "final_scores": {
+            "p_ana": 32,
+            "p_bram": 20
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "tracks": [
+          "life",
+          "poison",
+          "commander"
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 32,
+                "from_template": false
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_bram",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 20,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 10,
+                "from_template": false
+              },
+              {
+                "name": "commander",
+                "value": 7,
+                "from_template": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "4": {
+      "config": {
+        "starting_life": 20,
+        "quick_deltas": "-10,-5,-3,-1,1,5",
+        "floor": 0
+      },
+      "result": {
+        "winners": [
+          "p_ana",
+          "p_bram",
+          "p_dov"
+        ],
+        "final_scores": {
+          "p_ana": 32,
+          "p_bram": 20,
+          "p_cyd": -1,
+          "p_dov": 20
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "life_counter",
+          "title": "Life Counter",
+          "winners": [
+            "p_ana",
+            "p_bram",
+            "p_dov"
+          ],
+          "final_scores": {
+            "p_ana": 32,
+            "p_bram": 20,
+            "p_cyd": -1,
+            "p_dov": 20
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "tracks": [
+          "life",
+          "poison",
+          "commander"
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 32,
+                "from_template": false
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_bram",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 20,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 10,
+                "from_template": false
+              },
+              {
+                "name": "commander",
+                "value": 7,
+                "from_template": false
+              }
+            ]
+          },
+          {
+            "player_id": "p_cyd",
+            "tracks": [
+              {
+                "name": "life",
+                "value": -1,
+                "from_template": false
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_dov",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 20,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "5": {
+      "config": {
+        "starting_life": 20,
+        "quick_deltas": "-10,-5,-3,-1,1,5",
+        "floor": 0
+      },
+      "result": {
+        "winners": [
+          "p_ana",
+          "p_bram",
+          "p_dov",
+          "p_eli"
+        ],
+        "final_scores": {
+          "p_ana": 32,
+          "p_bram": 20,
+          "p_cyd": -1,
+          "p_dov": 20,
+          "p_eli": 20
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "life_counter",
+          "title": "Life Counter",
+          "winners": [
+            "p_ana",
+            "p_bram",
+            "p_dov",
+            "p_eli"
+          ],
+          "final_scores": {
+            "p_ana": 32,
+            "p_bram": 20,
+            "p_cyd": -1,
+            "p_dov": 20,
+            "p_eli": 20
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_eli": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "tracks": [
+          "life",
+          "poison",
+          "commander"
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 32,
+                "from_template": false
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_bram",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 20,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 10,
+                "from_template": false
+              },
+              {
+                "name": "commander",
+                "value": 7,
+                "from_template": false
+              }
+            ]
+          },
+          {
+            "player_id": "p_cyd",
+            "tracks": [
+              {
+                "name": "life",
+                "value": -1,
+                "from_template": false
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_dov",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 20,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_eli",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 20,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "boss_pool": {
+    "2": {
+      "config": {
+        "boss_pool": true,
+        "boss_name": "Boss",
+        "starting_life": 100,
+        "quick_deltas": "-10,-5,-3,-1,1,5",
+        "floor": 0
+      },
+      "result": {
+        "winners": [],
+        "final_scores": {}
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "boss_pool",
+          "title": "Boss Pool",
+          "winners": [],
+          "final_scores": {},
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 0,
+          "draws": 1,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 0,
+          "draws": 1,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "tracks": [
+          "life",
+          "poison",
+          "commander"
+        ],
+        "rows": [
+          {
+            "player_id": "table_boss",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 100,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "4": {
+      "config": {
+        "boss_pool": true,
+        "boss_name": "Boss",
+        "starting_life": 100,
+        "quick_deltas": "-10,-5,-3,-1,1,5",
+        "floor": 0
+      },
+      "result": {
+        "winners": [],
+        "final_scores": {}
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "boss_pool",
+          "title": "Boss Pool",
+          "winners": [],
+          "final_scores": {},
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 0,
+          "draws": 1,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 0,
+          "draws": 1,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 0,
+          "draws": 1,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 0,
+          "losses": 0,
+          "draws": 1,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "tracks": [
+          "life",
+          "poison",
+          "commander"
+        ],
+        "rows": [
+          {
+            "player_id": "table_boss",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 100,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "5": {
+      "config": {
+        "boss_pool": true,
+        "boss_name": "Boss",
+        "starting_life": 100,
+        "quick_deltas": "-10,-5,-3,-1,1,5",
+        "floor": 0
+      },
+      "result": {
+        "winners": [],
+        "final_scores": {}
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "boss_pool",
+          "title": "Boss Pool",
+          "winners": [],
+          "final_scores": {},
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 0,
+          "losses": 0,
+          "draws": 1,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 0,
+          "draws": 1,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 0,
+          "draws": 1,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 0,
+          "losses": 0,
+          "draws": 1,
+          "games_played": 1
+        },
+        "p_eli": {
+          "wins": 0,
+          "losses": 0,
+          "draws": 1,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "tracks": [
+          "life",
+          "poison",
+          "commander"
+        ],
+        "rows": [
+          {
+            "player_id": "table_boss",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 100,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "race_to_target": {
+    "2": {
+      "config": {
+        "starting_life": 0,
+        "death_threshold": 100,
+        "death_direction": "at_or_above",
+        "quick_deltas": "1,5,10"
+      },
+      "result": {
+        "winners": [
+          "p_ana"
+        ],
+        "final_scores": {
+          "p_ana": 32,
+          "p_bram": 0
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "race_to_target",
+          "title": "Race to Target",
+          "winners": [
+            "p_ana"
+          ],
+          "final_scores": {
+            "p_ana": 32,
+            "p_bram": 0
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "tracks": [
+          "life",
+          "poison",
+          "commander"
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 32,
+                "from_template": false
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_bram",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 10,
+                "from_template": false
+              },
+              {
+                "name": "commander",
+                "value": 7,
+                "from_template": false
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "4": {
+      "config": {
+        "starting_life": 0,
+        "death_threshold": 100,
+        "death_direction": "at_or_above",
+        "quick_deltas": "1,5,10"
+      },
+      "result": {
+        "winners": [
+          "p_ana"
+        ],
+        "final_scores": {
+          "p_ana": 32,
+          "p_bram": 0,
+          "p_cyd": -1,
+          "p_dov": 0
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "race_to_target",
+          "title": "Race to Target",
+          "winners": [
+            "p_ana"
+          ],
+          "final_scores": {
+            "p_ana": 32,
+            "p_bram": 0,
+            "p_cyd": -1,
+            "p_dov": 0
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "tracks": [
+          "life",
+          "poison",
+          "commander"
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 32,
+                "from_template": false
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_bram",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 10,
+                "from_template": false
+              },
+              {
+                "name": "commander",
+                "value": 7,
+                "from_template": false
+              }
+            ]
+          },
+          {
+            "player_id": "p_cyd",
+            "tracks": [
+              {
+                "name": "life",
+                "value": -1,
+                "from_template": false
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_dov",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "5": {
+      "config": {
+        "starting_life": 0,
+        "death_threshold": 100,
+        "death_direction": "at_or_above",
+        "quick_deltas": "1,5,10"
+      },
+      "result": {
+        "winners": [
+          "p_ana"
+        ],
+        "final_scores": {
+          "p_ana": 32,
+          "p_bram": 0,
+          "p_cyd": -1,
+          "p_dov": 0,
+          "p_eli": 0
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "race_to_target",
+          "title": "Race to Target",
+          "winners": [
+            "p_ana"
+          ],
+          "final_scores": {
+            "p_ana": 32,
+            "p_bram": 0,
+            "p_cyd": -1,
+            "p_dov": 0,
+            "p_eli": 0
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z"
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_eli": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "tracks": [
+          "life",
+          "poison",
+          "commander"
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 32,
+                "from_template": false
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_bram",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 10,
+                "from_template": false
+              },
+              {
+                "name": "commander",
+                "value": 7,
+                "from_template": false
+              }
+            ]
+          },
+          {
+            "player_id": "p_cyd",
+            "tracks": [
+              {
+                "name": "life",
+                "value": -1,
+                "from_template": false
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_dov",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_eli",
+            "tracks": [
+              {
+                "name": "life",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "poison",
+                "value": 0,
+                "from_template": true
+              },
+              {
+                "name": "commander",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
   "wingspan": {
     "2": {
       "config": {

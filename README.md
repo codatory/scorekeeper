@@ -45,7 +45,7 @@ make build && ./bin/scorekeeper --listen :8080
 
 ## What you get
 
-Eight templates, each a composition of reusable game elements over five engine
+Eleven templates, each a composition of reusable game elements over five engine
 kinds, so the setup form is rendered from data rather than a per-game screen:
 
 | Template | Engine | |
@@ -55,12 +55,18 @@ kinds, so the setup form is rendered from data rather than a per-game screen:
 | Hearts | round ledger | Lowest total wins; one-tap shoot the moon; ends when anyone reaches the threshold |
 | Yahtzee | round ledger | Thirteen named categories, +35 for 63 or more in the upper section |
 | Commander | live counter | Life taps plus commander and poison counters |
+| Life Counter | live counter | Any HP game: start value, quick-tap amounts, a floor and a death threshold |
+| Boss Pool | live counter | One shared counter the whole table hits; everybody wins when it dies |
+| Race to Target | live counter | Count up; the first seat to reach the target wins |
 | Wingspan | category tally | End-of-game sheet: food, eggs, birds and one column per round bonus |
 | 7 Wonders | category tally | Science, guilds, military, wonders, gold; per-age conflict entry |
 | Freeform | freeform | A blank grid; name the rounds, tap in the numbers |
 
 Across every game:
 
+- **An editable seat order.** The setup form numbers the seats and moves them;
+  that order is the dealing order, and the dealer chip passes over a seat the
+  game has already eliminated.
 - **An evening ledger** that survives switching games — wins, losses, draws and
   games played carry over from Oh Hell into Commander.
 - **Undo** as a compensating event rather than a deleted one, 25 deep, so the log

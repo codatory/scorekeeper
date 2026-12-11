@@ -67,7 +67,7 @@ routes by engine in both languages.
 | Element | Config keys it owns | Module |
 | --- | --- | --- |
 | `rounds` | `round_count`, `round_labels`, `delta_entry` | `elements/rounds.ts` |
-| `tracks` | `starting_life`, `commander_damage`, `poison`, `tracks`, `initial` | `elements/tracks.ts` |
+| `tracks` | `starting_life`, `commander_damage`, `poison`, `tracks`, `initial`, `quick_deltas`, `floor`, `ceiling`, `boss_pool`, `boss_name` | `elements/tracks.ts` |
 | `categories` | `categories`, `ages` | `elements/categories.ts` |
 | `wagering` | two-phase rounds, bids/tricks, checksums | `elements/wagering.ts` |
 | `progression` | `round_progression`, `max_cards`, `card_counts` | `elements/progression.ts` |
@@ -76,7 +76,7 @@ routes by engine in both languages.
 | `hook` | `hook` | `elements/hook.ts` |
 | `dealer` | interprets canonical `dealer_index` | `elements/dealer.ts` |
 | `win` | `win_condition`, `target_score`, `game_over_at` | `elements/win.ts` |
-| `elimination` | `all_eliminated`, poison lethality | `elements/elimination.ts` |
+| `elimination` | `all_eliminated`, `death_threshold`, `death_direction`, `thresholds`, `eliminate_at`, `eliminate_direction` | `elements/elimination.ts` |
 | `moon` | `queen_of_spades`, `shoot_the_moon` | `elements/moon.ts` |
 | `upper_bonus` | `bonus_above_63` | `elements/upperBonus.ts` |
 
@@ -97,6 +97,9 @@ Room-scope selectors (`eveningStandings`, `nightRecap`) stay in
 | Hearts | `round_ledger` | moon, win, rounds |
 | Yahtzee | `round_ledger` | rounds, upper_bonus, win |
 | Commander | `live_counter` | tracks, elimination, win |
+| Life Counter | `live_counter` | tracks, elimination, win |
+| Boss Pool | `live_counter` | tracks, elimination, win |
+| Race to Target | `live_counter` | tracks, elimination, win |
 | Wingspan | `category_tally` | categories, rounds, win |
 | 7 Wonders | `category_tally` | categories, win |
 | Freeform | `freeform` | rounds, win |
@@ -183,6 +186,46 @@ regenerated it, and the diff was inspected: Oh Hell, Commander and 7 Wonders are
 view fields (zero/null); Hearts, Yahtzee and Wingspan change exactly as described
 above. The category script now taps the categories the derived sheet shows, which
 is what the UI writes.
+
+## The Phase 0/1 pass (counter parameters and seat order)
+
+Still no canonical change: `git diff --stat internal/ testdata/` is empty, and the
+golden gained 1091 lines and lost none — the eight original templates reproduce
+byte-for-byte.
+
+- **Seat order** is the `participants` array a game starts with. The setup form
+  numbers the seats and moves them; only explicit moves are stored, so a player
+  added while the form is open takes the next free seat rather than being dropped.
+- **`nextDealerIndex(game, skipped)`** passes over eliminated seats and still
+  advances when every seat is out (a table with nobody left to deal must not
+  spin). `state/actions.ts` supplies the set: `outSeats` for a life game,
+  `eliminatedByScore` for a scoring game, and nothing for a composition that never
+  asked for elimination.
+- **Counter parameters** — `quick_deltas` (bounded to 12 taps of at most 999),
+  `floor`/`ceiling`, `death_threshold`/`death_direction`, and `thresholds`
+  (`poison>=10, stamina<=0`) for named sub-counters. Bounds are enforced in
+  `CounterBoard`, where a tap becomes an event: the reducer keeps summing deltas
+  so concurrent offline taps still commute, and a peer's out-of-bounds write
+  still folds safely.
+- **Poison lethality now requires a declaration** (`poison: true`, or an explicit
+  `thresholds` entry). Previously any row carrying a poison track was badged at
+  10. No template or fixture declares a poison track without the flag, so nothing
+  observable moved; a house rule can now move poison to 15 without forking the
+  element.
+- **A race is the same threshold read inverted.** `death_direction: 'at_or_above'`
+  means reaching the target wins, the badge reads "reached" in brass instead of
+  "out" in crimson, and the finish credits whoever got there first.
+- **A boss pool seats one table-owned counter** (`table_boss`, named by
+  `boss_name`). It is not a competitor: it carries no final score, the whole table
+  is credited when it dies, and nobody is while it lives.
+- **`eliminate_at` is required** for score-based elimination, never inferred from
+  the win condition — the Phase 3 guardrail ("elimination requires a threshold")
+  already holds in the derived layer.
+
+Coverage note: no catalog template composes `dealer` and `elimination` together
+yet, so the skip policy is unit-tested directly (`hp.test.ts`); the combined
+dealer + elimination + teams game the roadmap asks for arrives with the Generic
+screen in Phase 3.
 
 ## Two readings of "out"
 
@@ -284,13 +327,17 @@ to this change, and is deliberately not part of the commit.
 
 The seams the roadmap's phases need now exist, and none of them is stubbed:
 
-- **Phase 0 (primitives)** — `dealer`, `win` and `elimination` are already
-  extracted. Seat order and a `dealer.advanced` event grow inside `dealer.ts`;
-  skipping eliminated players is a change to `nextDealerIndex`, and every
-  consumer keeps working. Target-score end detection already lives in `win.ts`.
-- **Phase 1 (HP)** — `tracks` already reads `tracks` and `initial` from config
-  (undeclared by any template today). A generic HP preset is a new composition
-  plus a start-value/floor/ceiling parameter; `QUICK_DELTAS` becomes config.
+- **Phase 0 (primitives)** — landed. `dealer`, `win` and `elimination` are
+  extracted; seat order is the `participants` array, edited in the setup form
+  before the deal; the dealer move stays an explicit `ROUND_STATE_SET` (the
+  roadmap's `dealer.advanced`), and `nextDealerIndex(game, skipped)` passes over
+  eliminated seats. The skip policy lives in `state/actions.ts`, so `dealer.ts`
+  stays pure pointer arithmetic. Target-score end detection lives in `win.ts`.
+- **Phase 1 (HP)** — landed. `tracks` reads `tracks`, `initial`, `quick_deltas`,
+  `floor`/`ceiling`, `boss_pool`/`boss_name`; `elimination` reads
+  `death_threshold`, `death_direction`, `thresholds`, `eliminate_at` and
+  `eliminate_direction`. Three presets compose them: Life Counter, Boss Pool and
+  Race to Target. Commander declares nothing new and is byte-identical.
 - **Phase 2 (teams)** — a new `teams` element. Score events carrying `teamId`
   is a canonical change and needs fixtures first, in both reducers.
 - **Phase 3 (Generic)** — the setup form is already driven entirely by the
