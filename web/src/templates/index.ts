@@ -308,6 +308,33 @@ export const CHESS: GameTemplate = defineTemplate({
   ],
 })
 
+/**
+ * Cribbage is the live counter counting up: the primary track is pinned to
+ * 'points' (structural config, not a form field) and the pegging board, the skunk
+ * lines and the crib marker are all derived over those counter events.
+ */
+export const CRIBBAGE: GameTemplate = defineTemplate({
+  id: 'cribbage',
+  title: 'Cribbage',
+  engine: 'live_counter',
+  blurb: 'The pegging board to 121, skunk and double-skunk lines, and the crib rotating with the deal.',
+  accent: '♣',
+  elements: [
+    {
+      id: 'tracks',
+      options: [quickDeltasOption('1,2,3,4,5,6')],
+      pins: { primary_track: 'points', starting_life: 0 },
+    },
+    { id: 'cribbage' },
+    { id: 'dealer' },
+    {
+      id: 'win',
+      options: [winConditionOption(WIN_DIRECTIONS), gameOverAtOption(121, 2, 1000)],
+      defaults: { win_condition: 'highest', game_over_at: 121 },
+    },
+  ],
+})
+
 export const WINGSPAN: GameTemplate = defineTemplate({
   id: 'wingspan',
   title: 'Wingspan',
@@ -374,6 +401,7 @@ export const TEMPLATES: readonly GameTemplate[] = [
   POKER,
   BANK,
   CHESS,
+  CRIBBAGE,
   WINGSPAN,
   SEVEN_WONDERS,
   FREEFORM,

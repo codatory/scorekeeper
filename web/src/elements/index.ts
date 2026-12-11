@@ -12,6 +12,7 @@
 
 import { Phases, type ActiveGame, type EngineKind, type RoundPhase } from '../domain/types'
 import { categories } from './categories'
+import { cribbage } from './cribbage'
 import { dealer } from './dealer'
 import { elimination } from './elimination'
 import { bank } from './bank'
@@ -60,6 +61,12 @@ export interface ElementUse {
   options?: readonly TemplateOption[]
   /** Config values this template pins, validated exactly like defaultsFor. */
   defaults?: Record<string, unknown>
+  /**
+   * Structural config that is not a form field -- the track a game counts, for
+   * instance. Kept apart from `defaults` so the typo guard on option keys stays
+   * strict: a pin is deliberate plumbing, not a mistyped option.
+   */
+  pins?: Record<string, unknown>
 }
 
 export const ELEMENTS: readonly Element[] = [
@@ -67,6 +74,7 @@ export const ELEMENTS: readonly Element[] = [
   tracks,
   categories,
   bank,
+  cribbage,
   wagering,
   progression,
   formula,
@@ -143,6 +151,7 @@ export function composeDefaults(
     if (!element) continue
     applyOverrides(base, optionsByKey, element.defaultsFor?.(playerCount) ?? {})
     applyOverrides(base, optionsByKey, use.defaults ?? {})
+    if (use.pins) Object.assign(base, use.pins)
   }
   return base
 }

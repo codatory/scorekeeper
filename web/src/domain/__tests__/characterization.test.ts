@@ -27,6 +27,7 @@ import { roundLedgerView } from '../../elements/rounds'
 import { liveCounterView } from '../../elements/tracks'
 import { bankView } from '../../elements/bank'
 import { timerView } from '../../elements/timer'
+import { cribbageView } from '../../elements/cribbage'
 import { parseWageringConfig, wageringRoundView, wageringStandings } from '../../elements/wagering'
 import { defaultTeams, entityIds, teamsOf } from '../../elements/teams'
 import { gameResult } from '../../state/actions'
@@ -43,6 +44,7 @@ interface Golden {
   standings?: unknown
   view?: unknown
   timer_view?: unknown
+  cribbage_view?: unknown
   result: { winners: string[]; final_scores: Record<string, number> }
   completed_games: unknown
   evening_ledger: unknown
@@ -145,6 +147,18 @@ class Script {
     this.emit(EventTypes.ScoreDelta, { player_id: ids[1], track: 'xfer_in', delta: 25 })
   }
 
+  cribbage(ids: string[]): void {
+    // Ana pegs to 121; Bram is left on 70 -- past the double-skunk line, short of
+    // the skunk line, so the margin is a skunk.
+    for (const delta of [26, 25, 25, 25, 20]) {
+      this.emit(EventTypes.ScoreDelta, { player_id: ids[0], track: 'points', delta })
+    }
+    for (const delta of [25, 25, 20]) {
+      this.emit(EventTypes.ScoreDelta, { player_id: ids[1], track: 'points', delta })
+    }
+    this.emit(EventTypes.RoundStateSet, { dealer_index: 1 })
+  }
+
   clocks(seats: string[]): void {
     const pair = seats.slice(0, 2)
     for (const id of pair) {
@@ -183,7 +197,8 @@ function capture(template: GameTemplate, count: number): Golden {
       script.wagering(count)
       break
     case 'live_counter':
-      script.liveCounter(count)
+      if (template.elements.some((use) => use.id === 'cribbage')) script.cribbage(ids)
+      else script.liveCounter(count)
       break
     case 'category_tally':
       script.categories(game, seats)
@@ -226,6 +241,7 @@ function capture(template: GameTemplate, count: number): Golden {
     // to be deterministic. Five seconds into the second seat's turn.
     out.timer_view = timerView(current, 1765500015000)
   }
+  if (template.elements.some((use) => use.id === 'cribbage')) out.cribbage_view = cribbageView(current)
   script.emit(EventTypes.GameFinished, {
     game_id: current.game_id,
     winners: out.result.winners,

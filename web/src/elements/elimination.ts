@@ -16,7 +16,7 @@ import type { ActiveGame } from '../domain/types'
 import { numberOf, pick } from './config'
 import type { Element } from './index'
 import { numberOption, selectOption, textOption, type TemplateOption } from './options'
-import { LIFE_TRACK, POISON_TRACK, bossSeatOf, liveCounterView, trackValue, type CounterRow } from './tracks'
+import { LIFE_TRACK, POISON_TRACK, bossSeatOf, liveCounterView, primaryTrackOf, trackValue, type CounterRow } from './tracks'
 
 export const POISON_LETHAL = 10
 
@@ -37,7 +37,7 @@ function crossed(threshold: Threshold, value: number): boolean {
 /** The primary counter's death threshold. Absent config keeps life at zero. */
 export function deathThresholdOf(config: Record<string, unknown>): Threshold {
   return {
-    track: LIFE_TRACK,
+    track: primaryTrackOf(config),
     value: numberOf(config.death_threshold) ?? 0,
     direction: pick(config.death_direction, DIRECTIONS, 'at_or_below'),
   }

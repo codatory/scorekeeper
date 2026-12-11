@@ -78,6 +78,7 @@ routes by engine in both languages.
 | `teams` | `teams` (id, name, colour, members) | `elements/teams.ts` |
 | `bank` | `bank_mode`, blinds, ante, `denominations`, `allow_negative`, `starting_stack` | `elements/bank.ts` |
 | `timer` | `chess_clock`, `turn_seconds`, `increment_seconds`, `round_seconds` | `elements/timer.ts` |
+| `cribbage` | `target`, `skunk`, `double_skunk`, `entry_mode` | `elements/cribbage.ts` |
 | `euchre` | `euchre_scoring` | `elements/euchre.ts` |
 | `win` | `win_condition`, `target_score`, `game_over_at` | `elements/win.ts` |
 | `elimination` | `all_eliminated`, `death_threshold`, `death_direction`, `thresholds`, `eliminate_at`, `eliminate_direction` | `elements/elimination.ts` |
@@ -111,6 +112,7 @@ Room-scope selectors (`eveningStandings`, `nightRecap`) stay in
 | Poker | `bank` | bank, dealer, win |
 | Board-game Bank | `bank` | bank, win |
 | Chess Clock | `round_ledger` | timer, win, rounds |
+| Cribbage | `live_counter` | tracks, cribbage, dealer, win |
 | Wingspan | `category_tally` | categories, rounds, win |
 | 7 Wonders | `category_tally` | categories, win |
 | Freeform | `freeform` | rounds, win |
@@ -430,6 +432,37 @@ The e2e gained a leg: arm a chess clock, start it, stop the server, press offlin
 restart, and verify both phones and the wall converge on the same snapshot with
 the turn on the other seat.
 
+## The Phase 6 pass (cribbage)
+
+**No new engine, no new event type.** Cribbage is the live counter counting up:
+canonical state is `SCORE_DELTA` on the primary track, so undo, coalescing and the
+outbox work exactly as they do for life. The board, the lines, the crib marker and
+the margin are all derived.
+
+**The primary track became config.** `primary_track` names the counter a game
+scores and counts down — life for Commander, `points` for cribbage — and
+`elimination.deathThresholdOf` reads the same name, so the badge and the finish
+rule cannot disagree about which track matters. The view leads with the primary
+track *when the game has one at all*: a game that declared no tracks still shows
+none, which is what `rules.test.ts` pins.
+
+**`ElementUse.pins`** is the small contract extension this needed: structural
+config that is not a form field. `defaults` keeps its strict typo guard (a pin for
+an undeclared option key is still refused); `pins` is deliberate plumbing, applied
+after the overrides. Cribbage pins `primary_track: 'points'` and `starting_life: 0`.
+
+**The margin is reported, never enforced.** Reaching the target raises the win
+element's banner; finishing stays an explicit tap. Skunk and double-skunk describe
+how far behind the loser was (< 91 and < 61 of 121), and the lines are clamped below
+the target so a house game that shortens the race cannot put a line past the post.
+
+**The crib marker is the dealer pointer**, so it rotates with Phase 0's explicit
+`dealer_index` event rather than being derived from a round count.
+
+Golden: the four live-counter templates gained the view's `primary` field and
+nothing else; cribbage's three entries are new, captured with a full game to 121
+and a skunk (the loser on 70).
+
 ## Two readings of "out"
 
 `isOut(row)` (the board badge) only badges a track the game actually tracks.
@@ -554,7 +587,9 @@ The seams the roadmap's phases need now exist, and none of them is stubbed:
 - **Phase 5 (timers)** — landed. A `timer` element over a canonical `Clocks` map
   and one `CLOCK_SET` event; no new engine. The first-player picker reuses
   `ROUND_STATE_SET`. See below.
-- **Phase 6 (cribbage)** and **Phase 7 (brackets)** — in progress.
+- **Phase 6 (cribbage)** — landed. A `cribbage` element over the live counter with
+  a configurable primary track; no new engine and no new event type. See below.
+- **Phase 7 (brackets)** — in progress.
 
 Per the roadmap's own rule, no UI is stubbed for an unbuilt engine.
 

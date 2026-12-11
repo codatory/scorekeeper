@@ -4506,7 +4506,8 @@
               }
             ]
           }
-        ]
+        ],
+        "primary": "life"
       }
     },
     "4": {
@@ -4661,7 +4662,8 @@
               }
             ]
           }
-        ]
+        ],
+        "primary": "life"
       }
     },
     "5": {
@@ -4846,7 +4848,8 @@
               }
             ]
           }
-        ]
+        ],
+        "primary": "life"
       }
     }
   },
@@ -4944,7 +4947,8 @@
               }
             ]
           }
-        ]
+        ],
+        "primary": "life"
       }
     },
     "4": {
@@ -5100,7 +5104,8 @@
               }
             ]
           }
-        ]
+        ],
+        "primary": "life"
       }
     },
     "5": {
@@ -5286,7 +5291,8 @@
               }
             ]
           }
-        ]
+        ],
+        "primary": "life"
       }
     }
   },
@@ -5356,7 +5362,8 @@
               }
             ]
           }
-        ]
+        ],
+        "primary": "life"
       }
     },
     "4": {
@@ -5436,7 +5443,8 @@
               }
             ]
           }
-        ]
+        ],
+        "primary": "life"
       }
     },
     "5": {
@@ -5522,7 +5530,8 @@
               }
             ]
           }
-        ]
+        ],
+        "primary": "life"
       }
     }
   },
@@ -5621,7 +5630,8 @@
               }
             ]
           }
-        ]
+        ],
+        "primary": "life"
       }
     },
     "4": {
@@ -5774,7 +5784,8 @@
               }
             ]
           }
-        ]
+        ],
+        "primary": "life"
       }
     },
     "5": {
@@ -5955,7 +5966,8 @@
               }
             ]
           }
-        ]
+        ],
+        "primary": "life"
       }
     }
   },
@@ -7267,6 +7279,468 @@
         ],
         "table": null,
         "turn": "p_bram"
+      }
+    }
+  },
+  "cribbage": {
+    "2": {
+      "config": {
+        "quick_deltas": "1,2,3,4,5,6",
+        "target": 121,
+        "skunk": 91,
+        "double_skunk": 61,
+        "entry_mode": "pegging",
+        "win_condition": "highest",
+        "game_over_at": 121,
+        "primary_track": "points",
+        "starting_life": 0
+      },
+      "result": {
+        "winners": [
+          "p_ana"
+        ],
+        "final_scores": {
+          "p_ana": 121,
+          "p_bram": 70
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "cribbage",
+          "engine": "live_counter",
+          "title": "Cribbage",
+          "winners": [
+            "p_ana"
+          ],
+          "final_scores": {
+            "p_ana": 121,
+            "p_bram": 70
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "tracks": [
+          "points"
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "tracks": [
+              {
+                "name": "points",
+                "value": 121,
+                "from_template": false
+              }
+            ]
+          },
+          {
+            "player_id": "p_bram",
+            "tracks": [
+              {
+                "name": "points",
+                "value": 70,
+                "from_template": false
+              }
+            ]
+          }
+        ],
+        "primary": "points"
+      },
+      "cribbage_view": {
+        "config": {
+          "target": 121,
+          "skunk": 91,
+          "double_skunk": 61,
+          "entry_mode": "pegging"
+        },
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "points": 121,
+            "fraction": 1,
+            "past_skunk": true,
+            "past_double_skunk": true,
+            "has_crib": false
+          },
+          {
+            "player_id": "p_bram",
+            "points": 70,
+            "fraction": 0.5785123966942148,
+            "past_skunk": false,
+            "past_double_skunk": true,
+            "has_crib": true
+          }
+        ],
+        "crib": "p_bram",
+        "winner": "p_ana",
+        "margin": "skunk"
+      }
+    },
+    "4": {
+      "config": {
+        "quick_deltas": "1,2,3,4,5,6",
+        "target": 121,
+        "skunk": 91,
+        "double_skunk": 61,
+        "entry_mode": "pegging",
+        "win_condition": "highest",
+        "game_over_at": 121,
+        "primary_track": "points",
+        "starting_life": 0
+      },
+      "result": {
+        "winners": [
+          "p_ana"
+        ],
+        "final_scores": {
+          "p_ana": 121,
+          "p_bram": 70,
+          "p_cyd": 0,
+          "p_dov": 0
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "cribbage",
+          "engine": "live_counter",
+          "title": "Cribbage",
+          "winners": [
+            "p_ana"
+          ],
+          "final_scores": {
+            "p_ana": 121,
+            "p_bram": 70,
+            "p_cyd": 0,
+            "p_dov": 0
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "tracks": [
+          "points"
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "tracks": [
+              {
+                "name": "points",
+                "value": 121,
+                "from_template": false
+              }
+            ]
+          },
+          {
+            "player_id": "p_bram",
+            "tracks": [
+              {
+                "name": "points",
+                "value": 70,
+                "from_template": false
+              }
+            ]
+          },
+          {
+            "player_id": "p_cyd",
+            "tracks": [
+              {
+                "name": "points",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_dov",
+            "tracks": [
+              {
+                "name": "points",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          }
+        ],
+        "primary": "points"
+      },
+      "cribbage_view": {
+        "config": {
+          "target": 121,
+          "skunk": 91,
+          "double_skunk": 61,
+          "entry_mode": "pegging"
+        },
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "points": 121,
+            "fraction": 1,
+            "past_skunk": true,
+            "past_double_skunk": true,
+            "has_crib": false
+          },
+          {
+            "player_id": "p_bram",
+            "points": 70,
+            "fraction": 0.5785123966942148,
+            "past_skunk": false,
+            "past_double_skunk": true,
+            "has_crib": true
+          },
+          {
+            "player_id": "p_cyd",
+            "points": 0,
+            "fraction": 0,
+            "past_skunk": false,
+            "past_double_skunk": false,
+            "has_crib": false
+          },
+          {
+            "player_id": "p_dov",
+            "points": 0,
+            "fraction": 0,
+            "past_skunk": false,
+            "past_double_skunk": false,
+            "has_crib": false
+          }
+        ],
+        "crib": "p_bram",
+        "winner": "p_ana",
+        "margin": "double_skunk"
+      }
+    },
+    "5": {
+      "config": {
+        "quick_deltas": "1,2,3,4,5,6",
+        "target": 121,
+        "skunk": 91,
+        "double_skunk": 61,
+        "entry_mode": "pegging",
+        "win_condition": "highest",
+        "game_over_at": 121,
+        "primary_track": "points",
+        "starting_life": 0
+      },
+      "result": {
+        "winners": [
+          "p_ana"
+        ],
+        "final_scores": {
+          "p_ana": 121,
+          "p_bram": 70,
+          "p_cyd": 0,
+          "p_dov": 0,
+          "p_eli": 0
+        }
+      },
+      "completed_games": [
+        {
+          "game_id": "g_char",
+          "template_id": "cribbage",
+          "engine": "live_counter",
+          "title": "Cribbage",
+          "winners": [
+            "p_ana"
+          ],
+          "final_scores": {
+            "p_ana": 121,
+            "p_bram": 70,
+            "p_cyd": 0,
+            "p_dov": 0,
+            "p_eli": 0
+          },
+          "finished_at": "2026-12-11T13:00:00.000Z",
+          "teams": []
+        }
+      ],
+      "evening_ledger": {
+        "p_ana": {
+          "wins": 1,
+          "losses": 0,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_bram": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_cyd": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_dov": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        },
+        "p_eli": {
+          "wins": 0,
+          "losses": 1,
+          "draws": 0,
+          "games_played": 1
+        }
+      },
+      "view": {
+        "tracks": [
+          "points"
+        ],
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "tracks": [
+              {
+                "name": "points",
+                "value": 121,
+                "from_template": false
+              }
+            ]
+          },
+          {
+            "player_id": "p_bram",
+            "tracks": [
+              {
+                "name": "points",
+                "value": 70,
+                "from_template": false
+              }
+            ]
+          },
+          {
+            "player_id": "p_cyd",
+            "tracks": [
+              {
+                "name": "points",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_dov",
+            "tracks": [
+              {
+                "name": "points",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          },
+          {
+            "player_id": "p_eli",
+            "tracks": [
+              {
+                "name": "points",
+                "value": 0,
+                "from_template": true
+              }
+            ]
+          }
+        ],
+        "primary": "points"
+      },
+      "cribbage_view": {
+        "config": {
+          "target": 121,
+          "skunk": 91,
+          "double_skunk": 61,
+          "entry_mode": "pegging"
+        },
+        "rows": [
+          {
+            "player_id": "p_ana",
+            "points": 121,
+            "fraction": 1,
+            "past_skunk": true,
+            "past_double_skunk": true,
+            "has_crib": false
+          },
+          {
+            "player_id": "p_bram",
+            "points": 70,
+            "fraction": 0.5785123966942148,
+            "past_skunk": false,
+            "past_double_skunk": true,
+            "has_crib": true
+          },
+          {
+            "player_id": "p_cyd",
+            "points": 0,
+            "fraction": 0,
+            "past_skunk": false,
+            "past_double_skunk": false,
+            "has_crib": false
+          },
+          {
+            "player_id": "p_dov",
+            "points": 0,
+            "fraction": 0,
+            "past_skunk": false,
+            "past_double_skunk": false,
+            "has_crib": false
+          },
+          {
+            "player_id": "p_eli",
+            "points": 0,
+            "fraction": 0,
+            "past_skunk": false,
+            "past_double_skunk": false,
+            "has_crib": false
+          }
+        ],
+        "crib": "p_bram",
+        "winner": "p_ana",
+        "margin": "double_skunk"
       }
     }
   },

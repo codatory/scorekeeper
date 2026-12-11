@@ -6,6 +6,7 @@ import {
   BANK,
   BOSS_POOL,
   CHESS,
+  CRIBBAGE,
   EUCHRE,
   GENERIC_ROUND_LEDGER,
   HEARTS,
@@ -29,6 +30,7 @@ import { CategoryBoard } from '../engines/CategoryBoard'
 import { BankBoard } from '../engines/BankBoard'
 import { BankTv } from '../elements/Bank'
 import { TimerPanel, TimerTv } from '../elements/Timer'
+import { CribbageTv } from '../elements/Cribbage'
 import { CounterBoard } from '../engines/CounterBoard'
 import { LedgerBoard } from '../engines/LedgerBoard'
 import { WageringBoard } from '../engines/WageringBoard'
@@ -355,6 +357,44 @@ describe('the parameterized counter', () => {
     )
     expect(html).toContain('20')
     expect(html).not.toContain('\u221210')
+  })
+})
+
+describe('cribbage', () => {
+  function cribTable() {
+    const state = seated('Ana', 'Bram')
+    const ids = state.player_order
+    run(state, A.startGame(state, CRIBBAGE, ids, configDefaults(CRIBBAGE, 2)))
+    const game = state.active_game!
+    run(state, A.bumpTrack(state, ids[0], 'points', 121))
+    run(state, A.bumpTrack(state, ids[1], 'points', 70))
+    return { state, game, ids }
+  }
+
+  it('draws the board, the lines, the crib and the skunk', () => {
+    const { state, game } = cribTable()
+    const html = renderToStaticMarkup(<CounterBoard state={state} game={game} dispatch={() => undefined} />)
+    expect(html).toContain('Pegging board')
+    expect(html).toContain('61 · 91 · 121')
+    expect(html).toContain('crib')
+    expect(html).toContain('Skunk')
+    expect(html).toContain('121')
+    expect(html).toContain('Pass the deal')
+  })
+
+  it('offers the pegging jumps', () => {
+    const { state, game } = cribTable()
+    const html = renderToStaticMarkup(<CounterBoard state={state} game={game} dispatch={() => undefined} />)
+    expect(html).toContain('aria-label="Ana peg 6"')
+  })
+
+  it('reads at television distance', () => {
+    const { state, game } = cribTable()
+    const html = renderToStaticMarkup(<CribbageTv state={state} game={game} />)
+    expect(html).toContain('Cribbage')
+    expect(html).toContain('to 121')
+    expect(html).toContain('Skunk')
+    expect(html).toContain('text-8xl')
   })
 })
 

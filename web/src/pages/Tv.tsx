@@ -8,6 +8,7 @@ import { CategoryTv } from '../components/elements/Categories'
 import { LedgerTv } from '../components/elements/Rounds'
 import { BankTv } from '../components/elements/Bank'
 import { TimerTv } from '../components/elements/Timer'
+import { CribbageTv } from '../components/elements/Cribbage'
 import { hasElement } from '../elements'
 import { elementsFor } from '../templates'
 import { TracksTv } from '../components/elements/Tracks'
@@ -91,7 +92,11 @@ function TvBoard({ state, game }: { state: RoomState; game: ActiveGame }): React
     case Engines.BidAndTrick:
       return <WageringTv state={state} game={game} />
     case Engines.LiveCounter:
-      return <TracksTv state={state} game={game} />
+      return hasElement(elementsFor(game), 'cribbage') ? (
+        <CribbageTv state={state} game={game} />
+      ) : (
+        <TracksTv state={state} game={game} />
+      )
     case Engines.CategoryTally:
       return <CategoryTv state={state} game={game} />
     case Engines.Bank:

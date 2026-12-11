@@ -35,6 +35,21 @@ export interface CounterRow {
 export interface CounterView {
   tracks: string[]
   rows: CounterRow[]
+  /** The track this game scores and counts down -- life, or cribbage points. */
+  primary: string
+}
+
+/**
+ * The primary counter's name. Commander counts life; cribbage counts points up
+ * to 121. Naming it in config is what lets one engine carry both without a
+ * special case, and the elimination element reads the same name so the badge and
+ * the finish rule cannot disagree about which track matters.
+ */
+export function primaryTrackOf(config: Record<string, unknown>): string {
+  const raw = config.primary_track
+  if (typeof raw !== 'string') return LIFE_TRACK
+  const name = raw.trim()
+  return name === '' || name.includes(':') ? LIFE_TRACK : name
 }
 
 /**
@@ -76,11 +91,13 @@ function templateDefaults(config: Record<string, unknown>): Record<string, numbe
   }
   const rawLife = config.starting_life
   const startingLife = numberOf(rawLife)
-  if (startingLife !== null && out[LIFE_TRACK] == null) out[LIFE_TRACK] = Math.trunc(startingLife)
+  const primary = primaryTrackOf(config)
+  if (startingLife !== null && out[primary] == null) out[primary] = Math.trunc(startingLife)
   return out
 }
 
 export function liveCounterView(game: ActiveGame): CounterView {
+  const primary = primaryTrackOf(game.config)
   const configured = Array.isArray(game.config.tracks)
     ? (game.config.tracks as unknown[]).map(String)
     : []
@@ -92,7 +109,10 @@ export function liveCounterView(game: ActiveGame): CounterView {
   }
   if (game.config.commander_damage === true) tracks.add(COMMANDER_TRACK)
   if (game.config.poison === true) tracks.add(POISON_TRACK)
-  const ordered = [...tracks]
+  // The primary counter leads the row when the game has one at all. A game that
+  // declared no tracks still shows none: forcing one in would invent a counter
+  // nobody asked for.
+  const ordered = tracks.has(primary) ? [primary, ...[...tracks].filter((name) => name !== primary)] : [...tracks]
 
   // A boss pool is one shared counter: the table seat is the only row, and the
   // humans are credited together when it dies.
@@ -110,7 +130,7 @@ export function liveCounterView(game: ActiveGame): CounterView {
     return { player_id: playerID, tracks: tracksOut }
   })
 
-  return { tracks: ordered, rows }
+  return { tracks: ordered, rows, primary }
 }
 
 /** The value of one track on a row, or null when the row has no such track. */
@@ -153,7 +173,7 @@ export function quickDeltasOf(config: Record<string, unknown>): number[] {
  * and a peer's out-of-bounds write must still fold safely.
  */
 export function clampTrackValue(config: Record<string, unknown>, track: string, value: number): number {
-  if (track !== LIFE_TRACK || !Number.isFinite(value)) return value
+  if (track !== primaryTrackOf(config) || !Number.isFinite(value)) return value
   const floor = numberOf(config.floor)
   const ceiling = numberOf(config.ceiling)
   let out = value
@@ -211,10 +231,11 @@ export const tracks: Element = {
   // life is the table's progress, not a score anybody wins with.
   scores(game) {
     const boss = bossSeatOf(game.config)
+    const view = liveCounterView(game)
     return Object.fromEntries(
-      liveCounterView(game)
-        .rows.filter((row) => row.player_id !== boss?.id)
-        .map((row) => [row.player_id, trackValue(row, LIFE_TRACK) ?? 0]),
+      view.rows
+        .filter((row) => row.player_id !== boss?.id)
+        .map((row) => [row.player_id, trackValue(row, view.primary) ?? 0]),
     )
   },
 }

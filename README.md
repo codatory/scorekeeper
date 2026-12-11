@@ -45,7 +45,7 @@ make build && ./bin/scorekeeper --listen :8080
 
 ## What you get
 
-Eighteen templates, each a composition of reusable game elements over six engine
+Nineteen templates, each a composition of reusable game elements over six engine
 kinds, so the setup form is rendered from data rather than a per-game screen:
 
 | Template | Engine | |
@@ -65,6 +65,7 @@ kinds, so the setup form is rendered from data rather than a per-game screen:
 | Poker | bank | Buy-ins, blinds, pots. Side pots and the odd chip are derived; settlement ends the night |
 | Board-game Bank | bank | Monopoly-style transfers, negative stacks allowed, no pot |
 | Chess Clock | round ledger | Two seats, one running clock; a press passes the turn and adds the increment |
+| Cribbage | live counter | The pegging board to 121, skunk and double-skunk lines, the crib rotating with the deal |
 | Wingspan | category tally | End-of-game sheet: food, eggs, birds and one column per round bonus |
 | 7 Wonders | category tally | Science, guilds, military, wonders, gold; per-age conflict entry |
 | Freeform | freeform | A blank grid; name the rounds, tap in the numbers |

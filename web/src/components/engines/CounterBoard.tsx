@@ -1,8 +1,11 @@
 import { useState } from 'react'
+import { hasElement } from '../../elements'
 import { clampTrackValue, liveCounterView, storedTrack } from '../../elements/tracks'
 import { bumpTrack, setTrack } from '../../state/actions'
+import { elementsFor } from '../../templates'
 import { NumberSheet } from '../NumberSheet'
 import { entityName } from '../roster'
+import { CribbageBoard } from '../elements/Cribbage'
 import { TrackTile, trackLabel } from '../elements/Tracks'
 import type { BoardProps } from './types'
 
@@ -13,6 +16,11 @@ import type { BoardProps } from './types'
 export function CounterBoard({ state, game, dispatch, readOnly }: BoardProps) {
   const view = liveCounterView(game)
   const [editing, setEditing] = useState<{ player: string; track: string } | null>(null)
+  // Cribbage is the same engine counting up: the composition swaps the widget,
+  // not the routing, so the taps stay counter deltas on the primary track.
+  if (hasElement(elementsFor(game), 'cribbage')) {
+    return <CribbageBoard state={state} game={game} dispatch={dispatch} readOnly={readOnly} />
+  }
   const valueOf = (player: string, track: string) =>
     view.rows.find((row) => row.player_id === player)?.tracks.find((cell) => cell.name === track)?.value ?? 0
 
@@ -45,6 +53,7 @@ export function CounterBoard({ state, game, dispatch, readOnly }: BoardProps) {
           state={state}
           config={game.config}
           row={row}
+          primary={view.primary}
           readOnly={readOnly}
           onBump={bump}
           onEdit={(player, track) => setEditing({ player, track })}

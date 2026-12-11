@@ -23,6 +23,7 @@ import { Button, PlayerToken } from '../ui'
 
 const TRACK_LABEL: Record<string, string> = {
   [LIFE_TRACK]: 'Life',
+  points: 'Points',
   [COMMANDER_TRACK]: 'Commander damage',
   [POISON_TRACK]: 'Poison',
   score: 'Score',
@@ -41,6 +42,7 @@ export function TrackTile({
   state,
   config,
   row,
+  primary = LIFE_TRACK,
   readOnly,
   onBump,
   onEdit,
@@ -48,13 +50,15 @@ export function TrackTile({
   state: RoomState
   config: Record<string, unknown>
   row: CounterRow
+  /** The track this game counts -- life, or cribbage points. */
+  primary?: string
   readOnly?: boolean
   onBump: (playerId: string, track: string, delta: number) => void
   onEdit: (playerId: string, track: string) => void
 }) {
   const name = entityName(state, config, row.player_id)
-  const life = row.tracks.find((cell) => cell.name === LIFE_TRACK)
-  const others = row.tracks.filter((cell) => cell.name !== LIFE_TRACK)
+  const life = row.tracks.find((cell) => cell.name === primary)
+  const others = row.tracks.filter((cell) => cell.name !== primary)
   const out = isOut(row, config)
   const deltas = quickDeltasOf(config)
 
@@ -72,7 +76,7 @@ export function TrackTile({
           <button
             type="button"
             disabled={readOnly}
-            onClick={() => onEdit(row.player_id, LIFE_TRACK)}
+            onClick={() => onEdit(row.player_id, primary)}
             className="num px-2 text-4xl font-semibold"
             aria-label={`${name} life`}
           >
@@ -89,7 +93,7 @@ export function TrackTile({
               size="sm"
               className="num min-w-12"
               disabled={readOnly}
-              onClick={() => onBump(row.player_id, LIFE_TRACK, delta)}
+              onClick={() => onBump(row.player_id, primary, delta)}
             >
               {delta > 0 ? `+${delta}` : `\u2212${Math.abs(delta)}`}
             </Button>
@@ -142,8 +146,8 @@ export function TracksTv({ state, game }: { state: RoomState; game: ActiveGame }
   return (
     <div className={cx('grid gap-4', columnsFor(view.rows.length))}>
       {view.rows.map((row) => {
-        const life = row.tracks.find((cell) => cell.name === LIFE_TRACK)
-        const others = row.tracks.filter((cell) => cell.name !== LIFE_TRACK)
+        const life = row.tracks.find((cell) => cell.name === view.primary)
+        const others = row.tracks.filter((cell) => cell.name !== view.primary)
         // The same elimination rule the phone tile badges, so a poison-out
         // player reads as out on the wall too.
         const out = isOut(row, game.config)
