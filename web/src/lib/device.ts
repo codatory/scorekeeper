@@ -10,6 +10,8 @@ const CLIENT_KEY = 'scorekeeper:client'
 const LOCAL_KEY = 'scorekeeper:local-room'
 const LAST_KEY = 'scorekeeper:last-room'
 const SOUND_KEY = 'scorekeeper:sound'
+const TARGETS_KEY = 'scorekeeper:targets'
+const HAPTICS_KEY = 'scorekeeper:haptics'
 
 function read(key: string): string | null {
   try {
@@ -77,4 +79,30 @@ export function soundEnabled(): boolean {
 
 export function setSoundEnabled(on: boolean): void {
   write(SOUND_KEY, on ? null : 'off')
+}
+
+/**
+ * Large-target mode: bigger tap minimums for the table phone, held at arm's
+ * length or by someone who needs a bigger target. Off by default -- the layout
+ * already meets the 44px minimum, and this is for when that is not enough.
+ */
+export function largeTargetsEnabled(): boolean {
+  return read(TARGETS_KEY) === 'large'
+}
+
+export function setLargeTargetsEnabled(on: boolean): void {
+  write(TARGETS_KEY, on ? 'large' : null)
+}
+
+/**
+ * Haptics: a short tick per table action. Opt-in, because a phone that buzzes on
+ * every tap is a surprise nobody asked for, and a vibration is not something to
+ * discover mid-hand.
+ */
+export function hapticsEnabled(): boolean {
+  return read(HAPTICS_KEY) === 'on'
+}
+
+export function setHapticsEnabled(on: boolean): void {
+  write(HAPTICS_KEY, on ? 'on' : null)
 }

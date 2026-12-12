@@ -72,6 +72,11 @@ kinds, so the setup form is rendered from data rather than a per-game screen:
 
 Across every game:
 
+- **This phone's own settings.** Large targets, a haptic tick per tap and the
+  clock buzzer, under **Table** in the room nav. They are per device, not per
+  room: muting or enlarging your phone changes nobody else's table. Haptics stay
+  off if the device asks for reduced motion. The TV and the table phone both hold
+  a screen wake lock, re-taken when the tab comes back.
 - **Tournaments over the night.** Single or double elimination, or swiss pairings
   that avoid a rematch where one can be avoided. The declaration and the results
   are events; the draw — seedings, byes, advancement, the losers bracket, the

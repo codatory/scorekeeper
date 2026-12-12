@@ -6,6 +6,7 @@ import { finishGame, gameResult } from '../state/actions'
 import { EngineView } from '../components/engines/EngineView'
 import { TimerPanel } from '../components/elements/Timer'
 import { BracketPanel } from '../components/Bracket'
+import { TableSettings } from '../components/TableSettings'
 import { hasElement } from '../elements'
 import { elementsFor } from '../templates'
 import { GameSetup } from '../components/GameSetup'
@@ -19,7 +20,7 @@ import { navigate, recapPath, roomPath, tvPath } from '../lib/router'
 import { formatScore } from '../lib/format'
 import { HEALTH_ENDPOINT } from '../lib/api'
 
-type Sheet = 'none' | 'roster' | 'setup' | 'share' | 'finish'
+type Sheet = 'none' | 'roster' | 'setup' | 'share' | 'finish' | 'table'
 
 /** An unnamed table still needs a name for the go-live POST and the header. */
 const DEFAULT_ROOM_NAME = 'Game night'
@@ -183,6 +184,9 @@ export function RoomPage({ code, local }: { code: string; local: boolean }) {
           <Button size="sm" onClick={() => window.open(tvPath(code), '_blank', 'noopener')}>
             TV
           </Button>
+          <Button size="sm" onClick={() => setSheet('table')}>
+            Table
+          </Button>
           <ThemeToggle />
         </nav>
       </header>
@@ -207,6 +211,12 @@ export function RoomPage({ code, local }: { code: string; local: boolean }) {
       {sheet === 'roster' ? (
         <Modal title="The roster" onClose={() => setSheet('none')}>
           <RosterPanel state={state} dispatch={room.dispatch} />
+        </Modal>
+      ) : null}
+
+      {sheet === 'table' ? (
+        <Modal title="This phone" onClose={() => setSheet('none')}>
+          <TableSettings />
         </Modal>
       ) : null}
 

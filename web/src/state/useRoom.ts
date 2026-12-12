@@ -7,11 +7,12 @@
 // freshly created room, which is the same code path as a reload.
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { RoomState, ScoreEvent, newRoomState } from '../domain/types'
+import { RoomState, ScoreEvent, EventTypes, newRoomState } from '../domain/types'
 import { SyncClient, SyncStatus } from '../sync/sync'
 import { persistenceFor } from '../sync/idb'
 import { Action, toEvent } from './actions'
 import { deviceId, rememberRoom, setLocalRoom } from '../lib/device'
+import { hapticConfirm, hapticTick } from '../lib/haptics'
 import { CREATE_ROOM_ENDPOINT } from '../lib/api'
 
 export interface RoomError {
@@ -146,6 +147,10 @@ export function useRoom(code: string, options: { mode?: 'player' | 'tv'; local?:
       }
       client.append(toEvent(code, client.clientId, act))
       setPending(client.pendingCount)
+      // One place for the whole table's feedback: every board dispatches through
+      // here, so no widget has to remember to buzz. Gated per device inside.
+      if (act.type === EventTypes.GameFinished) hapticConfirm()
+      else hapticTick()
       // A structural action invalidates everything queued behind it, so the
       // stack is cleared rather than left describing a game that no longer runs.
       setStack(act.undo ? [...undoRef.current, act.undo].slice(-UNDO_DEPTH) : [])
@@ -163,6 +168,7 @@ export function useRoom(code: string, options: { mode?: 'player' | 'tv'; local?:
     // undoable, and dispatch would have wiped the rest of the stack.
     client.append(toEvent(code, client.clientId, last))
     setPending(client.pendingCount)
+    hapticTick()
   }, [code, setStack])
 
   const retry = useCallback(() => clientRef.current?.retryNow(), [])

@@ -32,6 +32,7 @@ import { BankTv } from '../elements/Bank'
 import { TimerPanel, TimerTv } from '../elements/Timer'
 import { CribbageTv } from '../elements/Cribbage'
 import { BracketPanel } from '../Bracket'
+import { TableSettings } from '../TableSettings'
 import { CounterBoard } from '../engines/CounterBoard'
 import { LedgerBoard } from '../engines/LedgerBoard'
 import { WageringBoard } from '../engines/WageringBoard'
@@ -358,6 +359,17 @@ describe('the parameterized counter', () => {
     )
     expect(html).toContain('20')
     expect(html).not.toContain('\u221210')
+  })
+})
+
+describe('table settings', () => {
+  it('offers the three per-device toggles and says whose they are', () => {
+    const html = renderToStaticMarkup(<TableSettings />)
+    expect(html).toContain('Large targets')
+    expect(html).toContain('Haptics')
+    expect(html).toContain('Clock buzzer')
+    expect(html).toContain('This phone only')
+    expect(html).toContain('reduced motion')
   })
 })
 

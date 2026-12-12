@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ActiveGame, RoomState } from '../../domain/types'
 import { formatClockMS, parseTimer, timerView } from '../../elements/timer'
 import { armClocks, pauseClock, pickFirstPlayer, pressClock, resetTableTimer, startClock, startTableTimer, type Action } from '../../state/actions'
-import { soundEnabled, setSoundEnabled } from '../../lib/device'
+import { useTablePrefs } from '../../state/useTablePrefs'
 import { buzz } from '../../lib/sound'
 import { cx } from '../../lib/cx'
 import { entityColor, entityName } from '../roster'
@@ -52,7 +52,7 @@ export function TimerPanel({
   const view = timerView(game, now)
   const expired = view.seats.some((seat) => seat.expired) || (view.table?.expired ?? false)
   useBuzzer(expired)
-  const [muted, setMuted] = useState(() => !soundEnabled())
+  const prefs = useTablePrefs()
 
   const send = (actions: Action[]) => {
     for (const action of actions) dispatch(action)
@@ -75,13 +75,10 @@ export function TimerPanel({
             <Button
               size="sm"
               variant="quiet"
-              aria-pressed={!muted}
-              onClick={() => {
-                setSoundEnabled(muted)
-                setMuted(!muted)
-              }}
+              aria-pressed={prefs.sound}
+              onClick={() => prefs.set({ sound: !prefs.sound })}
             >
-              {muted ? 'Unmute' : 'Mute'}
+              {prefs.sound ? 'Mute' : 'Unmute'}
             </Button>
           </>
         ) : null}

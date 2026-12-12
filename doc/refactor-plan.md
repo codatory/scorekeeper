@@ -504,6 +504,36 @@ The e2e gained a leg: an eight-player single elimination recorded on one phone,
 converged on the other, with both deriving the identical tree and the same
 champion.
 
+## Platform polish
+
+- **Wake lock** — already present from the M4 hardening passes (`lib/wakeLock.ts`,
+  used by both `TvPage` and `RoomPage`): best-effort, re-taken on
+  `visibilitychange`, releases a stale sentinel when two flips race, and never
+  drops a live lock on a rejected request. Nothing to add.
+- **Large-target mode** — a per-device preference (`scorekeeper:targets`) applied
+  as `data-targets` on the document root. The rules are **unlayered**, which is
+  load-bearing: the score cells and the number pad size themselves with Tailwind
+  height utilities, and a utilities-layer rule outranks anything in `components`
+  no matter its specificity. Only tap minimums scale, so the layout does not
+  reflow; `min-height` clamps a fixed `height`, which is what grows the `h-11`
+  cells. Verified in a real browser: 44px → 56px on the cells, buttons, segmented
+  controls, fields and chips.
+- **Haptics** — opt-in (`scorekeeper:haptics`), fired from the one place every
+  board dispatches through (`useRoom.dispatch`, plus `undo`), so no widget has to
+  remember to buzz. A finish gets a double pulse. Gated on the preference *and*
+  `prefers-reduced-motion`: a vibration is motion, so the same preference that
+  switches off the flash switches this off.
+- **Sound** — the existing mute preference moved into the same store, so the
+  timer's button and the settings panel agree and a change in another tab reaches
+  both.
+- The three preferences share one external store (`state/useTablePrefs.ts`, the
+  `useTheme` shape) with cross-tab `storage` sync. They are deliberately not room
+  state: a personal accessibility setting must not resize or silence somebody
+  else's table.
+
+Still open, and explicitly deferred: CSV/print recap export and recent games on
+the create screen.
+
 ## Two readings of "out"
 
 `isOut(row)` (the board badge) only badges a track the game actually tracks.

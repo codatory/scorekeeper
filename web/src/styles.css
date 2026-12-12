@@ -355,6 +355,28 @@
   }
 }
 
+/* Large-target mode, from the table settings: the same layout with bigger tap
+ * minimums, for a phone held at arm's length or a hand that needs the room.
+ *
+ * Unlayered for the same reason as the motion block above, and it matters more
+ * here: the score cells and the number pad size themselves with Tailwind height
+ * utilities, and a utilities-layer rule outranks anything in components no matter
+ * its specificity. Only the minimums are scaled -- padding and type stay as each
+ * widget intended, so the layout does not reflow into something unrecognisable.
+ * min-height clamps a fixed height, which is what grows the h-11 score cells. */
+[data-targets='large'] button,
+[data-targets='large'] .field,
+[data-targets='large'] .chip {
+  min-height: 3.5rem;
+}
+[data-targets='large'] .btn-sm {
+  min-height: 3rem;
+}
+[data-targets='large'] table button,
+[data-targets='large'] .tap {
+  min-width: 3.5rem;
+}
+
 /* Forced colours drops the palette and the shadows with it, and a shadow is a
  * card's only edge and a token's only ring. Borders, not depth. */
 @media (forced-colors: active) {
