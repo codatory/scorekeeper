@@ -7,13 +7,14 @@
 
 import { useState } from 'react'
 import type { ActiveGame, RoomState } from '../../domain/types'
-import { PEGGING_JUMPS, cribbageView, type CribbageView } from '../../elements/cribbage'
+import { PEGGING_JUMPS, CRIBBAGE_TRACK, cribbageView, type CribbageView } from '../../elements/cribbage'
 import { bumpTrack, rotateDealer, type Action } from '../../state/actions'
 import { formatScore } from '../../lib/format'
 import { cx } from '../../lib/cx'
 import { entityColor, entityName } from '../roster'
+import { columnsFor } from '../tv'
 import { NumberSheet } from '../NumberSheet'
-import { Button, PlayerToken } from '../ui'
+import { Button, PlayerToken, tokenStyle } from '../ui'
 
 const MARGIN_LABEL: Record<CribbageView['margin'], string> = {
   none: '',
@@ -22,30 +23,41 @@ const MARGIN_LABEL: Record<CribbageView['margin'], string> = {
   double_skunk: 'Double skunk',
 }
 
-/** The 121-point track with its lines and one peg per seat. */
-function PegTrack({ view, large }: { view: CribbageView; large?: boolean }) {
+/** The 121-point track with its lines and one peg per seat, in the seat's colour. */
+function PegTrack({
+  state,
+  game,
+  view,
+  large,
+}: {
+  state: RoomState
+  game: ActiveGame
+  view: CribbageView
+  large?: boolean
+}) {
   const { target, skunk, double_skunk } = view.config
   const line = (points: number) => `${Math.max(0, Math.min(100, (points / target) * 100))}%`
   return (
     <div className={cx('relative w-full rounded-full bg-rule', large ? 'h-4' : 'h-3')}>
-      {[double_skunk, skunk].map((points) => (
+      {/* Keyed by position: a house config can put both lines on the same value,
+          and keying on the value would drop one of them. */}
+      {[double_skunk, skunk].map((points, index) => (
         <span
-          key={points}
+          key={index}
           className="absolute top-0 h-full w-0.5 bg-paper"
           style={{ left: line(points) }}
           aria-hidden="true"
         />
       ))}
       <span className="absolute right-0 top-0 h-full w-0.5 bg-brass" aria-hidden="true" />
-      {view.rows.map((row, index) => (
+      {view.rows.map((row) => (
         <span
           key={row.player_id}
           className={cx(
             'absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-paper',
             large ? 'h-7 w-7' : 'h-5 w-5',
-            index === 0 ? 'bg-crimson' : 'bg-navy',
           )}
-          style={{ left: line(row.points) }}
+          style={{ ...tokenStyle(entityColor(state, game.config, row.player_id)), left: line(row.points) }}
           aria-hidden="true"
         />
       ))}
@@ -86,7 +98,7 @@ export function CribbageBoard({
             {`${view.config.double_skunk} · ${view.config.skunk} · ${view.config.target}`}
           </span>
         </div>
-        <PegTrack view={view} />
+        <PegTrack state={state} game={game} view={view} />
         {view.rows.map((row) => (
           <div key={row.player_id} className="flex flex-wrap items-center gap-2">
             <PlayerToken
@@ -106,7 +118,7 @@ export function CribbageBoard({
                       key={jump}
                       size="sm"
                       aria-label={`${entityName(state, game.config, row.player_id)} peg ${jump}`}
-                      onClick={() => dispatch(bumpTrack(state, row.player_id, 'points', jump))}
+                      onClick={() => dispatch(bumpTrack(state, row.player_id, CRIBBAGE_TRACK, jump))}
                     >
                       +{jump}
                     </Button>
@@ -129,10 +141,15 @@ export function CribbageBoard({
 
       {hand ? (
         <NumberSheet
+          // Keyed per seat: the sheet sits at a fixed position in the tree, so
+          // without a key React reuses the mounted instance and the previous
+          // seat's typed total would be credited to this one.
+          key={hand}
           title={`${entityName(state, game.config, hand)} — hand`}
           value={0}
+          min={0}
           onDismiss={() => setHand(null)}
-          onSave={(value) => dispatch(bumpTrack(state, hand, 'points', value))}
+          onSave={(value) => dispatch(bumpTrack(state, hand, CRIBBAGE_TRACK, value))}
         />
       ) : null}
     </div>
@@ -156,9 +173,9 @@ export function CribbageTv({ state, game }: { state: RoomState; game: ActiveGame
         {view.winner ? <span className="pill text-2xl text-brass">{MARGIN_LABEL[view.margin]}</span> : null}
       </div>
 
-      <PegTrack view={view} large />
+      <PegTrack state={state} game={game} view={view} large />
 
-      <div className={cx('grid gap-4', view.rows.length > 2 ? 'grid-cols-2' : 'grid-cols-2')}>
+      <div className={cx('grid gap-4', columnsFor(view.rows.length))}>
         {view.rows.map((row) => (
           <div key={row.player_id} className="flex flex-col items-center gap-2">
             <span className="flex items-center gap-3 text-3xl">

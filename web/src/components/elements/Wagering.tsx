@@ -21,7 +21,7 @@ import {
   type WageringRoundView,
   type WageringStanding,
 } from '../../elements/wagering'
-import { entityIds, teamOfPlayer } from '../../elements/teams'
+import { entityIds, teamOfPlayer, teamsOf } from '../../elements/teams'
 import { leaderFor, type Leader } from '../../elements/win'
 import { formatScore } from '../../lib/format'
 import { cx } from '../../lib/cx'
@@ -447,7 +447,7 @@ export function StandingsPanel({
             <span className="min-w-0 flex-1 truncate">{entityName(state, config, row.player_id)}</span>
             <span className="text-xs text-muted">
               {row.made} made{row.missed > 0 ? ` \u00b7 ${row.missed} missed` : ''}
-              {row.bags !== undefined ? ` \u00b7 ${row.bags} bags` : ''}
+              {row.bags !== undefined && row.bags > 0 ? ` \u00b7 ${row.bags} ${row.bags === 1 ? 'bag' : 'bags'}` : ''}
             </span>
             <span className="num w-14 text-right text-2xl font-semibold">{formatScore(row.total)}</span>
           </li>
@@ -487,6 +487,7 @@ export function RoundHistory({
   const teamResults = new Map(
     teamRoundResults(game, config).map((result) => [`${result.round}|${result.team_id}`, result.points]),
   )
+  const teamSeats = new Set(teamsOf(game.config).map((team) => team.id))
 
   const table = (
     <div className={tv ? 'overflow-x-auto' : 'mt-2 overflow-x-auto'}>
@@ -521,9 +522,10 @@ export function RoundHistory({
               </td>
               {seats.map((id) => {
                 const teamPoints = teamResults.get(`${entry.round}|${id}`)
-                // Same stale-payload guard as the derived module: a round from an
-                // untrusted snapshot can be missing its field maps entirely.
-                const points = teamPoints ?? seatRoundPoints(game, entry, id, config)
+                // A team cell with no result is an incomplete round: the fold
+                // already said so, and re-running it per cell would be quadratic
+                // in the unscored rounds. Only a player seat needs the fallback.
+                const points = teamPoints ?? (teamSeats.has(id) ? null : seatRoundPoints(game, entry, id, config))
                 const blank = tv ? '\u00b7' : '\u2014'
                 return (
                   <td key={id} className={tv ? 'num px-3 text-right' : 'ruled num px-2 text-right'}>

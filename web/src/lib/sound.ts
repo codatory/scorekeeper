@@ -9,12 +9,16 @@ import { soundEnabled } from './device'
 
 let context: AudioContext | null = null
 
-export function buzz(): void {
+export async function buzz(): Promise<void> {
   if (!soundEnabled()) return
   try {
     if (typeof window === 'undefined' || !window.AudioContext) return
     context ??= new window.AudioContext()
-    if (context.state === 'suspended') void context.resume()
+    // A context created suspended has a frozen currentTime, so the oscillator
+    // window has to be sampled *after* the resume settles or the buzz is scheduled
+    // in the past and never sounds. The resume is awaited and caught here: an
+    // unawaited rejection would escape a function meant never to throw.
+    if (context.state === 'suspended') await context.resume().catch(() => undefined)
     const now = context.currentTime
     const oscillator = context.createOscillator()
     const gain = context.createGain()

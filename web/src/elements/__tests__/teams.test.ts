@@ -16,6 +16,7 @@ import {
   defaultTeams,
   entityIds,
   expandWinners,
+  fillTeams,
   perPlayerScores,
   teamById,
   teamOfPlayer,
@@ -146,6 +147,19 @@ describe('aggregation and expansion', () => {
 describe('the setup guardrail', () => {
   const seats = ['p_ana', 'p_bram', 'p_cy', 'p_dov']
 
+  it('seats anyone the draft does not cover', () => {
+    const draft = [
+      { ...NORTH, members: ['p_ana'] },
+      { ...SOUTH, members: ['p_cy'] },
+    ]
+    const filled = fillTeams(draft, seats)
+    expect(filled.flatMap((team) => team.members).sort()).toEqual([...seats].sort())
+    expect(teamSetupProblem(filled, seats)).toBeNull()
+    // An untouched draft is left alone.
+    expect(fillTeams([NORTH, SOUTH], seats)).toEqual([NORTH, SOUTH])
+    expect(fillTeams([], seats)).toEqual(defaultTeams(seats))
+  })
+
   it('starts from across-the-table partnerships', () => {
     expect(defaultTeams(seats)).toEqual([
       { id: 't_1', name: 'Team 1', color: 'burgundy', members: ['p_ana', 'p_cy'] },
@@ -235,6 +249,39 @@ describe('rotating partnerships', () => {
     expect(north).toMatchObject({ name: 'North', wins: 1, losses: 0, games_played: 1 })
     const east = records.find((r) => r.key === [ids[0], ids[2]].sort().join('|'))!
     expect(east).toMatchObject({ name: 'East', wins: 0, losses: 1, games_played: 1 })
+  })
+
+  it('credits a partnership when any of its members is credited, and counts a composition once', () => {
+    const state = seated('Ana', 'Bram', 'Cy', 'Dov')
+    const ids = state.player_order
+    const north: Team = { id: 't_north', name: 'North', color: 'navy', members: [ids[0], ids[1]] }
+    const south: Team = { id: 't_south', name: 'South', color: 'ochre', members: [ids[2], ids[3]] }
+    run(state, A.startGame(state, EUCHRE, ids, { ...configDefaults(EUCHRE, 4), teams: [north, south] }))
+    run(state, A.setCell(state, state.active_game!, 't_north', 1, 4))
+    run(state, A.finishGame(state.active_game!))
+    // An archive carrying the same membership twice, and a winners list naming
+    // only one member of the winning side.
+    const archived = state.completed_games[0]
+    archived.teams = [north, { ...north, id: 't_north_again' }, south]
+    archived.winners = [ids[0]]
+    const records = teamRecords(state)
+    const northRecord = records.find((r) => r.key === [ids[0], ids[1]].sort().join('|'))!
+    expect(northRecord).toMatchObject({ wins: 1, losses: 0, games_played: 1 })
+    expect(records.find((r) => r.key === [ids[2], ids[3]].sort().join('|'))).toMatchObject({ wins: 0, losses: 1 })
+  })
+
+  it('names an unnamed partnership from its members, not its raw key', () => {
+    const state = seated('Ana', 'Bram')
+    const ids = state.player_order
+    run(state, A.startGame(state, EUCHRE, ids, {
+      ...configDefaults(EUCHRE, 2),
+      teams: [{ id: 't_a', name: 'Us', color: '', members: ids }],
+    }))
+    run(state, A.finishGame(state.active_game!))
+    // An archive written without a name -- an older client, or a hand-authored
+    // snapshot. The client's own parser would have substituted the id.
+    state.completed_games[0].teams[0].name = ''
+    expect(teamRecords(state)[0].name).toBe('Ana & Bram')
   })
 
   it('merges the same membership under its latest name', () => {

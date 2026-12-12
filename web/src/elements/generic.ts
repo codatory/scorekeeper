@@ -13,7 +13,7 @@
 // Invalid combinations are refused at setup with a plain-language reason, never
 // silently coerced. The reducer still folds any config safely.
 
-import type { EngineKind } from '../domain/types'
+import type { EngineKind, Team } from '../domain/types'
 import { allowNegativeOption, bankModeOption, blindOptions, denominationsOption, startingStackOption } from './bank'
 import { boolOff, labelList, numberOf, pick } from './config'
 import { categoriesOption, agesOption } from './categories'
@@ -205,7 +205,10 @@ export function genericUses(config: Record<string, unknown>): ElementUse[] {
       options: [bankModeOption(), ...blindOptions(), denominationsOption(), allowNegativeOption(), startingStackOption()],
     })
     if (config.dealer_rotation === true) uses.push({ id: 'dealer' })
-    uses.push({ id: 'win', options: [winConditionOption()] })
+    // The same win fields as every other mode: the toggles above always offer
+    // win_condition and the threshold, so omitting the fields here would leave a
+    // host with a permanent validation message and no control to satisfy it.
+    uses.push({ id: 'win', options: winOptions(config) })
     return uses
   }
 
@@ -248,14 +251,15 @@ export function genericUses(config: Record<string, unknown>): ElementUse[] {
       options: [chessClockOption(), turnSecondsOption(), incrementSecondsOption(), roundSecondsOption()],
     })
   }
-  uses.push({
-    id: 'win',
-    options:
-      config.end_threshold === true
-        ? [winConditionOption(), targetScoreOption(), gameOverAtOption(100, -100000, 100000)]
-        : [winConditionOption(), targetScoreOption()],
-  })
+  uses.push({ id: 'win', options: winOptions(config) })
   return uses
+}
+
+/** The win fields, with the threshold only when the toggle asked for one. */
+function winOptions(config: Record<string, unknown>): TemplateOption[] {
+  return config.end_threshold === true
+    ? [winConditionOption(), targetScoreOption(), gameOverAtOption(100, -100000, 100000)]
+    : [winConditionOption(), targetScoreOption()]
 }
 
 /**
@@ -266,7 +270,11 @@ export function genericUses(config: Record<string, unknown>): ElementUse[] {
  *
  * The setup screen shows the reason and disables Start; nothing is coerced.
  */
-export function genericProblem(raw: Record<string, unknown>, playerCount: number): string | null {
+export function genericProblem(
+  raw: Record<string, unknown>,
+  playerCount: number,
+  teams: readonly Team[] = [],
+): string | null {
   const mode = scoringModeOf(raw)
   const teamsOn = raw.teams_enabled === true && mode !== 'live_counter' && mode !== 'bank'
   if (playerCount < 1) return 'Add at least one player.'
@@ -295,13 +303,24 @@ export function genericProblem(raw: Record<string, unknown>, playerCount: number
     return 'Shoot the moon only applies to a round ledger.'
   }
   if (raw.timer_enabled === true && raw.chess_clock === true) {
-    const seats = teamsOn ? teamsOf({ teams: raw.teams }).length : playerCount
+    // The resolved partnerships, not raw.teams: the form keeps them in its own
+    // state and only merges them into the config it stores.
+    const seats = teamsOn ? teams.length : playerCount
     if (seats !== 2) return 'A chess clock runs between exactly two seats — two players, or two teams.'
+  }
+  // A race counts up to a target. Left at zero every seat crosses it on frame
+  // one, so the whole table would be badged out and credited as the winner.
+  if (raw.death_direction === 'at_or_above' && (numberOf(raw.death_threshold) ?? 0) <= 0) {
+    return 'A race needs a target above zero — otherwise everybody has already reached it.'
   }
   return null
 }
 
-/** The toggle keys, so the setup screen can keep them out of the parameter form. */
+/**
+ * The toggle keys alone, so the setup screen can keep them out of the parameter
+ * form: a composed element may declare the same key (upper_bonus does), and
+ * rendering it twice would put two controls for one setting on one screen.
+ */
 export const GENERIC_TOGGLE_KEYS: readonly string[] = GENERIC_TOGGLES.flatMap((group) =>
-  group.options.map((option) => option.key),
+  group.options.filter((option) => option.kind === 'toggle').map((option) => option.key),
 )

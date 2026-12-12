@@ -119,11 +119,24 @@ describe('a press passes the turn', () => {
   it('undo restores the previous snapshot', () => {
     const { state, ids, game } = table()
     for (const action of A.armClocks(game)) run(state, action)
-    const press = A.pressClock(state.active_game!, ids[0], T0)
+    run(state, A.startClock(state.active_game!, ids[0], T0))
+    const press = A.pressClock(state.active_game!, ids[0], T0 + 1000)
     for (const action of press) run(state, action)
     expect(state.active_game!.clocks[ids[0]].started_at).toBe(0)
     for (const action of [...press].reverse()) run(state, action.undo!)
-    expect(state.active_game!.clocks[ids[0]]).toEqual({ remaining_ms: 300000, started_at: 0, increment_ms: 0 })
+    expect(state.active_game!.clocks[ids[0]]).toEqual({ remaining_ms: 300000, started_at: T0, increment_ms: 0 })
+  })
+
+  it('a press on a stopped clock starts that seat, not the opponent', () => {
+    const { state, ids, game } = table()
+    for (const action of A.armClocks(game)) run(state, action)
+    const press = A.pressClock(state.active_game!, ids[0], T0)
+    expect(press).toHaveLength(1)
+    for (const action of press) run(state, action)
+    const clocks = state.active_game!.clocks
+    expect(clocks[ids[0]].started_at).toBe(T0)
+    expect(clocks[ids[1]].started_at).toBe(0)
+    expect(timerView(state.active_game!, T0).turn).toBe(ids[0])
   })
 
   it('a clock that ran out reads expired, and the turn is still recorded', () => {
@@ -183,7 +196,14 @@ describe('timers as a generic toggle', () => {
     expect(genericProblem({ timer_enabled: true, chess_clock: true }, 4)).toMatch(/exactly two seats/)
     expect(genericProblem({ timer_enabled: true, chess_clock: true }, 2)).toBeNull()
     expect(genericProblem({ timer_enabled: true, round_seconds: 60 }, 6)).toBeNull()
-    expect(genericProblem({ timer_enabled: true, chess_clock: true, teams_enabled: true, teams: [{ id: 't_1', members: ['a'] }, { id: 't_2', members: ['b'] }] }, 4)).toBeNull()
+    // The resolved partnerships, as the form passes them -- not a teams key on
+    // the raw form state, which the form never carries.
+    const teams = [
+      { id: 't_1', name: 'Us', color: 'navy', members: ['a', 'c'] },
+      { id: 't_2', name: 'Them', color: 'ochre', members: ['b', 'd'] },
+    ]
+    expect(genericProblem({ timer_enabled: true, chess_clock: true, teams_enabled: true }, 4, teams)).toBeNull()
+    expect(genericProblem({ timer_enabled: true, chess_clock: true, teams_enabled: true }, 4)).toMatch(/exactly two seats/)
   })
 
   it('starts a timed game through the real reducer', () => {

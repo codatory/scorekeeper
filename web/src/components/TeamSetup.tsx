@@ -14,16 +14,19 @@ import { Button, Field, PlayerToken, Select, TextInput } from './ui'
 export function TeamSetup({
   state,
   seats,
+  participants,
   teams,
   onChange,
 }: {
   state: RoomState
   /** Every seated player, in dealing order, whether or not they are in this game. */
   seats: string[]
+  /** Who is actually starting: the set the composition is validated against. */
+  participants: string[]
   teams: Team[]
   onChange: (teams: Team[]) => void
 }) {
-  const problem = teamSetupProblem(teams, seats)
+  const problem = teamSetupProblem(teams, participants)
 
   const assign = (teamId: string, playerId: string) => {
     const already = teams.find((team) => team.id === teamId)?.members.includes(playerId)
@@ -40,10 +43,14 @@ export function TeamSetup({
     onChange(teams.map((team) => (team.id === teamId ? { ...team, ...fields } : team)))
 
   const addTeam = () => {
-    const next = teams.length + 1
+    // The first free id, not the count: removing a middle team would otherwise
+    // hand the new one an id that is already taken, and two teams sharing a key
+    // would write each other's scores.
+    let n = 1
+    while (teams.some((team) => team.id === `t_${n}`)) n += 1
     onChange([
       ...teams,
-      { id: `t_${next}`, name: `Team ${next}`, color: PLAYER_COLORS[teams.length % PLAYER_COLORS.length], members: [] },
+      { id: `t_${n}`, name: `Team ${n}`, color: PLAYER_COLORS[teams.length % PLAYER_COLORS.length], members: [] },
     ])
   }
 

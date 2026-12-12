@@ -8,7 +8,8 @@
 // templates/index.ts: Oh Hell's two-phase rounds and the Hook, Yahtzee's fixed
 // thirteen categories with the upper-section bonus wired to its own sheet, and
 // Spades' partnership bag fold. Hearts and Wingspan DO run as presets, and
-// presets.test.ts pins that they score identically to the code templates.
+// elements/__tests__/generic.test.ts pins that they score identically to the code
+// templates.
 
 import type { EngineKind } from '../domain/types'
 import { genericConfig, genericEngine } from '../elements/generic'

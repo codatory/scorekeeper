@@ -7286,7 +7286,6 @@
     "2": {
       "config": {
         "quick_deltas": "1,2,3,4,5,6",
-        "target": 121,
         "skunk": 91,
         "double_skunk": 61,
         "entry_mode": "pegging",
@@ -7396,7 +7395,6 @@
     "4": {
       "config": {
         "quick_deltas": "1,2,3,4,5,6",
-        "target": 121,
         "skunk": 91,
         "double_skunk": 61,
         "entry_mode": "pegging",
@@ -7558,7 +7556,6 @@
     "5": {
       "config": {
         "quick_deltas": "1,2,3,4,5,6",
-        "target": 121,
         "skunk": 91,
         "double_skunk": 61,
         "entry_mode": "pegging",

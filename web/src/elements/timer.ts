@@ -23,7 +23,7 @@ import type { ActiveGame, Clock } from '../domain/types'
 import { intIn } from './config'
 import type { Element } from './index'
 import { numberOption, toggleOption, type TemplateOption } from './options'
-import { entityIds } from './teams'
+import { entityIds, teamsOf } from './teams'
 import { own } from '../lib/own'
 
 /** The shared round timer's seat: owned by the table, like a boss pool. */
@@ -134,5 +134,11 @@ export function roundSecondsOption(def = 0): TemplateOption {
 
 export const timer: Element = {
   id: 'timer',
+  minPlayers: 2,
   options: [chessClockOption(), turnSecondsOption(), incrementSecondsOption(), roundSecondsOption()],
+  setupProblem(config, playerCount) {
+    if (config.chess_clock !== true) return null
+    const seats = teamsOf(config).length || playerCount
+    return seats === 2 ? null : 'A chess clock runs between exactly two seats — two players, or two teams.'
+  },
 }

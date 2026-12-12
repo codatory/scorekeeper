@@ -27,7 +27,9 @@ export function OptionControl({
     )
   }
   if (option.kind === 'toggle') {
-    const on = value === true
+    // The same fallback as the other kinds: a config that omits a key means "not
+    // set", and the control must still show the option's declared default.
+    const on = (value ?? option.default) === true
     return (
       <button
         type="button"

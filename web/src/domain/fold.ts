@@ -57,6 +57,8 @@ export function normalizeState(state: RoomState): RoomState {
       continue
     }
     preset.config ??= {}
+    preset.name ??= ''
+    preset.engine ??= ''
   }
   state.lww ??= {}
   if (state.bracket != null) {
@@ -82,11 +84,23 @@ export function normalizeState(state: RoomState): RoomState {
     game.winners ??= []
     game.final_scores ??= {}
     game.teams ??= []
+    // Go decodes an absent string field to "" and always emits the key, so a
+    // snapshot written before a field existed must be backfilled here or the two
+    // canonical forms drift (missing key vs ""). Consumers read engine to decide
+    // whether a finished game settles chips.
+    game.game_id ??= ''
+    game.template_id ??= ''
+    game.engine ??= ''
+    game.title ??= ''
+    game.finished_at ??= ''
     for (let t = 0; t < game.teams.length; t++) {
       // Go decodes a null entry into the zero Team value; mirror the repair so
       // the two canonical forms stay identical.
       const team = game.teams[t] ?? { id: '', name: '', color: '', members: [] }
       team.members ??= []
+      team.id ??= ''
+      team.name ??= ''
+      team.color ??= ''
       game.teams[t] = team
     }
   }

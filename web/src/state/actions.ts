@@ -20,7 +20,6 @@ import {
   RoomState,
   ScoreEvent,
   type Clock,
-  type EngineKind,
 } from '../domain/types'
 import { ENGINE_SCORING, elementById, hasElement, initialPhaseFor } from '../elements'
 import { nextDealerIndex } from '../elements/dealer'
@@ -28,9 +27,9 @@ import { eliminatedByScore, eliminationWinners, outSeats } from '../elements/eli
 import { expandWinners, perPlayerScores, teamById, teamsOf } from '../elements/teams'
 import { bossSeatOf } from '../elements/tracks'
 import { BUY_IN, CASH_OUT, XFER_IN, XFER_OUT, betTrack, foldTrack, parseBank, wonTrack } from '../elements/bank'
-import { TABLE_CLOCK, chessSeats, clockRemaining, parseTimer } from '../elements/timer'
+import { TABLE_CLOCK, chessSeats, clockRemaining, clockRunning, parseTimer } from '../elements/timer'
 import type { BracketFormat } from '../elements/bracket'
-import { own } from '../lib/own'
+import { own, ownNumber } from '../lib/own'
 import { leaderFor } from '../elements/win'
 import { GameTemplate, configDefaults, elementsFor } from '../templates'
 import { colorForIndex } from '../lib/colors'
@@ -450,16 +449,31 @@ export function armClocks(game: ActiveGame): Action[] {
 }
 
 /**
- * A press: freeze my clock at the local now, add the increment, and start the
- * other seat. Two writes, appended together, so the turn passes atomically as
- * far as the outbox is concerned.
+ * A press on a *running* clock freezes it at the local now, adds the increment
+ * and starts the other seat -- two writes, appended together, so the turn passes
+ * as one outbox batch. A press on a stopped clock starts that seat instead:
+ * otherwise the first tap of a game would burn the opponent's time, which is the
+ * opposite of what the button offers.
  */
 export function pressClock(game: ActiveGame, seat: string, now: number): Action[] {
   const config = parseTimer(game.config)
-  const seats = chessSeats(game)
-  const other = seats.find((id) => id !== seat)
   const mine = own(game.clocks, seat)
   const increment = mine?.increment_ms ?? config.increment_seconds * 1000
+  if (!clockRunning(mine)) {
+    return [
+      clockWrite(
+        game,
+        seat,
+        {
+          remaining_ms: mine ? clockRemaining(mine, now) : config.turn_seconds * 1000,
+          started_at: now,
+          increment_ms: increment,
+        },
+        'Clock started',
+      ),
+    ]
+  }
+  const other = chessSeats(game).find((id) => id !== seat)
   const remaining = Math.min(MAX_CLOCK_MS, clockRemaining(mine, now) + increment)
   const out = [clockWrite(game, seat, { remaining_ms: remaining, started_at: 0, increment_ms: increment }, 'Clock pressed')]
   if (other !== undefined) {
@@ -505,7 +519,7 @@ export function pauseClock(game: ActiveGame, seat: string, now: number): Action 
     {
       remaining_ms: clock ? clockRemaining(clock, now) : config.turn_seconds * 1000,
       started_at: 0,
-      increment_ms: clock?.increment_ms ?? 0,
+      increment_ms: clock?.increment_ms ?? config.increment_seconds * 1000,
     },
     'Clock paused',
   )
@@ -542,7 +556,10 @@ export function resetTableTimer(game: ActiveGame): Action {
  */
 export function pickFirstPlayer(game: ActiveGame): Action {
   const seats = game.participants.length
-  if (seats === 0) return roundState(game, {}, 'No seats to pick from')
+  // A started game always has seats; if one somehow does not, write the pointer
+  // it already has. An empty payload would clear the undo stack while changing
+  // nothing, and the bar would then offer to undo a pick that never happened.
+  if (seats === 0) return roundState(game, { dealer_index: game.dealer_index }, 'No seats to pick from')
   const index = Math.floor(Math.random() * seats)
   return roundState(game, { dealer_index: index }, 'First player picked')
 }
@@ -569,7 +586,7 @@ export function recordMatchResult(matchId: string, winner: string): Action {
  * on the table, so it clears the undo stack like a new game does. The config is
  * stored opaquely -- every rule in it is derived, on every peer.
  */
-export function savePreset(name: string, engine: EngineKind, config: Record<string, unknown>): Action {
+export function savePreset(name: string, engine: string, config: Record<string, unknown>): Action {
   return action(EventTypes.PresetUpsert, { name, engine, config }, `Saved ${name}`, null)
 }
 
@@ -666,21 +683,31 @@ export function transfer(state: RoomState, from: string, to: string, amount: num
 }
 
 /**
- * One tap posts the blinds: the seats left of the dealer, in order. The picker
- * peer emits the events so every phone agrees -- nobody rolls locally.
+ * One tap posts the blinds. The picker peer emits the events so every phone
+ * agrees -- nobody rolls locally.
+ *
+ * Idempotent per hand: once any seat has contributed to this hand the blinds are
+ * already posted, and a second tap must not double them. The board disables the
+ * button on the same condition; this guard is what makes a stale or racing tap
+ * harmless rather than relying on the UI alone.
  */
 export function postBlinds(state: RoomState, game: ActiveGame): Action[] {
   const config = parseBank(game.config)
   const seats = game.participants
   if (seats.length < 2) return []
+  const betKey = betTrack(game.current_round)
+  if (seats.some((id) => (ownNumber(game.counters[id] ?? {}, betKey) ?? 0) > 0)) return []
   const at = (offset: number) => seats[(((game.dealer_index + offset) % seats.length) + seats.length) % seats.length]
+  // Heads-up the dealer posts the small blind and acts first before the flop;
+  // with three or more seats the blinds are the two seats left of the dealer.
+  const headsUp = seats.length === 2
+  const small = at(headsUp ? 0 : 1)
+  const big = at(headsUp ? 1 : 2)
   const out: Action[] = []
-  const small = at(1)
-  const big = at(2)
   if (config.ante > 0) {
     for (const seat of seats) out.push(bet(state, game, seat, config.ante))
   }
   if (config.small_blind > 0 && small !== undefined) out.push(bet(state, game, small, config.small_blind))
-  if (config.big_blind > 0 && big !== undefined && big !== small) out.push(bet(state, game, big, config.big_blind))
+  if (config.big_blind > 0 && big !== undefined) out.push(bet(state, game, big, config.big_blind))
   return out
 }

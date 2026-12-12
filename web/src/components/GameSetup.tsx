@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Engines, RoomState, type EngineKind, type Team } from '../domain/types'
+import { forbiddenKey } from '../domain/reduce'
 import { TEMPLATES, configDefaults, genericTemplate, templateById } from '../templates'
-import { hasElement, minPlayersFor, previewFor } from '../elements'
-import { GENERIC_ID, genericConfig, genericProblem, scoringModeOf } from '../elements/generic'
-import { defaultTeams, teamSetupProblem } from '../elements/teams'
+import { compositionProblem, hasElement, minPlayersFor, previewFor } from '../elements'
+import { GENERIC_ID, GENERIC_TOGGLE_KEYS, genericConfig, genericProblem, scoringModeOf } from '../elements/generic'
+import { defaultTeams, fillTeams, teamSetupProblem } from '../elements/teams'
 import { savePreset, startGame, type Action } from '../state/actions'
 import { Button, Field, PlayerToken } from './ui'
 import { GenericToggles } from './GenericSetup'
@@ -85,7 +86,10 @@ export function GameSetup({
   dispatch: (action: Action) => void
   onStarted?: () => void
 }) {
-  const seated = state.player_order.filter((id) => state.roster[id] && state.roster[id].active !== false)
+  const seated = useMemo(
+    () => state.player_order.filter((id) => state.roster[id] && state.roster[id].active !== false),
+    [state.player_order, state.roster],
+  )
   const [templateId, setTemplateId] = useState(TEMPLATES[0].id)
   // Stored as an exclusion set so a player added while this form is open is
   // seated by default rather than silently left out.
@@ -98,7 +102,7 @@ export function GameSetup({
     const kept = order.filter((id) => seated.includes(id))
     return [...kept, ...seated.filter((id) => !order.includes(id))]
   }, [order, seated])
-  const participants = seats.filter((id) => !out.includes(id))
+  const participants = useMemo(() => seats.filter((id) => !out.includes(id)), [seats, out])
   const baseTemplate = templateById(templateId) ?? TEMPLATES[0]
   const isGeneric = baseTemplate.id === GENERIC_ID
   // Only the edits are state. Everything else follows the template and the seat
@@ -110,15 +114,15 @@ export function GameSetup({
   const [teamDraft, setTeamDraft] = useState<Team[] | null>(null)
   const raw = useMemo(() => ({ ...GENERIC_DEFAULTS, ...edits }), [edits])
   const usesTeams = isGeneric
-    ? raw.teams_enabled === true && scoringModeOf(raw) !== 'live_counter'
+    ? raw.teams_enabled === true && scoringModeOf(raw) !== 'live_counter' && scoringModeOf(raw) !== 'bank'
     : hasElement(baseTemplate.elements, 'teams')
+  // The draft keeps every seated player's membership; only the config handed to
+  // the game is filtered to the participants. Filtering the draft itself would
+  // permanently drop a player who sat out and was then re-seated.
+  const draft = useMemo(() => fillTeams(teamDraft ?? defaultTeams(seats), seats), [teamDraft, seats])
   const teams = useMemo(
-    () =>
-      (teamDraft ?? defaultTeams(seats)).map((team) => ({
-        ...team,
-        members: team.members.filter((id) => participants.includes(id)),
-      })),
-    [teamDraft, seats, participants],
+    () => draft.map((team) => ({ ...team, members: team.members.filter((id) => participants.includes(id)) })),
+    [draft, participants],
   )
   const config = useMemo(() => {
     if (isGeneric) return genericConfig({ ...raw, teams })
@@ -138,7 +142,9 @@ export function GameSetup({
 
   const needs = minPlayersFor(template.elements)
   const teamProblem = usesTeams ? teamSetupProblem(teams, participants) : null
-  const setupProblem = isGeneric ? genericProblem(raw, participants.length) : null
+  const setupProblem = isGeneric
+    ? genericProblem(raw, participants.length, teams)
+    : compositionProblem(template.elements, config, participants.length)
   const ready = participants.length >= needs && teamProblem === null && setupProblem === null
 
   const pick = (id: string) =>
@@ -154,12 +160,14 @@ export function GameSetup({
     setOrder(next)
   }
 
-  const reason =
-    participants.length < needs
-      ? needs > 1
-        ? `This game needs at least ${needs} players.`
-        : 'Add at least one player.'
-      : (setupProblem ?? teamProblem)
+  const seatReason =
+    needs > 1 ? `This game needs at least ${needs} players.` : 'Add at least one player.'
+  const reason = participants.length < needs ? seatReason : (setupProblem ?? teamProblem)
+  // The reducer refuses a preset name carrying ':' or naming an Object.prototype
+  // member, and the import path enforces exactly that set. Saving must not offer
+  // a name the room will then reject.
+  const presetName = template.title
+  const presetNameOk = presetName.trim() !== '' && !forbiddenKey(presetName)
 
   return (
     <div className="flex flex-col gap-4">
@@ -197,18 +205,27 @@ export function GameSetup({
         <h3 className="display text-lg">Setup</h3>
         {isGeneric ? <GenericToggles raw={raw} setOption={setOption} /> : null}
         <div className="grid gap-3 sm:grid-cols-2">
-          {template.options.map((option) => (
-            <Field key={option.key} label={option.label} hint={option.hint}>
-              <OptionControl option={option} value={config[option.key]} onChange={setOption} />
-            </Field>
-          ))}
+          {template.options
+            // A composed element can declare a key the toggles already render
+            // (upper_bonus does); two controls for one setting is a trap.
+            .filter((option) => !GENERIC_TOGGLE_KEYS.includes(option.key))
+            .map((option) => (
+              <Field key={option.key} label={option.label} hint={option.hint}>
+                <OptionControl option={option} value={config[option.key]} onChange={setOption} />
+              </Field>
+            ))}
         </div>
         {preview ? <p className="text-sm text-muted">{preview}</p> : null}
         {isGeneric ? (
           <Button
             size="sm"
-            disabled={setupProblem !== null}
-            onClick={() => dispatch(savePreset(template.title, template.engine, config))}
+            disabled={!presetNameOk || !ready}
+            onClick={() => {
+              // The membership is tonight's, not the preset's: a reusable game
+              // keeps the "play in teams" toggle but not who sat where.
+              const { teams: _tonight, ...reusable } = config
+              dispatch(savePreset(presetName, template.engine, reusable))
+            }}
           >
             Save as template
           </Button>
@@ -270,7 +287,9 @@ export function GameSetup({
         )}
       </div>
 
-      {usesTeams ? <TeamSetup state={state} seats={seats} teams={teams} onChange={setTeamDraft} /> : null}
+      {usesTeams ? (
+        <TeamSetup state={state} seats={seats} participants={participants} teams={draft} onChange={setTeamDraft} />
+      ) : null}
 
       <Button
         variant="primary"

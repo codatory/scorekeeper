@@ -33,6 +33,9 @@ describe('preset files', () => {
     expect(presetFileProblem(file([{ ...GOLF, name: 'house:golf' }]))).toMatch(/not a usable preset name/)
     expect(presetFileProblem(file([{ ...GOLF, name: '__proto__' }]))).toMatch(/not a usable preset name/)
     expect(presetFileProblem(file([{ ...GOLF, name: 'constructor' }]))).toMatch(/not a usable preset name/)
+    // The reducer's own list, not Object.prototype's own keys: 'prototype' is
+    // forbidden by the reducer but is not an own property of Object.prototype.
+    expect(presetFileProblem(file([{ ...GOLF, name: 'prototype' }]))).toMatch(/not a usable preset name/)
   })
 
   it('refuses a duplicate, an unknown engine and a config that is not an object', () => {

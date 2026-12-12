@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { bankView, oddChipOrder, settlement, splitPot } from '../../elements/bank'
+import { useEffect, useState } from 'react'
+import { bankView, potAwards, settlement } from '../../elements/bank'
 import {
   awardPot,
   bet,
@@ -10,11 +10,15 @@ import {
   postBlinds,
   transfer,
 } from '../../state/actions'
-import { NumberSheet } from '../NumberSheet'
+import { NumberSheet, wholeNumber } from '../NumberSheet'
 import { entityName } from '../roster'
+import { formatScore } from '../../lib/format'
 import { BankSeat, SettlementList } from '../elements/Bank'
 import { Button, Field, Select, TextInput } from '../ui'
 import type { BoardProps } from './types'
+
+/** A ceiling on a typed transfer: a whole night's bank is not a bigger number. */
+const MAX_TRANSFER = 1_000_000
 
 /**
  * Chips, pots and the settlement. A thin shell: the seat and the settlement list
@@ -23,16 +27,36 @@ import type { BoardProps } from './types'
  */
 export function BankBoard({ state, game, dispatch, readOnly }: BoardProps) {
   const view = bankView(game)
-  const [sheet, setSheet] = useState<{ player: string; kind: 'buy_in' | 'bet' | 'cash_out' } | null>(null)
-  const [from, setFrom] = useState(game.participants[0] ?? '')
-  const [to, setTo] = useState(game.participants[1] ?? '')
+  const [sheet, setSheet] = useState<{ player: string; kind: 'bet' | 'cash_out' } | null>(null)
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
   const [amount, setAmount] = useState('')
+  const [deadSeat, setDeadSeat] = useState('')
   const transfers = settlement(view.rows)
   const poker = view.mode === 'poker'
   // A rebuy while chips are in the middle is refused at the table, not in the
   // reducer: the reducer still folds a buy-in safely whenever it arrives, so a
   // peer that disagrees cannot corrupt the stacks. Between hands it is allowed.
   const handLive = poker && view.pot > 0
+  const blindsPosted = view.rows.some((row) => row.bet > 0)
+  // Seats come and go between hands; a select seeded once at mount would keep an
+  // id that is no longer in the game and move chips to a player who left.
+  const seats = game.participants
+  const fromSeat = seats.includes(from) ? from : (seats[0] ?? '')
+  const toSeat = seats.includes(to) ? to : (seats[1] ?? seats[0] ?? '')
+  const deadPot = view.side_pots.some((pot) => pot.eligible.length === 0)
+  const awardable = view.pot > 0 && (!deadPot || seats.includes(deadSeat))
+  // The same whole-number contract as the entry sheet, with a ceiling: one extra
+  // keystroke must not write an irreversible two-event ledger transfer.
+  const transferAmount = wholeNumber(amount)
+  const transferOk =
+    transferAmount !== null && transferAmount > 0 && transferAmount <= MAX_TRANSFER && fromSeat !== toSeat
+
+  // A spectator whose phone turns read-only mid-edit must not still be able to
+  // save: the same guard CategoryBoard applies.
+  useEffect(() => {
+    if (readOnly) setSheet(null)
+  }, [readOnly])
 
   const send = (actions: ReturnType<typeof buyIn>[]) => {
     for (const action of actions) dispatch(action)
@@ -40,16 +64,16 @@ export function BankBoard({ state, game, dispatch, readOnly }: BoardProps) {
 
   const save = (value: number) => {
     if (!sheet || value === 0) return
-    if (sheet.kind === 'buy_in') dispatch(buyIn(state, sheet.player, value))
-    else if (sheet.kind === 'bet') dispatch(bet(state, game, sheet.player, value))
+    if (sheet.kind === 'bet') dispatch(bet(state, game, sheet.player, value))
     else dispatch(cashOut(state, sheet.player, value))
   }
 
-  const award = (potIndex: number) => {
-    const pot = view.side_pots[potIndex]
-    if (!pot) return
-    const order = oddChipOrder(game, pot.eligible)
-    send(awardPot(state, view.hand, splitPot(pot.amount, pot.eligible, order)))
+  // Every slice at once: the pot is bets minus awards, so paying it out empties
+  // it and the button disables itself. A per-slice button would stay live after
+  // its slice was paid and a second tap would double the winner's stack.
+  const award = () => {
+    if (!awardable) return
+    send(awardPot(state, view.hand, potAwards(game, view, deadPot ? deadSeat : null)))
   }
 
   return (
@@ -65,7 +89,7 @@ export function BankBoard({ state, game, dispatch, readOnly }: BoardProps) {
         {!readOnly ? (
           <>
             {poker ? (
-              <Button size="sm" onClick={() => send(postBlinds(state, game))}>
+              <Button size="sm" disabled={blindsPosted} onClick={() => send(postBlinds(state, game))}>
                 Post blinds
               </Button>
             ) : null}
@@ -82,6 +106,7 @@ export function BankBoard({ state, game, dispatch, readOnly }: BoardProps) {
           state={state}
           game={game}
           row={row}
+          denominations={view.config.denominations}
           readOnly={readOnly}
           onBuyIn={(player) => dispatch(buyIn(state, player, view.config.starting_stack))}
           onBet={(player) => setSheet({ player, kind: 'bet' })}
@@ -94,29 +119,47 @@ export function BankBoard({ state, game, dispatch, readOnly }: BoardProps) {
       {poker && view.side_pots.length > 0 ? (
         <div className="card flex flex-col gap-2 p-3">
           <h3 className="display text-lg">Pots</h3>
-          {view.side_pots.map((pot, index) => (
-            <div key={index} className="ruled flex flex-wrap items-center gap-2 py-2">
-              <span className="num text-xl font-semibold">{pot.amount}</span>
+          {view.side_pots.map((pot) => (
+            <div
+              key={`${pot.amount}:${pot.eligible.join('|')}`}
+              className="ruled flex flex-wrap items-center gap-2 py-2"
+            >
+              <span className="num text-xl font-semibold">{formatScore(pot.amount)}</span>
               <span className="min-w-0 flex-1 truncate text-sm text-muted">
                 {pot.eligible.length > 0
                   ? pot.eligible.map((id) => entityName(state, game.config, id)).join(', ')
-                  : 'everybody folded — award it by hand'}
+                  : 'everybody folded — the table names who takes it'}
               </span>
-              {!readOnly && pot.eligible.length > 0 ? (
-                <Button size="sm" onClick={() => award(index)}>
-                  {pot.eligible.length > 1 ? 'Split' : 'Award'}
-                </Button>
-              ) : null}
             </div>
           ))}
+          {!readOnly ? (
+            <div className="flex flex-wrap items-end gap-2">
+              {deadPot ? (
+                <Field label="Dead pot to">
+                  <Select value={deadSeat} onChange={(event) => setDeadSeat(event.target.value)}>
+                    <option value="">choose a seat</option>
+                    {seats.map((id) => (
+                      <option key={id} value={id}>
+                        {entityName(state, game.config, id)}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              ) : null}
+              <Button size="sm" className="ml-auto" disabled={!awardable} onClick={award}>
+                Award pots
+              </Button>
+            </div>
+          ) : null}
+          {view.pot <= 0 ? <p className="text-xs text-muted">Paid out. Start the next hand to bet again.</p> : null}
         </div>
       ) : null}
 
       {!poker && !readOnly ? (
         <div className="card grid gap-2 p-3 sm:grid-cols-[1fr_1fr_auto_auto]">
           <Field label="From">
-            <Select value={from} onChange={(event) => setFrom(event.target.value)}>
-              {game.participants.map((id) => (
+            <Select value={fromSeat} onChange={(event) => setFrom(event.target.value)}>
+              {seats.map((id) => (
                 <option key={id} value={id}>
                   {entityName(state, game.config, id)}
                 </option>
@@ -124,8 +167,8 @@ export function BankBoard({ state, game, dispatch, readOnly }: BoardProps) {
             </Select>
           </Field>
           <Field label="To">
-            <Select value={to} onChange={(event) => setTo(event.target.value)}>
-              {game.participants.map((id) => (
+            <Select value={toSeat} onChange={(event) => setTo(event.target.value)}>
+              {seats.map((id) => (
                 <option key={id} value={id}>
                   {entityName(state, game.config, id)}
                 </option>
@@ -138,9 +181,10 @@ export function BankBoard({ state, game, dispatch, readOnly }: BoardProps) {
           <div className="flex items-end">
             <Button
               size="sm"
-              disabled={from === to || from === '' || to === '' || !Number.isFinite(Number(amount)) || Number(amount) <= 0}
+              disabled={!transferOk || !seats.includes(fromSeat) || !seats.includes(toSeat)}
               onClick={() => {
-                send(transfer(state, from, to, Math.trunc(Number(amount))))
+                if (transferAmount === null) return
+                send(transfer(state, fromSeat, toSeat, transferAmount))
                 setAmount('')
               }}
             >
@@ -158,10 +202,12 @@ export function BankBoard({ state, game, dispatch, readOnly }: BoardProps) {
 
       {sheet ? (
         <NumberSheet
-          title={`${entityName(state, game.config, sheet.player)} — ${
-            sheet.kind === 'buy_in' ? 'buy in' : sheet.kind === 'bet' ? 'bet' : 'cash out'
-          }`}
-          value={sheet.kind === 'buy_in' ? view.config.starting_stack : 0}
+          // Keyed per seat and kind: the sheet sits at a fixed position, so
+          // without a key the previous seat's typed amount would carry over.
+          key={`${sheet.player}:${sheet.kind}`}
+          title={`${entityName(state, game.config, sheet.player)} — ${sheet.kind === 'bet' ? 'bet' : 'cash out'}`}
+          value={0}
+          min={0}
           onDismiss={() => setSheet(null)}
           onSave={save}
         />

@@ -2,6 +2,15 @@ import { useState } from 'react'
 import { Button, Modal } from './ui'
 
 /**
+ * The whole-number contract, shared with any other numeric entry: Number() would
+ * happily take 3.5, 1e3 or 0x10 and write one of them into a score.
+ */
+export function wholeNumber(text: string): number | null {
+  const trimmed = text.trim()
+  return /^-?\d+$/.test(trimmed) ? Number(trimmed) : null
+}
+
+/**
  * Exact numeric entry. A rummy round is 87 and a Wingspan category is 43, so a
  * stepper alone would be torture; this is a big field plus the handful of jumps
  * a hand actually reaches for.
@@ -36,9 +45,7 @@ export function NumberSheet({
 }) {
   const [text, setText] = useState(value === null ? '' : String(value))
   const trimmed = text.trim()
-  // "Whole number" is the contract, not a hint: Number() would happily take 3.5,
-  // 1e3 or 0x10 and save one of them into a score.
-  const parsed = /^-?\d+$/.test(trimmed) ? Number(trimmed) : null
+  const parsed = wholeNumber(text)
   const valid = parsed !== null && parsed >= min && parsed <= max
   const clamp = (n: number) => Math.min(max, Math.max(min, n))
   // The jumps belong to the caller; dedupe so two equal steps cannot collide on a key.

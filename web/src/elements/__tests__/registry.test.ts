@@ -7,6 +7,7 @@ import {
   composeDefaults,
   composeOptions,
   elementById,
+  hasElement,
   minPlayersFor,
   previewFor,
   type ElementUse,
@@ -40,7 +41,7 @@ const FORM: Record<string, string[]> = {
   poker: ['bank_mode', 'small_blind', 'big_blind', 'ante', 'denominations', 'allow_negative', 'starting_stack'],
   bank: ['bank_mode', 'small_blind', 'big_blind', 'ante', 'denominations', 'allow_negative', 'starting_stack'],
   chess: ['chess_clock', 'turn_seconds', 'increment_seconds', 'round_seconds', 'round_count', 'delta_entry'],
-  cribbage: ['quick_deltas', 'target', 'skunk', 'double_skunk', 'entry_mode', 'win_condition', 'game_over_at'],
+  cribbage: ['quick_deltas', 'skunk', 'double_skunk', 'entry_mode', 'win_condition', 'game_over_at'],
   wingspan: ['categories', 'round_count'],
   seven_wonders: ['categories', 'ages'],
   freeform: ['round_labels', 'delta_entry'],
@@ -106,8 +107,8 @@ describe('template composition', () => {
 
   it('asks for two seats only where the composition needs them', () => {
     for (const template of TEMPLATES) {
-      const expected = template.engine === Engines.BidAndTrick ? 2 : 1
-      expect(minPlayersFor(template.elements), template.id).toBe(expected)
+      const needsTwo = template.engine === Engines.BidAndTrick || hasElement(template.elements, 'timer')
+      expect(minPlayersFor(template.elements), template.id).toBe(needsTwo ? 2 : 1)
     }
   })
 

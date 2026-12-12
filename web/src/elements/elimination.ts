@@ -57,7 +57,8 @@ export function parseThresholds(value: unknown): Threshold[] {
     if (typeof entry !== 'string') continue
     const le = entry.indexOf('<=')
     const ge = entry.indexOf('>=')
-    const at = le < 0 ? ge : ge < 0 ? le : Math.min(le, ge)
+    let at = ge
+    if (le >= 0 && (ge < 0 || le < ge)) at = le
     if (at < 0) continue
     const track = entry.slice(0, at).trim()
     const parsed = numberOf(entry.slice(at + 2))
@@ -149,8 +150,13 @@ export function eliminatedByScore(
  * lasted with the most life did the least dying.
  *
  * Two presets read the same thresholds differently: a race credits whoever
- * reached the target first, and a boss pool credits the whole table when the
- * shared counter dies.
+ * reached the target, and a boss pool credits the whole table when the shared
+ * counter dies.
+ *
+ * A race credits *every* seat that has crossed, not only the first: canonical
+ * counter state carries no ordering, so after an offline merge two seats can both
+ * be past the target and the derivation cannot say who got there first. The
+ * finish sheet lets the table name the winner when that happens.
  *
  * `byScore` is the leader the win element already picked from the final scores.
  */

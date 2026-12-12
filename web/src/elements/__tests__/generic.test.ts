@@ -191,6 +191,13 @@ describe('the setup guardrail', () => {
     // Sanitizing drops the teams rather than scoring one member's taps for both.
     expect(Object.hasOwn(genericConfig({ scoring_mode: 'live_counter', teams_enabled: true }), 'teams')).toBe(false)
   })
+
+  it('refuses a race whose target is zero, which everybody has already reached', () => {
+    expect(genericProblem({ scoring_mode: 'live_counter', death_direction: 'at_or_above', death_threshold: 0 }, 2)).toMatch(/target above zero/)
+    expect(genericProblem({ scoring_mode: 'live_counter', death_direction: 'at_or_above' }, 2)).toMatch(/target above zero/)
+    expect(genericProblem({ scoring_mode: 'live_counter', death_direction: 'at_or_above', death_threshold: 100 }, 2)).toBeNull()
+    expect(genericProblem({ scoring_mode: 'live_counter', death_threshold: 0 }, 2)).toBeNull()
+  })
 })
 
 describe('the starter presets score like the templates they replace', () => {

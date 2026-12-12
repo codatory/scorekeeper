@@ -153,6 +153,21 @@ describe('normalizeState', () => {
     ])
   })
 
+  it('backfills the string fields Go decodes to empty, so the canonical forms match', () => {
+    const raw = JSON.parse(`{
+      "completed_games": [
+        { "game_id": "g_1", "winners": [], "final_scores": {}, "teams": [{ "id": "t_a", "members": [] }] }
+      ],
+      "presets": { "golf": { "config": {} } }
+    }`) as RoomState
+
+    const got = normalizeState(raw)
+
+    expect(got.completed_games[0]).toMatchObject({ template_id: '', engine: '', title: '', finished_at: '' })
+    expect(got.completed_games[0].teams[0]).toMatchObject({ name: '', color: '' })
+    expect(got.presets.golf).toMatchObject({ name: '', engine: '' })
+  })
+
   it('drops a nil preset rather than materialising a phantom one', () => {
     const raw = JSON.parse(`{
       "presets": { "gone": null, "golf": { "name": "golf", "engine": "round_ledger", "config": null } }

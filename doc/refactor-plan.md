@@ -534,6 +534,58 @@ champion.
 Still open, and explicitly deferred: CSV/print recap export and recent games on
 the create screen.
 
+## The review pass (open-code-review over all eight commits)
+
+Two native OCR runs: the first covered 32 of 63 files (31 timed out at the default
+deadline, including both reducers), so a resumed run with a longer deadline
+covered all 63. 109 findings in total; every high and medium was verified against
+the code and fixed, plus the low ones that were cheap and clearly right.
+
+The ones worth recording:
+
+- **A press on a stopped chess clock started the *opponent's* clock.** The first
+  tap of a game burned the other player's time. `pressClock` now branches on
+  `clockRunning`: a stopped clock starts its own seat, a running one passes.
+- **A pot could be awarded twice**, minting chips: `sidePots` is built from
+  contributions and an award only adds to `won_<hand>`, so the slices re-derived
+  identically and the button stayed live. The board now awards every slice at
+  once and `potAwards` returns nothing once the pot is empty. A dead pot (everyone
+  folded) goes to a seat the table names, which also fixes the stuck-chips case.
+- **`postBlinds` double-posted** on a second tap, and heads-up blinds were
+  backwards (the dealer took the big blind). Both fixed; the action is idempotent
+  per hand and the button disables on the same condition.
+- **A re-draw left the old per-match LWW claims in place.** Match ids are
+  deterministic, so a second tournament reuses the same claim paths and a phone
+  whose clock runs behind would have its genuinely-new result silently dropped.
+  `BRACKET_SET` now clears `bracketresult:*` in **both** reducers
+  (`bracket_redraw_claims.json` pins it with a lower ULID that must still land).
+- **Double elimination stalled on a non-power-of-two field**: a first-round bye
+  has no loser, so the losers matches got an empty seat that could never be
+  decided. Refused at setup with a reason rather than drawing a broken bracket.
+- **`normalizeState` did not backfill the new string fields** (`engine` on an
+  archive, `name`/`engine` on a preset), so a pre-change snapshot drifted from
+  Go's always-emitted `""`. Backfilled, with a test.
+- **The entry sheets kept their typed value across seats** — React reuses a
+  mounted `NumberSheet` at a fixed tree position. Keyed per seat in cribbage, the
+  counter and the bank.
+- **Large-target mode scaled static badges and *lowered* the preset textarea.**
+  Unlayered rules outrank utilities in both directions. Scoped to interactive
+  elements and `:not(textarea)`; re-verified in a browser (targets 44→56, badge
+  stays 24, textarea stays 160).
+- **The import cap counted the file, not the room**, so importing into a room
+  that already had presets half-applied. Now capacity-aware before dispatch.
+- **`presetFileProblem` approximated the reducer's forbidden set** with
+  `Object.hasOwn(Object.prototype, …)`, which differs in both directions
+  (`prototype` vs `__defineGetter__`). It now imports the reducer's own
+  `forbiddenKey`, exported as the single definition.
+
+**One finding disputed, not changed:** OCR flagged Spades bags accruing when both
+partners bid nil (combined bid 0, so every trick is an overtrick). That is the
+standard rule — a nil bidder's tricks count against the team, and with no contract
+every trick taken is a bag. Changing it would alter scoring, so it stands, and the
+`made` counter for a no-contract round is a display nuance rather than a wrong
+total.
+
 ## Two readings of "out"
 
 `isOut(row)` (the board badge) only badges a track the game actually tracks.

@@ -1,0 +1,59 @@
+{
+  "name": "bracket_redraw_claims",
+  "description": "A re-draw is a new tournament, so the previous draw's per-match claims must not survive it. Match ids are deterministic (W1-0, S2-1, GF-0), so a second tournament reuses exactly the same claim paths -- and because a claim needs a strictly greater event id, a phone whose clock runs behind would emit a lower ULID for a genuinely new result and have it silently dropped. BRACKET_SET clears the old bracketresult claims in both reducers. The result recorded here carries a LOWER event id than the first draw's result for the same match, and must still land.",
+  "initial_state": null,
+  "events": [
+    {
+      "event_id": "01JBRACKET000000000000000010",
+      "room_code": "K7M9",
+      "seq": 1,
+      "actor_id": "cli_a",
+      "type": "BRACKET_SET",
+      "payload": { "format": "single", "players": ["p_01", "p_02", "p_03", "p_04"], "rounds": 0 }
+    },
+    {
+      "event_id": "01JBRACKET000000000000000020",
+      "room_code": "K7M9",
+      "seq": 2,
+      "actor_id": "cli_a",
+      "type": "BRACKET_RESULT",
+      "payload": { "match_id": "W1-0", "winner": "p_01" }
+    },
+    {
+      "event_id": "01JBRACKET000000000000000030",
+      "room_code": "K7M9",
+      "seq": 3,
+      "actor_id": "cli_a",
+      "type": "BRACKET_SET",
+      "payload": { "format": "single", "players": ["p_01", "p_02", "p_03", "p_04"], "rounds": 0 }
+    },
+    {
+      "event_id": "01JBRACKET000000000000000005",
+      "room_code": "K7M9",
+      "seq": 4,
+      "actor_id": "cli_b",
+      "type": "BRACKET_RESULT",
+      "payload": { "match_id": "W1-0", "winner": "p_02" }
+    }
+  ],
+  "expected_state": {
+    "room_code": "K7M9",
+    "name": "",
+    "roster": {},
+    "player_order": [],
+    "evening_ledger": {},
+    "completed_games": [],
+    "presets": {},
+    "bracket": {
+      "format": "single",
+      "players": ["p_01", "p_02", "p_03", "p_04"],
+      "rounds": 0,
+      "results": { "W1-0": "p_02" }
+    },
+    "active_game": null,
+    "lww": {
+      "bracket": "01JBRACKET000000000000000030",
+      "bracketresult:W1-0": "01JBRACKET000000000000000005"
+    }
+  }
+}

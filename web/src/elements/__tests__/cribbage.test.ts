@@ -64,11 +64,16 @@ describe('the primary track is config', () => {
 })
 
 describe('the pegging board', () => {
-  it('reads the lines and clamps them below the winning post', () => {
+  it('reads the lines and keeps them ordered below the winning post', () => {
     expect(parseCribbage({})).toEqual({ target: 121, skunk: 91, double_skunk: 61, entry_mode: 'pegging' })
-    const short = parseCribbage({ target: 61, skunk: 91, double_skunk: 61 })
+    const short = parseCribbage({ game_over_at: 61, skunk: 91, double_skunk: 61 })
     expect(short.skunk).toBe(60)
-    expect(short.double_skunk).toBe(60)
+    expect(short.double_skunk).toBe(59)
+    // An inverted pair is held in order: the classifier reports the worse margin
+    // first, so a double-skunk line above the skunk line would mislabel a loser.
+    const inverted = parseCribbage({ skunk: 61, double_skunk: 91 })
+    expect(inverted.skunk).toBe(61)
+    expect(inverted.double_skunk).toBe(60)
   })
 
   it('positions a peg by its fraction of the track', () => {
@@ -130,6 +135,15 @@ describe('a full game to 121 with a skunk', () => {
     run(state, A.bumpTrack(state, ids[0], CRIBBAGE_TRACK, 121))
     run(state, A.bumpTrack(state, ids[1], CRIBBAGE_TRACK, 95))
     expect(cribbageView(state.active_game!).margin).toBe('game')
+  })
+
+  it('a shared top score is a tie, not a winner picked by seat order', () => {
+    const { state, ids } = cribbage()
+    run(state, A.bumpTrack(state, ids[0], CRIBBAGE_TRACK, 121))
+    run(state, A.bumpTrack(state, ids[1], CRIBBAGE_TRACK, 121))
+    const view = cribbageView(state.active_game!)
+    expect(view.winner).toBeNull()
+    expect(view.margin).toBe('none')
   })
 
   it('a pegging tap is a compensating delta, so undo puts the peg back', () => {

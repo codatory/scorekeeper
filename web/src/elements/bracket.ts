@@ -267,6 +267,10 @@ function standingsOf(players: string[], matches: Match[]): BracketStanding[] {
   const table = new Map(players.map((id) => [id, { player_id: id, wins: 0, losses: 0, played: 0 }]))
   for (const match of matches) {
     if (match.winner === null) continue
+    // The reducer only checks that a recorded winner is in the draw, not that it
+    // is a seat of this match. A result naming neither seat must not credit one
+    // and book a phantom loss to the other.
+    if (match.winner !== match.a && match.winner !== match.b) continue
     const winner = table.get(match.winner)
     if (winner) {
       winner.wins += 1
@@ -316,7 +320,15 @@ export function bracketView(bracket: Bracket): BracketView {
 export function bracketProblem(format: BracketFormat, playerCount: number, rounds: number): string | null {
   if (playerCount < 2) return 'A tournament needs at least two players.'
   if (playerCount > 32) return 'A draw holds at most 32 players.'
-  if (format === 'double' && playerCount < 4) return 'Double elimination needs at least four players.'
-  if (format === 'swiss' && (rounds < 1 || rounds > 16)) return 'Swiss needs between 1 and 16 rounds.'
+  // A losers bracket inherits its seats from the winners bracket's losers. A
+  // first-round bye has no loser, so a non-power-of-two field leaves losers
+  // matches with an empty seat that can never be decided, and the draw stalls
+  // short of a champion. Byes in double elimination are a different format.
+  if (format === 'double' && (playerCount < 4 || (playerCount & (playerCount - 1)) !== 0)) {
+    return 'Double elimination needs 4, 8, 16 or 32 players — a field with byes cannot fill the losers bracket.'
+  }
+  if (format === 'swiss' && (!Number.isInteger(rounds) || rounds < 1 || rounds > 16)) {
+    return 'Swiss needs between 1 and 16 whole rounds.'
+  }
   return null
 }

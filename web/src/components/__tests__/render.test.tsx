@@ -31,6 +31,7 @@ import { BankBoard } from '../engines/BankBoard'
 import { BankTv } from '../elements/Bank'
 import { TimerPanel, TimerTv } from '../elements/Timer'
 import { CribbageTv } from '../elements/Cribbage'
+import { bankView, potAwards } from '../../elements/bank'
 import { BracketPanel } from '../Bracket'
 import { TableSettings } from '../TableSettings'
 import { CounterBoard } from '../engines/CounterBoard'
@@ -530,13 +531,29 @@ describe('the bank', () => {
     expect(html).toContain('Rebuy waits for the pot to be awarded.')
   })
 
-  it('offers the side pots with the players who can win them', () => {
+  it('offers the pots with the players who can win them, and awards them once', () => {
     const { state, game } = pokerTable()
     const ids = state.player_order
     run(state, A.bet(state, game, ids[0], 60))
     const html = renderToStaticMarkup(<BankBoard state={state} game={game} dispatch={() => undefined} />)
     expect(html).toContain('Pots')
-    expect(html).toContain('Split')
+    expect(html).toContain('Award pots')
+  })
+
+  it('a paid-out pot offers no second award', () => {
+    const { state, game } = pokerTable()
+    const view = bankView(game)
+    for (const action of A.awardPot(state, view.hand, potAwards(game, view))) run(state, action)
+    const html = renderToStaticMarkup(<BankBoard state={state} game={state.active_game!} dispatch={() => undefined} />)
+    expect(html).toContain('Paid out')
+    expect(html).toContain('disabled')
+  })
+
+  it('refuses a second posting of the blinds in the same hand', () => {
+    const { state, game } = pokerTable()
+    const html = renderToStaticMarkup(<BankBoard state={state} game={game} dispatch={() => undefined} />)
+    expect(html).toContain('Post blinds')
+    expect(A.postBlinds(state, game)).toHaveLength(0)
   })
 
   it('puts the stacks and the settlement on the television', () => {
@@ -652,7 +669,13 @@ describe('partnerships', () => {
   it('offers the team editor with a default split', () => {
     const state = four()
     const html = renderToStaticMarkup(
-      <TeamSetup state={state} seats={state.player_order} teams={defaultTeams(state.player_order)} onChange={() => undefined} />,
+      <TeamSetup
+        state={state}
+        seats={state.player_order}
+        participants={state.player_order}
+        teams={defaultTeams(state.player_order)}
+        onChange={() => undefined}
+      />,
     )
     expect(html).toContain('Team 1')
     expect(html).toContain('Add team')

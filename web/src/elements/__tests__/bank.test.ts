@@ -6,13 +6,14 @@ import { describe, expect, it } from 'vitest'
 import { applyEvent } from '../../domain/reduce'
 import { newRoomState, type RoomState } from '../../domain/types'
 import { coalesce } from '../../sync/coalesce'
-import { BANK, POKER, configDefaults, genericTemplate } from '../../templates'
+import { CHESS, BANK, POKER, configDefaults, genericTemplate } from '../../templates'
 import * as A from '../../state/actions'
 import {
   bankView,
   chipBreakdown,
   oddChipOrder,
   parseBank,
+  potAwards,
   settleNets,
   settlement,
   sidePots,
@@ -22,6 +23,8 @@ import {
 } from '../bank'
 import { genericConfig, genericEngine, genericProblem, genericUses } from '../generic'
 import { game } from './helpers'
+
+const T0 = 1765500000000
 
 function run(state: RoomState, action: A.Action): void {
   applyEvent(state, A.toEvent('K7M9', 'cli_me', action))
@@ -242,6 +245,70 @@ describe('the bank actions', () => {
     const merged = coalesce(events)
     expect(merged).toHaveLength(1)
     expect((merged[0].payload as { delta: number }).delta).toBe(25)
+  })
+
+  it('a second posting of the blinds in the same hand does nothing', () => {
+    const { state, ids, game } = table(4)
+    const first = A.postBlinds(state, game)
+    for (const action of first) run(state, action)
+    expect(bankView(state.active_game!).pot).toBe(15)
+    expect(A.postBlinds(state, state.active_game!)).toHaveLength(0)
+    expect(bankView(state.active_game!).pot).toBe(15)
+    // The next hand is a fresh pot, so the blinds post again.
+    run(state, A.nextRound(state.active_game!))
+    expect(A.postBlinds(state, state.active_game!).length).toBeGreaterThan(0)
+    expect(ids).toHaveLength(4)
+  })
+
+  it('heads-up the dealer posts the small blind', () => {
+    const { state, ids, game } = table(2)
+    for (const action of A.postBlinds(state, game)) run(state, action)
+    const view = bankView(state.active_game!)
+    expect(view.rows.find((r) => r.player_id === ids[0])?.bet).toBe(5)
+    expect(view.rows.find((r) => r.player_id === ids[1])?.bet).toBe(10)
+  })
+
+  it('awarding the whole pot empties it, so a second award is a no-op', () => {
+    const { state, ids, game } = table(3)
+    for (const id of ids) run(state, A.buyIn(state, id, 300))
+    run(state, A.bet(state, game, ids[0], 50))
+    run(state, A.bet(state, game, ids[1], 150))
+    run(state, A.bet(state, game, ids[2], 300))
+    const view = bankView(state.active_game!)
+    expect(view.pot).toBe(500)
+    expect(view.side_pots).toHaveLength(3)
+    for (const action of A.awardPot(state, view.hand, potAwards(game, view))) run(state, action)
+    const paid = bankView(state.active_game!)
+    expect(paid.pot).toBe(0)
+    expect(paid.rows.reduce((sum, row) => sum + row.stack, 0)).toBe(900)
+    // Nothing left to award: the derivation offers no second payout.
+    expect(potAwards(state.active_game!, paid)).toEqual([])
+  })
+
+  it('a dead pot goes to the seat the table names', () => {
+    const { state, ids, game } = table(2)
+    run(state, A.bet(state, game, ids[0], 40))
+    run(state, A.fold(state, game, ids[0]))
+    run(state, A.fold(state, game, ids[1]))
+    const view = bankView(state.active_game!)
+    expect(view.side_pots).toEqual([{ amount: 40, eligible: [] }])
+    expect(potAwards(game, view)).toEqual([])
+    for (const action of A.awardPot(state, view.hand, potAwards(game, view, ids[1]))) run(state, action)
+    expect(bankView(state.active_game!).pot).toBe(0)
+    expect(bankView(state.active_game!).rows[1].stack).toBe(40)
+  })
+
+  it('pausing an unarmed seat keeps the configured increment', () => {
+    const { state, ids } = table(2)
+    run(state, A.startGame(state, POKER, ids, { ...configDefaults(POKER, 2) }))
+    const g = state.active_game!
+    run(state, A.pauseClock(g, ids[0], T0))
+    expect(state.active_game!.clocks[ids[0]].increment_ms).toBe(0)
+    const chess = seated('Ana', 'Bram')
+    const chessIds = chess.player_order
+    run(chess, A.startGame(chess, CHESS, chessIds, { ...configDefaults(CHESS, 2), increment_seconds: 7 }))
+    run(chess, A.pauseClock(chess.active_game!, chessIds[0], T0))
+    expect(chess.active_game!.clocks[chessIds[0]].increment_ms).toBe(7000)
   })
 
   it('the podium is the profit, not the stack', () => {

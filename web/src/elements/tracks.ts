@@ -8,6 +8,7 @@
 import type { ActiveGame } from '../domain/types'
 import { numberOf } from './config'
 import { own, ownNumber } from '../lib/own'
+import { colorForIndex } from '../lib/colors'
 import type { Element } from './index'
 import { numberOption, textOption, toggleOption } from './options'
 
@@ -70,7 +71,9 @@ export function bossSeatOf(config: Record<string, unknown>): TableSeat | null {
   if (config.boss_pool !== true) return null
   const raw = config.boss_name
   const name = typeof raw === 'string' && raw.trim() !== '' ? raw.trim() : 'Boss'
-  return { id: BOSS_SEAT_ID, name, color: 'burgundy' }
+  // From the curated palette, and not its first entry: that is the default first
+  // partnership's colour, and the table's counter must not look like a team.
+  return { id: BOSS_SEAT_ID, name, color: colorForIndex(5) }
 }
 
 /**
@@ -192,6 +195,11 @@ export function storedTrack(game: ActiveGame, playerID: string, track: string): 
   return Object.hasOwn(game.counters, playerID) && Object.hasOwn(game.counters[playerID], track)
     ? game.counters[playerID][track]
     : undefined
+}
+
+/** Whether a tap would clamp to a no-op at the configured bound. */
+export function atTrackBound(config: Record<string, unknown>, track: string, value: number, delta: number): boolean {
+  return clampTrackValue(config, track, value + delta) === value
 }
 
 export function startingLifeOption(def = 40, min = 1, max = 100) {

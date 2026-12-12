@@ -21,6 +21,38 @@ const SIDE_LABEL: Record<Match['side'], string> = {
   S: 'Round',
 }
 
+/** The format and round controls, shared by the first draw and a re-draw. */
+function DrawForm({
+  format,
+  rounds,
+  onFormat,
+  onRounds,
+}: {
+  format: BracketFormat
+  rounds: string
+  onFormat: (format: BracketFormat) => void
+  onRounds: (rounds: string) => void
+}) {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <Field label="Format">
+        <Select value={format} onChange={(event) => onFormat(event.target.value as BracketFormat)}>
+          {BRACKET_FORMATS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      {format === 'swiss' ? (
+        <Field label="Rounds">
+          <TextInput inputMode="numeric" value={rounds} onChange={(event) => onRounds(event.target.value)} />
+        </Field>
+      ) : null}
+    </div>
+  )
+}
+
 export function BracketPanel({
   state,
   dispatch,
@@ -32,16 +64,38 @@ export function BracketPanel({
   const [open, setOpen] = useState(false)
   const [format, setFormat] = useState<BracketFormat>('single')
   const [rounds, setRounds] = useState('4')
-  const [picked, setPicked] = useState<string[]>([])
+  // null means "untouched, everyone seated". Once the host toggles a chip the
+  // list is explicit, so deselecting the last player stays deselected instead of
+  // snapping back to all-selected.
+  const [picked, setPicked] = useState<string[] | null>(null)
+  // A re-draw discards every recorded result and cannot be undone, so it asks
+  // twice when there is something to lose.
+  const [confirmDraw, setConfirmDraw] = useState(false)
   const bracket = state.bracket
 
-  const chosen = picked.length > 0 ? picked.filter((id) => seated.includes(id)) : seated
-  const problem = bracketProblem(format, chosen.length, Number(rounds) || 0)
+  const chosen = (picked ?? seated).filter((id) => seated.includes(id))
+  // Normalised once, so the value validated is the value dispatched: Number('3.5')
+  // is truthy and would pass a range check only to be refused by the reducer.
+  const roundCount = Math.trunc(Number(rounds)) || 0
+  const problem = bracketProblem(format, chosen.length, roundCount)
+  const hasResults = bracket !== null && Object.keys(bracket.results).length > 0
+
+  const toggle = (id: string) =>
+    setPicked((current) => {
+      const base = current ?? seated
+      return base.includes(id) ? base.filter((x) => x !== id) : [...base, id]
+    })
 
   const draw = () => {
     if (problem) return
-    dispatch(setBracket(format, chosen, format === 'swiss' ? Number(rounds) || 1 : 0))
+    if (hasResults && !confirmDraw) {
+      setConfirmDraw(true)
+      return
+    }
+    dispatch(setBracket(format, chosen, format === 'swiss' ? roundCount || 1 : 0))
     setOpen(false)
+    setConfirmDraw(false)
+    setPicked(null)
   }
 
   const play = (match: Match) => {
@@ -50,60 +104,56 @@ export function BracketPanel({
     dispatch(startGame(state, genericTemplate(config), players, config))
   }
 
+  const form = (
+    <>
+      <DrawForm format={format} rounds={rounds} onFormat={setFormat} onRounds={setRounds} />
+      <div className="flex flex-wrap gap-2">
+        {seated.map((id) => {
+          const player = state.roster[id]
+          const on = chosen.includes(id)
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={on}
+              className={cx('chip tap px-3', !on && 'opacity-45')}
+              onClick={() => toggle(id)}
+            >
+              {player.name}
+            </button>
+          )
+        })}
+      </div>
+      {problem ? <p className="text-sm text-crimson">{problem}</p> : null}
+      {hasResults && confirmDraw ? (
+        <p className="text-sm text-crimson">
+          This discards the {Object.keys(bracket!.results).length} recorded results. Tap Draw again to confirm.
+        </p>
+      ) : null}
+      <Button variant="primary" disabled={problem !== null} onClick={draw}>
+        {hasResults && confirmDraw ? 'Draw anyway' : 'Draw the bracket'}
+      </Button>
+    </>
+  )
+
   if (!bracket) {
     return (
       <div className="card flex flex-col gap-3 p-3">
         <div className="flex items-center gap-2">
           <h3 className="display text-lg">Tournament</h3>
-          <Button size="sm" className="ml-auto" onClick={() => setOpen(!open)}>
+          <Button
+            size="sm"
+            className="ml-auto"
+            onClick={() => {
+              setOpen(!open)
+              setConfirmDraw(false)
+            }}
+          >
             {open ? 'Close' : 'Draw one'}
           </Button>
         </div>
         {open ? (
-          <>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Format">
-                <Select value={format} onChange={(event) => setFormat(event.target.value as BracketFormat)}>
-                  {BRACKET_FORMATS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </Select>
-              </Field>
-              {format === 'swiss' ? (
-                <Field label="Rounds">
-                  <TextInput inputMode="numeric" value={rounds} onChange={(event) => setRounds(event.target.value)} />
-                </Field>
-              ) : null}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {seated.map((id) => {
-                const player = state.roster[id]
-                const on = chosen.includes(id)
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={on}
-                    className={cx('chip tap px-3', !on && 'opacity-45')}
-                    onClick={() =>
-                      setPicked((current) => {
-                        const base = current.length > 0 ? current : seated
-                        return base.includes(id) ? base.filter((x) => x !== id) : [...base, id]
-                      })
-                    }
-                  >
-                    {player.name}
-                  </button>
-                )
-              })}
-            </div>
-            {problem ? <p className="text-sm text-crimson">{problem}</p> : null}
-            <Button variant="primary" disabled={problem !== null} onClick={draw}>
-              Draw the bracket
-            </Button>
-          </>
+          form
         ) : (
           <p className="text-sm text-muted">
             Single or double elimination, or swiss pairings over the night. Results are recorded as events, so the
@@ -129,36 +179,22 @@ export function BracketPanel({
           {BRACKET_FORMATS.find((option) => option.value === view.format)?.label}
         </h3>
         {view.champion ? <span className="pill text-brass">Champion: {nameOf(view.champion)}</span> : null}
-        <Button size="sm" variant="quiet" className="ml-auto" onClick={() => setOpen(!open)}>
+        <Button
+          size="sm"
+          variant="quiet"
+          className="ml-auto"
+          onClick={() => {
+            setOpen(!open)
+            setConfirmDraw(false)
+            // A stale partial selection must not silently drive the next draw.
+            setPicked(null)
+          }}
+        >
           {open ? 'Close' : 'New draw'}
         </Button>
       </div>
 
-      {open ? (
-        <div className="flex flex-col gap-2 rounded-xl border border-rule p-2">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Format">
-              <Select value={format} onChange={(event) => setFormat(event.target.value as BracketFormat)}>
-                {BRACKET_FORMATS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            {format === 'swiss' ? (
-              <Field label="Rounds">
-                <TextInput inputMode="numeric" value={rounds} onChange={(event) => setRounds(event.target.value)} />
-              </Field>
-            ) : null}
-          </div>
-          <p className="text-xs text-muted">A new draw replaces this one and clears its results.</p>
-          {problem ? <p className="text-sm text-crimson">{problem}</p> : null}
-          <Button size="sm" disabled={problem !== null} onClick={draw}>
-            Draw
-          </Button>
-        </div>
-      ) : null}
+      {open ? <div className="flex flex-col gap-2 rounded-xl border border-rule p-2">{form}</div> : null}
 
       <div className="flex gap-3 overflow-x-auto pb-1">
         {[...groups.entries()].map(([key, matches]) => {
@@ -178,14 +214,16 @@ export function BracketPanel({
                     >
                       <span className="min-w-0 flex-1 truncate">{nameOf(id)}</span>
                       {match.winner === id ? <span aria-hidden="true">&#10003;</span> : null}
-                      {id !== null && match.winner === null && match.ready ? (
+                      {/* Still tappable after a result: a mis-tap must be
+                          correctable, and the reducer overwrites per match. */}
+                      {id !== null && match.ready ? (
                         <Button
                           size="sm"
                           variant="quiet"
                           aria-label={`Record ${nameOf(id)} as the winner of ${match.id}`}
                           onClick={() => dispatch(recordMatchResult(match.id, id))}
                         >
-                          won
+                          {match.winner === null ? 'won' : match.winner === id ? 'won' : 'change'}
                         </Button>
                       ) : null}
                     </div>

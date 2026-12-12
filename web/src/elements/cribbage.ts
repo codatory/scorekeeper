@@ -37,14 +37,20 @@ export interface CribbageConfig {
 }
 
 export function parseCribbage(config: Record<string, unknown>): CribbageConfig {
-  const target = intIn(config.target, 2, 1000, 121)
+  // One field for the winning post: the win element's `game_over_at` is what
+  // raises the banner, so the board reads the same number rather than keeping a
+  // second "play to" that a host could move out of step with the win rule.
+  const target = intIn(config.game_over_at, 2, 1000, 121)
+  // The lines are fractions of the target by tradition (91 and 61 of 121), but
+  // a house game may move them. They are clamped below the target, and the
+  // double-skunk line is held below the skunk line: the classifier reports the
+  // worse margin first, so an inverted pair would name a double skunk for a
+  // loser who only missed the skunk.
+  const skunk = Math.min(target - 1, intIn(config.skunk, 1, 999, 91))
   return {
     target,
-    // The lines are fractions of the target by tradition (91 and 61 of 121), but
-    // a house game may move them; they are clamped below the target so a line can
-    // never sit past the winning post.
-    skunk: Math.min(target - 1, intIn(config.skunk, 1, 999, 91)),
-    double_skunk: Math.min(target - 1, intIn(config.double_skunk, 1, 999, 61)),
+    skunk,
+    double_skunk: Math.min(skunk - 1, intIn(config.double_skunk, 1, 999, 61)),
     entry_mode: pick(config.entry_mode, MODES, 'pegging'),
   }
 }
@@ -91,9 +97,11 @@ export function cribbageView(game: ActiveGame): CribbageView {
   })
 
   const reached = rows.filter((row) => row.points >= config.target)
-  // Highest points wins the race to the post; a tie is a tie, and the table
-  // finishes it explicitly rather than the derivation picking one.
-  const winner = reached.length > 0 ? reached.reduce((a, b) => (b.points > a.points ? b : a)).player_id : null
+  // A shared top score is a tie: the derivation does not pick a winner by seat
+  // order, and the table finishes it explicitly (the finish sheet names one).
+  const top = reached.length > 0 ? Math.max(...reached.map((row) => row.points)) : null
+  const leaders = top === null ? [] : reached.filter((row) => row.points === top)
+  const winner = leaders.length === 1 ? leaders[0]!.player_id : null
   let margin: CribbageMargin = 'none'
   if (winner !== null) {
     const others = rows.filter((row) => row.player_id !== winner)
@@ -102,10 +110,6 @@ export function cribbageView(game: ActiveGame): CribbageView {
   }
 
   return { config, rows, crib, winner, margin }
-}
-
-export function cribbageTargetOption(): TemplateOption {
-  return numberOption('target', 'Play to', 121, 2, 1000)
 }
 
 export function cribbageSkunkOption(): TemplateOption {
@@ -122,5 +126,5 @@ export function cribbageModeOption(): TemplateOption {
 
 export const cribbage: Element = {
   id: 'cribbage',
-  options: [cribbageTargetOption(), cribbageSkunkOption(), cribbageDoubleSkunkOption(), cribbageModeOption()],
+  options: [cribbageSkunkOption(), cribbageDoubleSkunkOption(), cribbageModeOption()],
 }

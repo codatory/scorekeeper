@@ -7,13 +7,14 @@ import { bankView, chipBreakdown, settlement, type BankRow, type SettlementTrans
 import { formatScore } from '../../lib/format'
 import { cx } from '../../lib/cx'
 import { entityColor, entityName } from '../roster'
-import { Flash, TvPlayer, columnsFor } from '../tv'
+import { Flash, TvPlayer, columnsFor, sizeFor } from '../tv'
 import { Button, PlayerToken } from '../ui'
 
 export function BankSeat({
   state,
   game,
   row,
+  denominations,
   readOnly,
   rebuyBlocked,
   onBuyIn,
@@ -24,6 +25,8 @@ export function BankSeat({
   state: RoomState
   game: ActiveGame
   row: BankRow
+  /** From the view the board already computed, rather than re-deriving per seat. */
+  denominations: number[]
   readOnly?: boolean
   /** Chips are in the middle: a rebuy waits for the hand to be awarded. */
   rebuyBlocked?: boolean
@@ -33,7 +36,7 @@ export function BankSeat({
   onCashOut: (playerId: string) => void
 }) {
   const name = entityName(state, game.config, row.player_id)
-  const chips = chipBreakdown(row.stack, bankView(game).config.denominations)
+  const chips = chipBreakdown(row.stack, denominations)
   const negative = row.stack < 0
 
   return (
@@ -69,13 +72,13 @@ export function BankSeat({
           <Button size="sm" disabled={rebuyBlocked} onClick={() => onBuyIn(row.player_id)}>
             Buy in
           </Button>
-          <Button size="sm" onClick={() => onBet(row.player_id)}>
+          <Button size="sm" disabled={row.folded} onClick={() => onBet(row.player_id)}>
             Bet
           </Button>
           <Button size="sm" variant="quiet" disabled={row.folded} onClick={() => onFold(row.player_id)}>
             Fold
           </Button>
-          <Button size="sm" variant="quiet" onClick={() => onCashOut(row.player_id)}>
+          <Button size="sm" variant="quiet" disabled={row.folded} onClick={() => onCashOut(row.player_id)}>
             Cash out
           </Button>
           {rebuyBlocked ? <span className="text-xs text-muted">Rebuy waits for the pot to be awarded.</span> : null}
@@ -116,7 +119,7 @@ export function SettlementList({
 
 export function BankTv({ state, game }: { state: RoomState; game: ActiveGame }) {
   const view = bankView(game)
-  const size = columnsFor(view.rows.length)
+  const size = sizeFor(view.rows.length)
   const transfers = settlement(view.rows)
 
   return (
@@ -132,7 +135,7 @@ export function BankTv({ state, game }: { state: RoomState; game: ActiveGame }) 
         {view.side_pots.length > 1 ? <span className="pill text-xl">{view.side_pots.length} pots</span> : null}
       </div>
 
-      <div className={cx('grid gap-4', view.rows.length > 4 ? 'grid-cols-3' : 'grid-cols-2')}>
+      <div className={cx('grid gap-4', columnsFor(view.rows.length))}>
         {view.rows.map((row) => (
           <div key={row.player_id} className="card flex flex-col items-center gap-2 p-5">
             <TvPlayer state={state} config={game.config} id={row.player_id} />

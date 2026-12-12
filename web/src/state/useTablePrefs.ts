@@ -7,6 +7,9 @@
 
 import { useSyncExternalStore } from 'react'
 import {
+  HAPTICS_KEY,
+  SOUND_KEY,
+  TARGETS_KEY,
   hapticsEnabled,
   largeTargetsEnabled,
   setHapticsEnabled,
@@ -21,7 +24,7 @@ export interface TablePrefs {
   sound: boolean
 }
 
-const KEYS = ['scorekeeper:targets', 'scorekeeper:haptics', 'scorekeeper:sound']
+const KEYS = [TARGETS_KEY, HAPTICS_KEY, SOUND_KEY]
 
 const subscribers = new Set<() => void>()
 
@@ -59,9 +62,11 @@ export function setTablePrefs(patch: Partial<TablePrefs>): void {
 apply()
 
 if (typeof window !== 'undefined') {
-  // A change made in another tab only reaches us as a storage event.
+  // A change made in another tab only reaches us as a storage event. The key
+  // filter already limits this to our own preferences, so the storageArea check
+  // is skipped: reading localStorage bare would throw on a browser that blocks
+  // access, and the handler must not die before it re-reads the prefs.
   window.addEventListener('storage', (event) => {
-    if (event.storageArea && event.storageArea !== localStorage) return
     if (event.key === null || !KEYS.includes(event.key)) return
     apply()
     for (const listener of subscribers) listener()

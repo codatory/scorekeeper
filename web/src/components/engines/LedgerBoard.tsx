@@ -52,11 +52,12 @@ export function LedgerBoard({ state, game, dispatch, readOnly }: BoardProps) {
   // The queen is a jump a Hearts round actually reaches for; the moon is one tap
   // that writes the negative total the house rule documents. A zero penalty would
   // render two no-op buttons, so non-positive jumps are dropped.
-  const quick = moon
-    ? [1, 5, 10, queenOfSpadesOf(game.config)].filter((n) => n > 0)
-    : hasElement(uses, 'euchre')
-      ? euchreJumps(game.config)
-      : undefined
+  const quickJumps = (): number[] | undefined => {
+    if (moon) return [1, 5, 10, queenOfSpadesOf(game.config)].filter((n) => n > 0)
+    if (hasElement(uses, 'euchre')) return euchreJumps(game.config)
+    return undefined
+  }
+  const quick = quickJumps()
   const moonAction =
     moon && moonEnabled(game.config) && editing
       ? {

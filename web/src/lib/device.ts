@@ -9,9 +9,15 @@ import { ulid } from '../sync/ulid'
 const CLIENT_KEY = 'scorekeeper:client'
 const LOCAL_KEY = 'scorekeeper:local-room'
 const LAST_KEY = 'scorekeeper:last-room'
-const SOUND_KEY = 'scorekeeper:sound'
-const TARGETS_KEY = 'scorekeeper:targets'
-const HAPTICS_KEY = 'scorekeeper:haptics'
+
+/**
+ * The per-device table preferences. Exported so the cross-tab store filters on
+ * the same strings this module writes -- a private copy would silently stop
+ * syncing if a key were ever renamed.
+ */
+export const SOUND_KEY = 'scorekeeper:sound'
+export const TARGETS_KEY = 'scorekeeper:targets'
+export const HAPTICS_KEY = 'scorekeeper:haptics'
 
 function read(key: string): string | null {
   try {

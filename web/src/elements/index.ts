@@ -43,6 +43,11 @@ export interface Element {
   /** One line of setup preview, e.g. the wagering round and card summary. */
   preview?(config: Record<string, unknown>, playerCount: number): string | null
   /**
+   * Why this element cannot run with these settings, in plain language. The
+   * setup screen shows it and disables Start; nothing is coerced.
+   */
+  setupProblem?(config: Record<string, unknown>, playerCount: number): string | null
+  /**
    * Per-player final scores, in seating order. Only the scoring element for an
    * engine has one; the win and elimination elements decide who those scores
    * crown, so no engine repeats the podium logic.
@@ -169,6 +174,19 @@ export function minPlayersFor(uses: readonly ElementUse[]): number {
 /** Whether a composition includes an element, by id. */
 export function hasElement(uses: readonly ElementUse[], id: string): boolean {
   return uses.some((use) => use.id === id)
+}
+
+/** The first element's objection to these settings, or null when none objects. */
+export function compositionProblem(
+  uses: readonly ElementUse[],
+  config: Record<string, unknown>,
+  playerCount: number,
+): string | null {
+  for (const use of uses) {
+    const problem = BY_ID.get(use.id)?.setupProblem?.(config, playerCount)
+    if (problem) return problem
+  }
+  return null
 }
 
 /** The phase a new game opens in: the first composed element that declares one. */

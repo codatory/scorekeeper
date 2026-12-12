@@ -28,9 +28,13 @@ function useNow(active: boolean): number {
 }
 
 function useBuzzer(expired: boolean): void {
-  const was = useRef(false)
+  // Seeded with the current state, not false: a clock that is *already* expired
+  // on the first render (a reload mid-night, a reconnect replay, joining a room
+  // whose clock is down) is not a fresh expiry, and buzzing for it would fire
+  // without the user gesture the audio contract relies on.
+  const was = useRef(expired)
   useEffect(() => {
-    if (expired && !was.current) buzz()
+    if (expired && !was.current) void buzz()
     was.current = expired
   }, [expired])
 }
@@ -47,8 +51,13 @@ export function TimerPanel({
   readOnly?: boolean
 }) {
   const config = parseTimer(game.config)
-  const running = Object.values(game.clocks).some((clock) => clock.started_at > 0)
-  const now = useNow(running)
+  // Nothing writes an event to clear started_at when a clock runs out, so a
+  // running-but-expired clock would otherwise keep this re-rendering 4x a second
+  // forever with the display pinned at 0:00. Tick only while something is live.
+  const probe = timerView(game, Date.now())
+  const live =
+    probe.seats.some((seat) => seat.running && !seat.expired) || (probe.table?.running === true && !probe.table.expired)
+  const now = useNow(live)
   const view = timerView(game, now)
   const expired = view.seats.some((seat) => seat.expired) || (view.table?.expired ?? false)
   useBuzzer(expired)
@@ -156,8 +165,10 @@ export function TimerPanel({
 }
 
 export function TimerTv({ state, game }: { state: RoomState; game: ActiveGame }) {
-  const running = Object.values(game.clocks).some((clock) => clock.started_at > 0)
-  const now = useNow(running)
+  const probe = timerView(game, Date.now())
+  const live =
+    probe.seats.some((seat) => seat.running && !seat.expired) || (probe.table?.running === true && !probe.table.expired)
+  const now = useNow(live)
   const view = timerView(game, now)
   if (!view.chess && !view.table) return null
 

@@ -133,7 +133,11 @@ const FORBIDDEN_KEYS = new Set([
   'toLocaleString',
 ])
 
-const forbiddenKey = (key: string): boolean =>
+/**
+ * The one definition of an unusable entity key, shared with the setup and import
+ * paths so they refuse exactly what the reducer refuses.
+ */
+export const forbiddenKey = (key: string): boolean =>
   // ':' separates the components of every LWW key path; an id carrying one can
   // make two different logical fields claim the same slot and silently drop a
   // legitimate write.
@@ -841,6 +845,12 @@ function applyBracketSet(state: RoomState, event: ScoreEvent): void {
   if (!claimLWW(state, 'bracket', event.event_id)) return
   // A new declaration is a new tournament: the old results do not carry over.
   state.bracket = { format: format as Bracket['format'], players, rounds, results: {} }
+  // Match ids are deterministic, so the next draw reuses the same claim paths.
+  // Leaving the old claims would silently drop a genuinely new result whose ULID
+  // is lower -- reachable with a phone whose clock runs behind.
+  for (const path of Object.keys(state.lww)) {
+    if (path.startsWith('bracketresult:')) delete state.lww[path]
+  }
 }
 
 function applyBracketResult(state: RoomState, event: ScoreEvent): void {

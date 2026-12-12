@@ -361,12 +361,20 @@
  * Unlayered for the same reason as the motion block above, and it matters more
  * here: the score cells and the number pad size themselves with Tailwind height
  * utilities, and a utilities-layer rule outranks anything in components no matter
- * its specificity. Only the minimums are scaled -- padding and type stay as each
+ * its specificity. Only *tap* minimums are scaled -- padding and type stay as each
  * widget intended, so the layout does not reflow into something unrecognisable.
- * min-height clamps a fixed height, which is what grows the h-11 score cells. */
+ * min-height clamps a fixed height, which is what grows the h-11 score cells.
+ *
+ * Two exclusions keep it from doing damage. Static badges (the pot total, a
+ * per-cell counter, the evening ticker) are spans, not targets, and inflating them
+ * would push score rows apart. And a textarea declares its own larger minimum --
+ * the preset JSON editor is min-h-40 -- which an unlayered blanket rule would
+ * *lower*, since unlayered outranks utilities in both directions. */
 [data-targets='large'] button,
-[data-targets='large'] .field,
-[data-targets='large'] .chip {
+[data-targets='large'] .field:not(textarea),
+[data-targets='large'] button.chip,
+[data-targets='large'] a.chip,
+[data-targets='large'] .chip.tap {
   min-height: 3.5rem;
 }
 [data-targets='large'] .btn-sm {

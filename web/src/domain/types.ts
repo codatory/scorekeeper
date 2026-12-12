@@ -143,7 +143,8 @@ export interface ActiveGame {
  */
 export interface GamePreset {
   name: string
-  engine: EngineKind
+  /** A plain string: a preset can outlive the catalog that saved it. */
+  engine: string
   config: Record<string, unknown>
 }
 

@@ -7,12 +7,14 @@
 
 import type { ActiveGame, RoomState } from '../../domain/types'
 import { isOut, isRace, outLabel } from '../../elements/elimination'
+import { CRIBBAGE_TRACK } from '../../elements/cribbage'
 import {
   COMMANDER_TRACK,
   LIFE_TRACK,
   POISON_TRACK,
   liveCounterView,
   quickDeltasOf,
+  atTrackBound,
   type CounterRow,
 } from '../../elements/tracks'
 import { formatScore } from '../../lib/format'
@@ -23,10 +25,15 @@ import { Button, PlayerToken } from '../ui'
 
 const TRACK_LABEL: Record<string, string> = {
   [LIFE_TRACK]: 'Life',
-  points: 'Points',
+  [CRIBBAGE_TRACK]: 'Points',
   [COMMANDER_TRACK]: 'Commander damage',
   [POISON_TRACK]: 'Poison',
   score: 'Score',
+}
+
+/** One tone for both skins, so the tile and the wall cannot drift apart. */
+export function outTone(config: Record<string, unknown>): string {
+  return isRace(config) ? 'text-brass' : 'text-crimson'
 }
 
 export function trackLabel(track: string): string {
@@ -69,7 +76,7 @@ export function TrackTile({
         <div className="min-w-0 flex-1">
           <div className="truncate font-medium">{name}</div>
           {out ? (
-            <div className={cx('text-xs', isRace(config) ? 'text-brass' : 'text-crimson')}>{outLabel(config)}</div>
+            <div className={cx('text-xs', outTone(config))}>{outLabel(config)}</div>
           ) : null}
         </div>
         {life ? (
@@ -78,7 +85,7 @@ export function TrackTile({
             disabled={readOnly}
             onClick={() => onEdit(row.player_id, primary)}
             className="num px-2 text-4xl font-semibold"
-            aria-label={`${name} life`}
+            aria-label={`${name} ${trackLabel(primary)}`}
           >
             {formatScore(life.value)}
           </button>
@@ -92,7 +99,9 @@ export function TrackTile({
               key={delta}
               size="sm"
               className="num min-w-12"
-              disabled={readOnly}
+              // At the bound the tap clamps to a no-op; disabling says so rather
+              // than leaving a button that looks broken.
+              disabled={readOnly || atTrackBound(config, primary, life.value, delta)}
               onClick={() => onBump(row.player_id, primary, delta)}
             >
               {delta > 0 ? `+${delta}` : `\u2212${Math.abs(delta)}`}
@@ -151,7 +160,7 @@ export function TracksTv({ state, game }: { state: RoomState; game: ActiveGame }
         // The same elimination rule the phone tile badges, so a poison-out
         // player reads as out on the wall too.
         const out = isOut(row, game.config)
-        const outTone = isRace(game.config) ? 'text-brass' : 'text-crimson'
+        const tone = outTone(game.config)
         return (
           <div key={row.player_id} className="card flex flex-col items-center gap-2 p-5">
             <TvPlayer state={state} config={game.config} id={row.player_id} />
@@ -160,11 +169,11 @@ export function TracksTv({ state, game }: { state: RoomState; game: ActiveGame }
                 dash, never a dead-red "at zero". */}
             <Flash
               value={life?.value ?? null}
-              className={cx('num text-8xl font-semibold', out && outTone)}
+              className={cx('num text-8xl font-semibold', out && tone)}
             >
               {life ? formatScore(life.value) : '\u2014'}
             </Flash>
-            {out ? <span className={cx('text-lg', outTone)}>{outLabel(game.config)}</span> : null}
+            {out ? <span className={cx('text-lg', tone)}>{outLabel(game.config)}</span> : null}
             {others.length > 0 ? (
               <div className="flex flex-wrap justify-center gap-3 text-lg">
                 {others.map((cell) => (

@@ -60,24 +60,44 @@ export interface TeamRecord {
  * A composition is keyed by its membership, not by its name: the same four
  * hands calling themselves "North" in one game and "East" in the next are one
  * record, and the most recent name is the one shown.
+ *
+ * A partnership is credited when *any* of its members is among the winners. The
+ * client's finish path expands a winning team to all its members, so the usual
+ * archive credits the whole partnership; requiring all of them would book a loss
+ * for the team that actually won whenever an archive carries a subset (a
+ * survivors-only finish, or an older client that wrote team ids).
  */
 export function teamRecords(state: RoomState): TeamRecord[] {
   const byKey = new Map<string, TeamRecord>()
+  const nameOf = (id: string) => state.roster[id]?.name || id
   for (const game of state.completed_games) {
     const winners = new Set(game.winners)
+    // One record per composition per game: an archive holding the same
+    // membership under two team ids must not count the game twice.
+    const counted = new Set<string>()
     for (const team of game.teams ?? []) {
       const members = [...team.members].sort()
       if (members.length === 0) continue
       const key = members.join('|')
+      if (counted.has(key)) continue
+      counted.add(key)
       let record = byKey.get(key)
       if (!record) {
-        record = { key, name: team.name || key, members, wins: 0, losses: 0, draws: 0, games_played: 0 }
+        record = {
+          key,
+          name: team.name || members.map(nameOf).join(' & '),
+          members,
+          wins: 0,
+          losses: 0,
+          draws: 0,
+          games_played: 0,
+        }
         byKey.set(key, record)
       }
-      record.name = team.name || record.name
+      if (team.name) record.name = team.name
       record.games_played += 1
       if (winners.size === 0) record.draws += 1
-      else if (members.every((id) => winners.has(id))) record.wins += 1
+      else if (members.some((id) => winners.has(id))) record.wins += 1
       else record.losses += 1
     }
   }

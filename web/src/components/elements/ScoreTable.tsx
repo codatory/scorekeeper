@@ -8,6 +8,7 @@ import type { RoomState } from '../../domain/types'
 import { formatScore } from '../../lib/format'
 import { cx } from '../../lib/cx'
 import { entityColor, entityName } from '../roster'
+import { teamsOn } from '../../elements/teams'
 import { Flash, TvPlayer, sizeFor } from '../tv'
 import { PlayerToken } from '../ui'
 
@@ -68,7 +69,7 @@ export function ScoreTable({
                   : 'ruled sticky left-0 bg-[var(--surface)] pr-2 text-left font-medium'
               }
             >
-              Player
+              {teamsOn(config) ? 'Team' : 'Player'}
             </th>
             {columns.map((column) => (
               <th

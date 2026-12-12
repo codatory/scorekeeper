@@ -139,7 +139,7 @@ describe('a boss pool is one shared counter', () => {
     const view = liveCounterView(counter(config))
     expect(view.rows.map((row) => row.player_id)).toEqual([BOSS_SEAT_ID])
     expect(view.rows[0].tracks[0]).toEqual({ name: 'life', value: 100, from_template: true })
-    expect(bossSeatOf(config)).toEqual({ id: BOSS_SEAT_ID, name: 'The Dragon', color: 'burgundy' })
+    expect(bossSeatOf(config)).toEqual({ id: BOSS_SEAT_ID, name: 'The Dragon', color: 'slate' })
   })
 
   it('names the counter Boss when the field is blank', () => {

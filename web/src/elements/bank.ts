@@ -204,6 +204,30 @@ export function splitPot(amount: number, eligible: string[], order: string[]): {
   return winners.map((id, index) => ({ player_id: id, amount: base + (index < odd ? 1 : 0) }))
 }
 
+/**
+ * The awards for the whole pot, one entry per winner. Awarding every slice at
+ * once is what makes the operation idempotent: the pot is derived from bets minus
+ * awards, so once it is paid out it reads zero and the board offers no second
+ * award. A slice nobody can win (everybody folded) goes to the seat the table
+ * names, or stays in the middle until they do.
+ */
+export function potAwards(game: ActiveGame, view: BankView, deadSeat: string | null = null): { player_id: string; amount: number }[] {
+  // The pot is bets minus awards, so an empty pot means every slice is already
+  // paid. side_pots still describes the hand's structure -- it is built from
+  // contributions -- so this guard, not the slice list, is what makes a second
+  // award a no-op.
+  if (view.pot <= 0) return []
+  const out: { player_id: string; amount: number }[] = []
+  for (const pot of view.side_pots) {
+    if (pot.eligible.length === 0) {
+      if (deadSeat !== null && pot.amount > 0) out.push({ player_id: deadSeat, amount: pot.amount })
+      continue
+    }
+    out.push(...splitPot(pot.amount, pot.eligible, oddChipOrder(game, pot.eligible)))
+  }
+  return out
+}
+
 export interface SettlementTransfer {
   from: string
   to: string

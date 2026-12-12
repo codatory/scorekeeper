@@ -144,6 +144,25 @@ export function defaultTeams(seats: string[]): Team[] {
 }
 
 /**
+ * Seat anyone the draft does not cover, into the smallest team. A host who edits
+ * a team and then re-seats a player who sat out -- or a late arrival -- would
+ * otherwise be blocked by "every player needs a team" with no chip to fix it.
+ */
+export function fillTeams(teams: Team[], participants: string[]): Team[] {
+  if (teams.length === 0) return defaultTeams(participants)
+  const covered = new Set(teams.flatMap((team) => team.members))
+  const missing = participants.filter((id) => !covered.has(id))
+  if (missing.length === 0) return teams
+  const out = teams.map((team) => ({ ...team, members: [...team.members] }))
+  for (const id of missing) {
+    let smallest = out[0]!
+    for (const team of out) if (team.members.length < smallest.members.length) smallest = team
+    smallest.members.push(id)
+  }
+  return out
+}
+
+/**
  * Why this composition cannot start, in plain language, or null when it can.
  * Validation lives at setup: the reducer still folds any team config safely.
  */

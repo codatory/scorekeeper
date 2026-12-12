@@ -762,6 +762,14 @@ func applyBracketSet(s *RoomState, ev ScoreEvent) error {
 		Rounds:  rounds,
 		Results: map[string]string{},
 	}
+	// Match ids are deterministic, so the next draw reuses the same claim paths.
+	// Leaving the old claims would silently drop a genuinely new result whose
+	// ULID is lower -- reachable with a phone whose clock runs behind.
+	for path := range s.LWW {
+		if strings.HasPrefix(path, "bracketresult:") {
+			delete(s.LWW, path)
+		}
+	}
 	return nil
 }
 

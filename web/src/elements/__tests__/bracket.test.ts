@@ -198,6 +198,22 @@ describe('the canonical part', () => {
     expect(state.bracket?.results).toEqual({})
   })
 
+  it('a result naming neither seat books no phantom loss', () => {
+    const view = bracketView(bracket('swiss', ['p0', 'p1', 'p2', 'p3'], 1, { 'S1-0': 'p3' }))
+    // S1-0 is p0 v p1; p3 is in the draw but not in this match, so the result
+    // credits nobody and books no loss.
+    expect(view.standings.every((row) => row.wins === 0 && row.losses === 0 && row.played === 0)).toBe(true)
+  })
+
+  it('a re-draw clears the old per-match claims, so a lower ULID still lands', () => {
+    const state = newRoomState('K7M9')
+    run(state, A.setBracket('single', EIGHT.slice(0, 4), 0))
+    run(state, A.recordMatchResult('W1-0', 'p0'))
+    run(state, A.setBracket('single', EIGHT.slice(0, 4), 0))
+    expect(state.bracket?.results).toEqual({})
+    expect(Object.keys(state.lww).some((k) => k.startsWith('bracketresult:'))).toBe(false)
+  })
+
   it('the actions are structural, so they clear the undo stack', () => {
     expect(A.setBracket('single', EIGHT, 0).undo).toBeNull()
     expect(A.recordMatchResult('W1-0', 'p0').undo).toBeNull()
@@ -207,8 +223,10 @@ describe('the canonical part', () => {
 describe('the setup guardrail', () => {
   it('says why a draw cannot start', () => {
     expect(bracketProblem('single', 1, 0)).toMatch(/at least two/)
-    expect(bracketProblem('double', 3, 0)).toMatch(/at least four/)
+    expect(bracketProblem('double', 3, 0)).toMatch(/4, 8, 16 or 32/)
+    expect(bracketProblem('double', 6, 0)).toMatch(/4, 8, 16 or 32/)
     expect(bracketProblem('swiss', 8, 0)).toMatch(/between 1 and 16/)
+    expect(bracketProblem('swiss', 8, 3.5)).toMatch(/whole rounds/)
     expect(bracketProblem('single', 33, 0)).toMatch(/at most 32/)
     expect(bracketProblem('single', 8, 0)).toBeNull()
     expect(bracketProblem('double', 8, 0)).toBeNull()

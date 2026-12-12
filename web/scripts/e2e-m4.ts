@@ -61,6 +61,16 @@ function check(what: string, ok: boolean, detail = ''): void {
   console.log(`  FAIL  ${what}${detail ? ` -- ${detail}` : ''}`)
 }
 
+/**
+ * One place for the "no protocol error" assertion. Error lists are cumulative per
+ * peer, so naming every peer the leg touched is what keeps an earlier leg's error
+ * from being reported against a later one -- or missed entirely.
+ */
+function checkNoErrors(what: string, ...peers: Peer[]): void {
+  const errors = peers.flatMap((peer) => peer.errors)
+  check(`no peer reported a protocol error during ${what}`, errors.length === 0, errors.join('; '))
+}
+
 function until(what: string, predicate: () => boolean, ms = POLL_TIMEOUT_MS): Promise<void> {
   return new Promise((resolve, reject) => {
     const started = Date.now()
@@ -420,11 +430,7 @@ async function main(): Promise<void> {
       'the evening ledger survived the restart',
       state(bram).evening_ledger[pAna]?.wins === ANA_WINS && state(bram).completed_games.length === 1,
     )
-    check('no peer reported a protocol error', ana.errors.length + bram.errors.length + tv.errors.length === 0, [
-      ...ana.errors,
-      ...bram.errors,
-      ...tv.errors,
-    ].join('; '))
+    checkNoErrors('the main round', ana, bram, tv)
 
     // --- a late joiner must be served from the snapshot, not a replay ----
     const joiner = await peer(code, 'cli_late')
@@ -514,9 +520,13 @@ async function main(): Promise<void> {
     // The host saves a house-rules game; every peer sees it; a fresh room imports
     // the exported file and plays it. Presets evaporate with the room, so the
     // file is the only thing that crosses nights.
-    const golf = starterByName('Golf')!
+    const golf = starterByName('Golf')
+    if (!golf) throw new Error('the starter pack no longer carries a Golf preset')
     act(ana, A.savePreset(golf.name, golf.engine, golf.config))
-    await until('the preset to reach the other phone', () => state(bram).presets[golf.name] != null)
+    await until(
+      'the preset to reach every peer',
+      () => state(bram).presets[golf.name] != null && state(tv).presets[golf.name] != null,
+    )
     check(
       'a preset saved on one phone is room state on every peer',
       state(bram).presets[golf.name]?.config.round_count === 9 && state(tv).presets[golf.name] != null,
@@ -525,6 +535,7 @@ async function main(): Promise<void> {
     const exported = presetFileJson([state(ana).presets[golf.name]])
     check('the exported file is importable', presetFileProblem(exported) === null, presetFileProblem(exported) ?? '')
     const imported = parsePresetFile(exported)
+    if (imported.length !== 1) throw new Error(`expected one preset in the exported file, got ${imported.length}`)
 
     const freshCode = await createRoom('Next night')
     const host = await peer(freshCode, 'cli_host')
@@ -548,12 +559,11 @@ async function main(): Promise<void> {
       'a wiped room plays the imported preset',
       state(guest).active_game?.template_id === 'generic' &&
         state(guest).active_game?.config.win_condition === 'lowest' &&
+        state(guest).active_game?.config.round_count === 9 &&
+        state(guest).active_game?.config.round_labels === golf.config.round_labels &&
         state(guest).active_game?.rounds[0]?.scores[freshIds[0]] === 4,
     )
-    check('no peer reported a protocol error during the preset round', host.errors.length + guest.errors.length === 0, [
-      ...host.errors,
-      ...guest.errors,
-    ].join('; '))
+    checkNoErrors('the preset round', host, guest)
 
     // --- a six-player hand with side pots, played offline and settled --------
     // The bank's canonical truth is the folded sums, so a hand played with the
@@ -571,6 +581,10 @@ async function main(): Promise<void> {
     await dealer.client.settled()
 
     await server.stop()
+    // Wait for the client to notice the link died before appending: until onclose
+    // lands the socket is still flagged open and a flush would record SEND_FAILED
+    // against this leg's own error check.
+    await until('the dealer to notice the link died', () => dealer.client.status !== 'online')
     const bets = [50, 150, 300, 300, 50, 0]
     seats.forEach((id, index) => {
       if (bets[index] > 0) act(dealer, A.bet(state(dealer), bankGame(), id, bets[index]))
@@ -578,15 +592,18 @@ async function main(): Promise<void> {
     act(dealer, A.fold(state(dealer), bankGame(), seats[4]))
     act(dealer, A.fold(state(dealer), bankGame(), seats[5]))
     await dealer.client.settled()
-    const offlinePots = bankView(bankGame()).side_pots
+    const offlineView = bankView(bankGame())
+    const offlinePots = offlineView.side_pots
     check(
       'an offline six-player hand derives a main pot and two side pots',
       offlinePots.length === 3 && offlinePots[0].amount === 250 && offlinePots[1].amount === 300 && offlinePots[2].amount === 300,
       JSON.stringify(offlinePots),
     )
-    for (const [index, amount] of [[0, 250], [1, 300], [2, 300]] as const) {
-      for (const action of A.awardPot(state(dealer), 1, [{ player_id: seats[index], amount }])) act(dealer, action)
-    }
+    // Pay out what the derivation produced, not a second hardcoded copy of it: a
+    // regression that changed the pot *structure* would otherwise still pass the
+    // conservation check below, which only compares the totals.
+    const payouts = offlinePots.map((pot, index) => ({ player_id: seats[index]!, amount: pot.amount }))
+    for (const action of A.awardPot(state(dealer), 1, payouts)) act(dealer, action)
     await dealer.client.settled()
     const offlineStacks = bankView(bankGame()).rows.map((row) => row.stack)
     check(
@@ -600,15 +617,20 @@ async function main(): Promise<void> {
       dealer.client.retryNow()
       table.client.retryNow()
     }, 250)
+    let bankOnline = false
     try {
       await until(
         'the bank table back online',
         () => dealer.client.status === 'online' && table.client.status === 'online',
         30_000,
       )
+      bankOnline = true
+    } catch {
+      bankOnline = false
     } finally {
       clearInterval(bankNudger)
     }
+    check('the bank table came back online', bankOnline, `${dealer.client.status} / ${table.client.status}`)
     await until(
       'the side-pot hand to converge on the other phone',
       () => JSON.stringify(bankView(state(table).active_game!).rows.map((row) => row.stack)) === JSON.stringify(offlineStacks),
@@ -634,10 +656,7 @@ async function main(): Promise<void> {
       nets.length === 6 && [...balanced.values()].every((value) => Math.abs(value) < 1e-9),
       JSON.stringify(transfers),
     )
-    check('no peer reported a protocol error during the bank hand', dealer.errors.length + table.errors.length === 0, [
-      ...dealer.errors,
-      ...table.errors,
-    ].join('; '))
+    checkNoErrors('the bank hand', dealer, table)
 
     // --- a chess clock survives a restart mid-game ---------------------------
     // The clock is a canonical snapshot, not a ticking value, so a press made
@@ -646,7 +665,7 @@ async function main(): Promise<void> {
     const clockCode = await createRoom('Clock night')
     const white = await peer(clockCode, 'cli_white')
     const black = await peer(clockCode, 'cli_black')
-    const wall = await peer(clockCode, 'cli_wall')
+    const wall = await peer(clockCode, 'cli_wall', 'tv')
     act(white, A.addPlayer(state(white), 'Ana'))
     act(white, A.addPlayer(state(white), 'Bram'))
     await until('the clock roster to settle', () => state(black).player_order.length === 2)
@@ -654,7 +673,8 @@ async function main(): Promise<void> {
     act(white, A.startGame(state(white), CHESS, clockIds, { ...configDefaults(CHESS, 2), increment_seconds: 5 }))
     await until('the chess game to start on both phones', () => state(black).active_game?.template_id === 'chess')
     for (const action of A.armClocks(state(white).active_game!)) act(white, action)
-    act(white, A.startClock(state(white).active_game!, clockIds[0], Date.now()))
+    const startedAt = Date.now()
+    act(white, A.startClock(state(white).active_game!, clockIds[0], startedAt))
     await white.client.settled()
     await until(
       'the running clock to reach the wall',
@@ -662,15 +682,23 @@ async function main(): Promise<void> {
     )
 
     await server.stop()
+    await until('the white player to notice the link died', () => white.client.status !== 'online')
     const pressedAt = Date.now()
     for (const action of A.pressClock(state(white).active_game!, clockIds[0], pressedAt)) act(white, action)
     await white.client.settled()
     const offlineClocks = JSON.stringify(state(white).active_game!.clocks)
+    const pressed = state(white).active_game!.clocks[clockIds[0]]
     check(
       'a press made offline freezes one clock and starts the other',
-      state(white).active_game!.clocks[clockIds[0]].started_at === 0 &&
-        state(white).active_game!.clocks[clockIds[1]].started_at === pressedAt,
+      pressed.started_at === 0 && state(white).active_game!.clocks[clockIds[1]].started_at === pressedAt,
       offlineClocks,
+    )
+    // The increment is the point of the configuration: without this a renamed or
+    // dropped key would fall back to zero and every other check would still pass.
+    check(
+      'the press applied the configured increment',
+      pressed.increment_ms === 5000 && pressed.remaining_ms === 300000 - (pressedAt - startedAt) + 5000,
+      JSON.stringify(pressed),
     )
 
     await server.start()
@@ -679,15 +707,24 @@ async function main(): Promise<void> {
       black.client.retryNow()
       wall.client.retryNow()
     }, 250)
+    let clockOnline = false
     try {
       await until(
         'the clock table back online',
         () => white.client.status === 'online' && black.client.status === 'online' && wall.client.status === 'online',
         30_000,
       )
+      clockOnline = true
+    } catch {
+      clockOnline = false
     } finally {
       clearInterval(clockNudger)
     }
+    check(
+      'the clock table came back online',
+      clockOnline,
+      `${white.client.status} / ${black.client.status} / ${wall.client.status}`,
+    )
     await until(
       'the clocks to converge after the restart',
       () =>
@@ -703,11 +740,7 @@ async function main(): Promise<void> {
       'the television shows the running clock',
       timerView(state(wall).active_game!, Date.now()).turn === clockIds[1],
     )
-    check('no peer reported a protocol error during the clock leg', white.errors.length + black.errors.length + wall.errors.length === 0, [
-      ...white.errors,
-      ...black.errors,
-      ...wall.errors,
-    ].join('; '))
+    checkNoErrors('the clock leg', white, black, wall)
 
     // --- a tournament draws the same on every phone --------------------------
     // The declaration and the results are events; the tree is derived. Recording
@@ -742,10 +775,7 @@ async function main(): Promise<void> {
       'both phones derive the identical tree from the recorded results',
       JSON.stringify(guestTree.matches) === JSON.stringify(hostTree.matches),
     )
-    check('no peer reported a protocol error during the cup', cupHost.errors.length + cupGuest.errors.length === 0, [
-      ...cupHost.errors,
-      ...cupGuest.errors,
-    ].join('; '))
+    checkNoErrors('the cup', cupHost, cupGuest)
 
     // Wrong door: the join gate under enumeration. Two misses get the plain
     // error; the third draws a hashcash challenge, and a client that keeps

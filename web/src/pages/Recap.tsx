@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRoom } from '../state/useRoom'
+import { Engines } from '../domain/types'
 import { nightRecap } from '../domain/derive'
 import { settleNets } from '../elements/bank'
 import { formatDate, formatClock } from '../lib/format'
@@ -23,10 +24,12 @@ export function RecapPage({ code }: { code: string }) {
   const date = recap.finished_at || new Date().toISOString()
 
   // The night's chip position: every bank game archived each player's net, and
-  // nets sum to zero per game, so adding them up is the whole night's position.
+  // adding them up is the whole night's position. A game finished mid-hand leaves
+  // an unawarded pot, so the nets need not sum to zero; the list below zeroes the
+  // balanced part and the residual stays in the middle until the hand is awarded.
   const bankNets = new Map<string, number>()
   for (const game of room.state.completed_games) {
-    if (game.engine !== 'bank') continue
+    if (game.engine !== Engines.Bank) continue
     for (const [id, net] of Object.entries(game.final_scores)) bankNets.set(id, (bankNets.get(id) ?? 0) + net)
   }
   const settle = settleNets([...bankNets].map(([player_id, net]) => ({ player_id, net })))

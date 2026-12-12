@@ -7,11 +7,12 @@
 
 import type { EngineKind, GamePreset } from '../domain/types'
 import { Engines } from '../domain/types'
+import { forbiddenKey } from '../domain/reduce'
 
 export const PRESET_FILE_VERSION = 1
 
 /** The same cap the reducer enforces, so an oversized file is refused here. */
-const MAX_PRESETS = 50
+export const MAX_PRESETS = 50
 
 export interface PresetFile {
   version: number
@@ -24,9 +25,10 @@ export function presetFileJson(presets: GamePreset[]): string {
 
 /**
  * Why this file cannot be imported, or null when it can. The name rules mirror
- * the reducer's: a preset name is a map key and an LWW path component.
- * `Object.hasOwn(Object.prototype, name)` is exactly the forbidden set -- those
- * are the names that would resolve through the prototype in a plain object.
+ * the reducer's `forbiddenKey`: a preset name is a map key and an LWW path
+ * component. The list is the reducer's own, not Object.prototype's own keys --
+ * those differ in both directions (`prototype` is forbidden by the reducer but
+ * is not an own property; `__defineGetter__` is the reverse).
  */
 export function presetFileProblem(text: string): string | null {
   let parsed: unknown
@@ -47,7 +49,7 @@ export function presetFileProblem(text: string): string | null {
     const preset = entry as Record<string, unknown>
     const name = preset.name
     if (typeof name !== 'string' || name.trim() === '') return 'Every preset needs a name.'
-    if (name.includes(':') || Object.hasOwn(Object.prototype, name)) return `"${name}" is not a usable preset name.`
+    if (forbiddenKey(name)) return `"${name}" is not a usable preset name.`
     if (names.has(name)) return `"${name}" appears twice in the file.`
     names.add(name)
     if (typeof preset.engine !== 'string' || !Object.values(Engines).includes(preset.engine as EngineKind)) {
@@ -60,8 +62,10 @@ export function presetFileProblem(text: string): string | null {
   return null
 }
 
-/** The presets a validated file carries. Call only after presetFileProblem is null. */
+/** The presets a validated file carries. Refuses unvalidated input outright. */
 export function parsePresetFile(text: string): GamePreset[] {
+  const problem = presetFileProblem(text)
+  if (problem) throw new Error(problem)
   const file = JSON.parse(text) as PresetFile
   return file.presets.map((preset) => ({
     name: preset.name,
@@ -77,6 +81,13 @@ export function downloadPresetFile(presets: GamePreset[], filename = 'scorekeepe
   const anchor = document.createElement('a')
   anchor.href = url
   anchor.download = filename
-  anchor.click()
-  URL.revokeObjectURL(url)
+  // Attached before the click: some mobile browsers ignore a detached anchor.
+  // Revoked in a finally so a click that throws does not leak the object URL.
+  document.body.appendChild(anchor)
+  try {
+    anchor.click()
+  } finally {
+    anchor.remove()
+    URL.revokeObjectURL(url)
+  }
 }

@@ -62,6 +62,9 @@ export function CounterBoard({ state, game, dispatch, readOnly }: BoardProps) {
 
       {editing ? (
         <NumberSheet
+          // Keyed per seat and track: the sheet sits at a fixed position, so
+          // without a key the previous seat's typed value would carry over.
+          key={`${editing.player}:${editing.track}`}
           title={`${entityName(state, game.config, editing.player)} \u2014 ${trackLabel(editing.track)}`}
           value={valueOf(editing.player, editing.track)}
           onDismiss={() => setEditing(null)}
