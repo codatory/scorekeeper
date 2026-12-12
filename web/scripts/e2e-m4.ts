@@ -35,8 +35,12 @@ const BIN = process.env.E2E_BIN ?? join(ROOT, 'bin/scorekeeper')
 const BASE = `http://127.0.0.1:${PORT}`
 const WS = `ws://127.0.0.1:${PORT}`
 
-const STARTUP_TIMEOUT_MS = 10_000
-const POLL_TIMEOUT_MS = 8_000
+const STARTUP_TIMEOUT_MS = 20_000
+// Patience, not assertions: the predicates below are unchanged, but a convergence
+// poll that gives up in 8s fails spuriously when the machine is also running the
+// test suite. A real divergence still fails -- it just gets long enough to show.
+const POLL_TIMEOUT_MS = 20_000
+const RECONNECT_TIMEOUT_MS = 60_000
 const SHUTDOWN_TIMEOUT_MS = 3_000
 
 // What the scripted game must end up with, so a failure names the number it wanted.
@@ -319,7 +323,10 @@ async function main(): Promise<void> {
         zero_bid_bonus: 0,
       }),
     )
-    await until('the game to start everywhere', () => state(bram).active_game?.engine === 'bid_and_trick')
+    await until(
+      'the game to start everywhere',
+      () => state(bram).active_game?.engine === 'bid_and_trick' && state(tv).active_game?.engine === 'bid_and_trick',
+    )
     check('Oh Hell started on both phones and the TV', state(tv).active_game?.engine === 'bid_and_trick')
 
     const [pAna, pBram] = seated(ana)
@@ -352,8 +359,13 @@ async function main(): Promise<void> {
 
     act(ana, A.finishGame(state(ana).active_game!))
     await until(
-      'the evening ledger to credit Ana',
-      () => (state(bram).evening_ledger[pAna]?.wins ?? 0) === ANA_WINS,
+      'the evening ledger to credit Ana everywhere',
+      () =>
+        (state(bram).evening_ledger[pAna]?.wins ?? 0) === ANA_WINS &&
+        (state(tv).evening_ledger[pAna]?.wins ?? 0) === ANA_WINS &&
+        state(tv).evening_ledger[pBram]?.losses === 1 &&
+        state(bram).active_game === null &&
+        state(tv).active_game === null,
     )
     check(
       'finishing credited the evening ledger on every peer',
@@ -365,7 +377,14 @@ async function main(): Promise<void> {
     act(ana, A.startGame(state(ana), MTG_COMMANDER, seated(ana)))
     await until('the counter game to start', () => state(bram).active_game?.engine === 'live_counter')
     act(ana, A.setTrack(state(ana), state(ana).active_game!, pBram, 'life', LIFE_SED))
-    await until('the life total to reach Bram', () => state(bram).active_game?.counters[pBram]?.life === LIFE_SED)
+    // Wait for every peer the check asserts on: the TV is an independent socket
+    // and can legitimately lag Bram, which made this check fail under load.
+    await until(
+      'the life total to reach Bram and the wall',
+      () =>
+        state(bram).active_game?.counters[pBram]?.life === LIFE_SED &&
+        state(tv).active_game?.counters[pBram]?.life === LIFE_SED,
+    )
     check(
       'a live-counter write synced both ways',
       state(bram).active_game?.counters[pBram]?.life === LIFE_SED &&
@@ -403,7 +422,7 @@ async function main(): Promise<void> {
       await until(
         'everyone back online',
         () => ana.client.status === 'online' && bram.client.status === 'online' && tv.client.status === 'online',
-        30_000,
+        RECONNECT_TIMEOUT_MS,
       )
       reconnected = true
     } catch {
@@ -622,7 +641,7 @@ async function main(): Promise<void> {
       await until(
         'the bank table back online',
         () => dealer.client.status === 'online' && table.client.status === 'online',
-        30_000,
+        RECONNECT_TIMEOUT_MS,
       )
       bankOnline = true
     } catch {
@@ -712,7 +731,7 @@ async function main(): Promise<void> {
       await until(
         'the clock table back online',
         () => white.client.status === 'online' && black.client.status === 'online' && wall.client.status === 'online',
-        30_000,
+        RECONNECT_TIMEOUT_MS,
       )
       clockOnline = true
     } catch {
